@@ -52,8 +52,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.nuvio.app.isDesktop
 import com.nuvio.app.core.ui.nuvio
+import com.nuvio.app.isDesktop
 import kotlin.math.roundToInt
 
 private val XboxGreen = Color(0xFF38D430)
@@ -73,12 +73,14 @@ fun ControllerHintToolbar(
     modifier: Modifier = Modifier,
     hideForNativePlayer: Boolean = false,
 ) {
-    val isControllerActive by ControllerManager.isControllerActive.collectAsState()
-    val screenContext by ControllerManager.screenContext.collectAsState()
-    val focusedSnapshot by ControllerFocusEngine.focusedNodeSnapshot.collectAsState()
+    val screenGraph = com.nuvio.app.LocalGraph.current
+    val screenDesktop = com.nuvio.app.LocalDesktop.current
+    val isControllerActive by screenDesktop.controllerManager.isControllerActive.collectAsState()
+    val screenContext by screenDesktop.controllerManager.screenContext.collectAsState()
+    val focusedSnapshot by screenDesktop.controllerFocusEngine.focusedNodeSnapshot.collectAsState()
 
     val hints = remember(screenContext, focusedSnapshot) {
-        buildContextHints(screenContext, focusedSnapshot)
+        buildContextHints(screenGraph.platformVirtualKeyboard, screenContext, focusedSnapshot)
             .filter { it.glyph != XboxGlyph.A && it.glyph != XboxGlyph.DPad && it.glyph != XboxGlyph.LS }
     }
 
@@ -130,6 +132,7 @@ fun ControllerHintToolbar(
 }
 
 internal fun buildContextHints(
+    platformVirtualKeyboard: PlatformVirtualKeyboard,
     context: ControllerScreenContext,
     focused: ControllerFocusNodeSnapshot?,
 ): List<ControllerHintItem> {
@@ -159,7 +162,7 @@ internal fun buildContextHints(
 
     // 2. Active Text Input (Search bar, URL input, etc.)
     if (focused?.isTextInput == true) {
-        val keyboardOpen = PlatformVirtualKeyboard.isKeyboardActive
+        val keyboardOpen = platformVirtualKeyboard.isKeyboardActive
         return buildList {
             if (focused.hasSecondaryAction && !focused.secondaryActionLabel.isNullOrBlank()) {
                 add(ControllerHintItem(XboxGlyph.X, focused.secondaryActionLabel))
@@ -591,3 +594,4 @@ private fun XboxMenuBadge(
         }
     }
 }
+

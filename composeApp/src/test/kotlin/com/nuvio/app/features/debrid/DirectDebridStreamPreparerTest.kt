@@ -1,6 +1,5 @@
 package com.nuvio.app.features.debrid
 
-import com.nuvio.app.TestRemoteServices
 import com.nuvio.app.WindowsAdapters
 import com.nuvio.app.features.player.PlayerSettingsUiState
 import com.nuvio.app.features.streams.StreamAutoPlayMode
@@ -10,7 +9,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class DirectDebridStreamPreparerTest {
-    private val testApp by lazy { WindowsAdapters(::TestRemoteServices) }
+    private val testApp by lazy { WindowsAdapters() }
 
     @Test
     fun `prioritizes autoplay direct debrid match before display order`() {

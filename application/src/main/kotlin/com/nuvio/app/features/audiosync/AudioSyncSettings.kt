@@ -20,7 +20,7 @@ enum class AudioSamplingMode {
  * Settings of the audio subtitle sync fallback (see AutoSync). Persistence is injected by the
  * platform, so Nuvio's own player settings are left untouched.
  */
-object AudioSyncSettings {
+class AudioSyncSettings {
     // Declared first: object properties initialize in order.
     private val DEFAULT_SAMPLING_MODE = AudioSamplingMode.LOW
 
@@ -63,6 +63,6 @@ object AudioSyncSettings {
         saveString(SAMPLING_MODE, mode.name)
     }
 
-    private const val FALLBACK_ENABLED = "audio_sync_fallback_enabled"
-    private const val SAMPLING_MODE = "audio_sync_sampling_mode"
+    private val FALLBACK_ENABLED = "audio_sync_fallback_enabled"
+    private val SAMPLING_MODE = "audio_sync_sampling_mode"
 }

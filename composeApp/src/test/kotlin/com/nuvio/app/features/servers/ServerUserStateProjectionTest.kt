@@ -1,6 +1,5 @@
 package com.nuvio.app.features.servers
 
-import com.nuvio.app.TestRemoteServices
 import com.nuvio.app.WindowsAdapters
 import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.tracking.TrackingExternalIds
@@ -10,7 +9,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 class ServerUserStateProjectionTest {
-    private val testApp by lazy { WindowsAdapters(::TestRemoteServices) }
+    private val testApp by lazy { WindowsAdapters() }
 
     private val id = ServerItemRef("cfake", "7").encode()
 

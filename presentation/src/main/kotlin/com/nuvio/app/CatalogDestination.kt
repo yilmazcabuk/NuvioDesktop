@@ -20,7 +20,7 @@ internal data class CatalogLaunch(
     val target: CatalogTarget,
 )
 
-internal object CatalogLaunchStore {
+internal class CatalogLaunchStore {
     private var nextLaunchId = 1L
     private val launches = mutableMapOf<Long, CatalogLaunch>()
 
@@ -45,7 +45,7 @@ internal fun NuvioNavigator.isShowingDetailFor(serverCatalog: ServerCatalogWorkf
     return current.type == meta.type && current.id == meta.id
 }
 
-internal fun NuvioNavigator.openPreview(serverCatalog: ServerCatalogWorkflow, meta: MetaPreview) {
+internal fun NuvioNavigator.openPreview(catalogLaunchStore: CatalogLaunchStore, serverCatalog: ServerCatalogWorkflow, meta: MetaPreview) {
     val collection = serverCatalog.collectionTarget(meta)
     if (collection == null) {
         if (isShowingDetailFor(serverCatalog, meta)) return
@@ -53,7 +53,7 @@ internal fun NuvioNavigator.openPreview(serverCatalog: ServerCatalogWorkflow, me
         return
     }
     val subtitle = serverCatalog.sourceLabel(collection)
-    val launchId = CatalogLaunchStore.put(CatalogLaunch(title = meta.name, subtitle = subtitle, target = collection))
+    val launchId = catalogLaunchStore.put(CatalogLaunch(title = meta.name, subtitle = subtitle, target = collection))
     navigate(CatalogRoute(launchId = launchId, title = meta.name, subtitle = subtitle))
 }
 
@@ -63,9 +63,10 @@ internal fun CatalogDestination(
     navController: NuvioNavigator,
     onPosterLongClick: (PosterActionTarget) -> Unit,
 ) {
+    val screenDesktop = com.nuvio.app.LocalDesktop.current
     val screenGraph = com.nuvio.app.LocalGraph.current
     val onBack = rememberGuardedPopBackStack(navController, route)
-    val launch = remember(route.launchId) { CatalogLaunchStore.get(route.launchId) }
+    val launch = remember(route.launchId) { screenDesktop.catalogLaunchStore.get(route.launchId) }
     if (launch == null) {
         LaunchedEffect(route.launchId) { onBack() }
         return
@@ -77,7 +78,7 @@ internal fun CatalogDestination(
         subtitle = launch.subtitle,
         target = target,
         onBack = onBack,
-        onPosterClick = { navController.openPreview(screenGraph.serverCatalog, it) },
+        onPosterClick = { navController.openPreview(screenDesktop.catalogLaunchStore, screenGraph.serverCatalog, it) },
         onPosterLongClick = { meta: MetaPreview ->
             onPosterLongClick(
                 if (target is CatalogTarget.Library) {

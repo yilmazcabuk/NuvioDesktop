@@ -55,21 +55,31 @@ internal val navigationSavedStateConfiguration = SavedStateConfiguration {
     }
 }
 
-internal fun disposeRouteResources(catalogRepository: CatalogRepositoryWorkflow, collectionEditorRepository: CollectionEditorRepositoryWorkflow, folderDetailRepository: FolderDetailRepositoryWorkflow, resumePromptRepository: ResumePromptRepositoryWorkflow, streamsRepository: StreamsRepositoryWorkflow, route: AppRoute) {
+internal fun disposeRouteResources(
+    catalogLaunchStore: CatalogLaunchStore,
+    playerLaunchStore: PlayerLaunchStore,
+    streamLaunchStore: StreamLaunchStore,
+    catalogRepository: CatalogRepositoryWorkflow,
+    collectionEditorRepository: CollectionEditorRepositoryWorkflow,
+    folderDetailRepository: FolderDetailRepositoryWorkflow,
+    resumePromptRepository: ResumePromptRepositoryWorkflow,
+    streamsRepository: StreamsRepositoryWorkflow,
+    route: AppRoute,
+) {
     when (route) {
         is StreamRoute -> {
             streamsRepository.clear()
-            StreamLaunchStore.remove(route.launchId)
+            streamLaunchStore.remove(route.launchId)
         }
 
         is PlayerRoute -> {
             resumePromptRepository.markPlayerExitedNormally()
-            PlayerLaunchStore.remove(route.launchId)
+            playerLaunchStore.remove(route.launchId)
         }
 
         is CatalogRoute -> {
             catalogRepository.clear()
-            CatalogLaunchStore.remove(route.launchId)
+            catalogLaunchStore.remove(route.launchId)
         }
 
         is CollectionEditorRoute -> collectionEditorRepository.clear()

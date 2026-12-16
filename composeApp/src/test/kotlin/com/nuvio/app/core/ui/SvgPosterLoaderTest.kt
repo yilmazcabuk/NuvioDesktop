@@ -44,7 +44,7 @@ class SvgPosterLoaderTest {
         try {
             val loader = ImageLoader.Builder(PlatformContext.INSTANCE)
                 .components {
-                    addPlatformDecoders(com.nuvio.app.core.ui.DesktopImageNetworkClient)
+                    addPlatformDecoders(com.nuvio.app.core.ui.DesktopImageNetworkClient())
                     add(SvgDecoder.Factory())
                     add(coil3.network.ktor3.KtorNetworkFetcherFactory())
                 }

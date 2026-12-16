@@ -46,19 +46,19 @@ data class PlayerLaunch(
     val sourceAutoSelected: Boolean = false,
 )
 
-object PlayerLaunchStore {
+class PlayerLaunchStore {
     /**
      * Hard cap on the launches kept in memory. A launch carries the whole playback payload
      * (headers, subtitles, stream metadata), so only the most recent ones are retained.
      */
-    private const val MAX_LAUNCHES = 8
+    private val MAX_LAUNCHES = 8
 
     /**
      * How long a launch stays readable after the player screen went away. A configuration
      * change disposes and recreates the composition and the player re-reads its launch from
      * the store, so the payload has to outlive the disposal by a small margin.
      */
-    private const val EXITED_LAUNCH_GRACE_MS = 30_000L
+    private val EXITED_LAUNCH_GRACE_MS = 30_000L
 
     private val exitClock = TimeSource.Monotonic
 

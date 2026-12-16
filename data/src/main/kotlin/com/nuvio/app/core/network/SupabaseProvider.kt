@@ -17,9 +17,9 @@ import io.ktor.client.plugins.websocket.WebSockets
 import io.ktor.http.HttpHeaders
 import io.ktor.http.takeFrom
 import io.ktor.serialization.kotlinx.KotlinxWebsocketSerializationConverter
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
-import kotlin.time.Duration.Companion.seconds
 
 class SupabaseProvider(
     private val serverConfigurationRepositoryRef: Lazy<ServerConfigurationRepositoryWorkflow>,

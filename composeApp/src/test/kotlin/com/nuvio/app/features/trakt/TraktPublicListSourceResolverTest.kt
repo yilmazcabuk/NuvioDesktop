@@ -1,6 +1,5 @@
 package com.nuvio.app.features.trakt
 
-import com.nuvio.app.TestRemoteServices
 import com.nuvio.app.WindowsAdapters
 import com.nuvio.app.features.collection.TraktListSort
 import com.nuvio.app.features.collection.TraktSortHow
@@ -9,7 +8,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 class TraktPublicListSourceResolverTest {
-    private val testApp by lazy { WindowsAdapters(::TestRemoteServices) }
+    private val testApp by lazy { WindowsAdapters() }
 
     @Test
     fun parsesNumericTraktListIdsFromInputs() {

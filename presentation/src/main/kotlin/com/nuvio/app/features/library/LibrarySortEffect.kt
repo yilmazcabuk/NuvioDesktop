@@ -1,10 +1,10 @@
 package com.nuvio.app.features.library
 
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.core.ui.NuvioToastController
 import com.nuvio.app.core.ui.ScreenActivityEffect
@@ -30,7 +30,7 @@ internal fun rememberLibraryProviderOrders(
         if (active && orders.failed) {
             val message = getString(Res.string.library_error_sort_failed)
             graph.libraryDisplaySettingsRepository.setSortOption(LibrarySortOption.DEFAULT)
-            NuvioToastController.show(message)
+            graph.nuvioToastController.show(message)
         }
     }
     return orders

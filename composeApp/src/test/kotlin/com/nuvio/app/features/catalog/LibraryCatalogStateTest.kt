@@ -1,6 +1,5 @@
 package com.nuvio.app.features.catalog
 
-import com.nuvio.app.TestRemoteServices
 import com.nuvio.app.WindowsAdapters
 import com.nuvio.app.features.library.LibraryItem
 import com.nuvio.app.features.library.LibraryProviderOrders
@@ -23,7 +22,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.yield
 
 class LibraryCatalogStateTest {
-    private val testApp by lazy { WindowsAdapters(::TestRemoteServices) }
+    private val testApp by lazy { WindowsAdapters() }
 
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     @Test

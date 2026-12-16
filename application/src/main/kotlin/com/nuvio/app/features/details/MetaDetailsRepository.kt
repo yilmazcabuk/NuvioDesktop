@@ -29,7 +29,6 @@ import com.nuvio.app.features.trakt.TraktAuthRepositoryWorkflow
 import com.nuvio.app.features.trakt.TraktConnectionMode
 import com.nuvio.app.features.trakt.TraktRelatedRepositoryWorkflow
 import com.nuvio.app.features.trakt.shouldUseTraktMoreLikeThis
-import com.nuvio.app.features.watchprogress.CurrentDateProvider
 import com.nuvio.app.text.MessageKey
 import com.nuvio.app.text.Messages
 import kotlinx.coroutines.CancellationException
@@ -45,6 +44,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
 class MetaDetailsRepositoryWorkflow(
+    private val wallClock: java.time.Clock,
     addonRepositoryRef: Lazy<AddonRepositoryWorkflow>,
     customPosterUrlRepositoryRef: Lazy<CustomPosterUrlRepositoryWorkflow>,
     homeCatalogSettingsRepositoryRef: Lazy<HomeCatalogSettingsRepositoryWorkflow>,
@@ -656,7 +656,7 @@ class MetaDetailsRepositoryWorkflow(
         }
         val base = withCustomPosterUrls(posterPattern)
         if (!homeCatalogSettingsRepository.snapshot().hideUnreleasedContent) return base
-        val todayIsoDate = CurrentDateProvider.todayIsoDate()
+        val todayIsoDate = java.time.LocalDate.now(wallClock).toString()
         val releasedMoreLikeThis = base.moreLikeThis.filterReleasedItems(todayIsoDate)
         return base.copy(
             moreLikeThis = releasedMoreLikeThis,
@@ -665,7 +665,7 @@ class MetaDetailsRepositoryWorkflow(
         )
     }
 
-
+   
     fun findEmbeddedStreams(videoId: String): List<com.nuvio.app.features.streams.StreamItem> {
         val meta = _uiState.value.meta ?: return emptyList()
         val videosWithStreams = meta.videos.filter { it.streams.isNotEmpty() }

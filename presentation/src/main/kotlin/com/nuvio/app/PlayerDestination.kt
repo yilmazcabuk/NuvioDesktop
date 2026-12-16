@@ -35,7 +35,7 @@ internal fun PlayerDestination(
         route = route,
         beforePop = graph.resumePromptRepository::markPlayerExitedNormally,
     )
-    val launch = remember(route.launchId) { PlayerLaunchStore.get(route.launchId) }
+    val launch = remember(route.launchId) { graph.playerLaunchStore.get(route.launchId) }
     if (launch == null) {
         LaunchedEffect(route.launchId) {
             popBack()
@@ -53,7 +53,7 @@ internal fun PlayerDestination(
     val onBack = remember(onBackBase, initialFullscreen, currentFullscreen) {
         { releaseBeforeBack: com.nuvio.app.features.player.PlayerReleaseBeforeBack ->
             if (currentFullscreen != initialFullscreen) {
-                com.nuvio.app.core.ui.toggleFullscreenAction()
+                com.nuvio.app.core.ui.toggleFullscreenAction(screenDesktop.desktopAppFullscreen)
             }
             onBackBase(releaseBeforeBack)
         }
@@ -140,18 +140,18 @@ internal fun PlayerDestination(
                 is ExternalPlayerIntentResult.Success -> {
                     val launched = launchExternalPlayer(intentResult)
                     if (!launched) {
-                        NuvioToastController.show(externalPlayerFailedText)
+                        graph.nuvioToastController.show(externalPlayerFailedText)
                     } else if (externalPlayerId == "infuse") {
                         popBack()
                     }
                     launched
                 }
                 ExternalPlayerIntentResult.NotConfigured -> {
-                    NuvioToastController.show(externalPlayerNotConfiguredText)
+                    graph.nuvioToastController.show(externalPlayerNotConfiguredText)
                     false
                 }
                 ExternalPlayerIntentResult.Failed -> {
-                    NuvioToastController.show(externalPlayerFailedText)
+                    graph.nuvioToastController.show(externalPlayerFailedText)
                     false
                 }
             }

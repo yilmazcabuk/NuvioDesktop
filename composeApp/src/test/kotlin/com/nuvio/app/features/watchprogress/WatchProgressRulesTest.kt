@@ -1,6 +1,5 @@
 package com.nuvio.app.features.watchprogress
 
-import com.nuvio.app.TestRemoteServices
 import com.nuvio.app.WindowsAdapters
 import com.nuvio.app.features.cloud.TorboxCloudLibraryPosterUrl
 import com.nuvio.app.features.details.MetaVideo
@@ -12,7 +11,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class WatchProgressRulesTest {
-    private val testApp by lazy { WindowsAdapters(::TestRemoteServices) }
+    private val testApp by lazy { WindowsAdapters() }
 
     @Test
     fun `codec round trips entries in descending updated order`() {

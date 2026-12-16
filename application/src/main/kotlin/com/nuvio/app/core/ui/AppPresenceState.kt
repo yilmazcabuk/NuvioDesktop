@@ -5,7 +5,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-object AppPresenceState {
+class AppPresenceState {
     private val _current = MutableStateFlow<PresenceSnapshot?>(null)
     val current: StateFlow<PresenceSnapshot?> = _current.asStateFlow()
 

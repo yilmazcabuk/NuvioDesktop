@@ -14,7 +14,7 @@ package com.nuvio.app.core.ui
  * current settings page before it can reach the app-level "navigate back", which
  * used to jump straight to Home from a settings sub-page.
  */
-object DesktopEscapeShortcut {
+class DesktopEscapeShortcut {
     @Volatile
     private var baseHandler: (() -> Unit)? = null
 

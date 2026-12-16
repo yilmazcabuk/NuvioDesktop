@@ -162,6 +162,7 @@ internal fun Modifier.posterCardClickable(
     hoverScaleEnabled: Boolean = true,
     focusId: String? = null,
 ): Modifier {
+    val screenDesktop = com.nuvio.app.LocalDesktop.current
     val graphicsContext = LocalGraphicsContext.current
     val onPosterClickAnchor = LocalPosterClickAnchor.current
     val eagerLayerRecording = onPosterClickAnchor != null
@@ -210,7 +211,7 @@ internal fun Modifier.posterCardClickable(
     val handleLongClick = onLongClick?.let { longClick ->
         {
             source.bounds?.let { cardBounds ->
-                PosterZoomAnchorHolder.stash(
+                screenDesktop.posterZoomAnchorHolder.stash(
                     PosterZoomAnchor(cardBounds, zoomImageUrl, zoomCornerRadius).also {
                         it.source = source
                     },
@@ -229,6 +230,7 @@ internal fun Modifier.posterCardClickable(
         .then(
             if (isDesktop) {
                 Modifier.controllerFocusable(
+                    screenDesktop.controllerFocusEngine,
                     id = controllerFocusId,
                     enabled = onClick != null,
                     cornerRadius = zoomCornerRadius,

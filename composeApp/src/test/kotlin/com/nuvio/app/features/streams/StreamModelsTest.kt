@@ -1,6 +1,5 @@
 package com.nuvio.app.features.streams
 
-import com.nuvio.app.TestRemoteServices
 import com.nuvio.app.WindowsAdapters
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -9,7 +8,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class StreamModelsTest {
-    private val testApp by lazy { WindowsAdapters(::TestRemoteServices) }
+    private val testApp by lazy { WindowsAdapters() }
 
     private val hexHash = "0123456789abcdef0123456789abcdef01234567"
     private val base32Hash = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"

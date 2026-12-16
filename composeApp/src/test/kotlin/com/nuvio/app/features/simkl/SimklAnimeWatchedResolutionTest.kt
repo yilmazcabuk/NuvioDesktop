@@ -1,6 +1,5 @@
 package com.nuvio.app.features.simkl
 
-import com.nuvio.app.TestRemoteServices
 import com.nuvio.app.WindowsAdapters
 import com.nuvio.app.features.tracking.TrackingCatalogReference
 import com.nuvio.app.features.tracking.TrackingEpisode
@@ -27,7 +26,7 @@ import kotlinx.serialization.json.put
  * - Alternate content ID emission for watched projection
  */
 class SimklAnimeWatchedResolutionTest {
-    private val testApp by lazy { WindowsAdapters(::TestRemoteServices) }
+    private val testApp by lazy { WindowsAdapters() }
 
     // ──────────────────────────────────────────────────────────────────────────
     // Scenario 1: Multiple MAL entries represent different seasons of the same IMDB.

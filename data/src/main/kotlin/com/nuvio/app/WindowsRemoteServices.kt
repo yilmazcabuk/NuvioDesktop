@@ -46,7 +46,7 @@ class WindowsRemoteServices(private val graph: ApplicationGraph) : RemoteService
     }
 
     val desktopAsrModel: DesktopAsrModel by lazy {
-        DesktopAsrModel(storage = graph.ports.storage)
+        DesktopAsrModel(subtitleSyncStatusRef = lazy { graph.subtitleSyncStatus }, storage = graph.ports.storage)
     }
 
     val desktopSharedRecognizer: DesktopSharedRecognizer by lazy {
@@ -78,6 +78,7 @@ class WindowsRemoteServices(private val graph: ApplicationGraph) : RemoteService
 
     val windowsDownloads: WindowsDownloads by lazy {
         WindowsDownloads(
+            downloadTorrentStatsStoreRef = lazy { graph.downloadTorrentStatsStore },
             storage = graph.ports.storage,
             streamingEngine = graph.ports.streamingEngine,
         )

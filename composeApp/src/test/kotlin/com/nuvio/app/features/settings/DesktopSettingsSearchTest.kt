@@ -1,12 +1,10 @@
 package com.nuvio.app.features.settings
 
-import com.nuvio.app.setWindowContent
-
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertTextContains
@@ -17,11 +15,11 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.dp
-import com.nuvio.app.TestRemoteServices
 import com.nuvio.app.WindowsAdapters
 import com.nuvio.app.core.storage.DesktopStorage
 import com.nuvio.app.core.ui.DesktopEscapeShortcut
 import com.nuvio.app.core.ui.NuvioTheme
+import com.nuvio.app.setWindowContent
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -33,7 +31,7 @@ import org.jetbrains.compose.resources.stringResource
 import org.junit.Rule
 
 class DesktopSettingsSearchTest {
-    private val testApp by lazy { WindowsAdapters(::TestRemoteServices) }
+    private val testApp by lazy { WindowsAdapters() }
 
     @get:Rule
     val compose = createComposeRule()
@@ -80,10 +78,10 @@ class DesktopSettingsSearchTest {
         field.assertTextContains(query)
         compose.onNode(hasText(query) and !hasSetTextAction()).performClick()
         compose.onAllNodes(hasSetTextAction()).assertCountEquals(0)
-        compose.runOnIdle { assertNotNull(DesktopEscapeShortcut.onBack).invoke() }
+        compose.runOnIdle { assertNotNull(testApp.graph.desktopEscapeShortcut.onBack).invoke() }
         field.assertTextContains(query)
-        compose.runOnIdle { assertNotNull(DesktopEscapeShortcut.onBack).invoke() }
+        compose.runOnIdle { assertNotNull(testApp.graph.desktopEscapeShortcut.onBack).invoke() }
         field.assertTextContains("")
-        compose.runOnIdle { assertNull(DesktopEscapeShortcut.onBack) }
+        compose.runOnIdle { assertNull(testApp.graph.desktopEscapeShortcut.onBack) }
     }
 }

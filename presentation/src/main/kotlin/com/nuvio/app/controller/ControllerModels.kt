@@ -113,7 +113,9 @@ data class ControllerScreenContext(
 /**
  * Central state manager for controller activity, input events, and context-aware hints.
  */
-object ControllerManager {
+class ControllerManager(
+    private val controllerFocusEngineRef: Lazy<ControllerFocusEngine>,
+) {
     private val _isControllerActive = MutableStateFlow(false)
     val isControllerActive: StateFlow<Boolean> = _isControllerActive.asStateFlow()
 
@@ -189,12 +191,12 @@ object ControllerManager {
             is ControllerEvent.AnalogScroll -> (event.dx != 0f || event.dy != 0f) && notifyControllerInput()
             else -> notifyControllerInput()
         }
-        if (wokeUp && event is ControllerEvent.Navigate && !ControllerFocusEngine.deferNavigationToCompose) {
+        if (wokeUp && event is ControllerEvent.Navigate && !controllerFocusEngineRef.value.deferNavigationToCompose) {
             // First movement both wakes the app into controller mode and selects the initial item,
             // so the very first D-pad press responds immediately instead of being swallowed.
-            ControllerFocusEngine.ensureValidFocus()
+            controllerFocusEngineRef.value.ensureValidFocus()
         }
-        val handledByEngine = ControllerFocusEngine.handleEvent(event)
+        val handledByEngine = controllerFocusEngineRef.value.handleEvent(event)
         if (!handledByEngine) {
             _events.tryEmit(event)
             _unhandledEvents.tryEmit(event)
@@ -213,7 +215,7 @@ object ControllerManager {
     fun dispatchKeyboardNavigation(direction: ControllerDirection): Boolean {
         // Keyboard navigation is intentional movement, so unlike dispatchEvent it must move the
         // selection on the very first press instead of only waking the engine up.
-        val handled = ControllerFocusEngine.handleEvent(ControllerEvent.Navigate(direction))
+        val handled = controllerFocusEngineRef.value.handleEvent(ControllerEvent.Navigate(direction))
         if (handled) {
             // Only switch into spatial-navigation mode when the engine actually consumed the key.
             // If it did not, Compose's own focus search runs and its focus ring should stay.
@@ -230,10 +232,10 @@ object ControllerManager {
         // Deferred routes and screens without controllerFocusable nodes (e.g. details) leave the
         // engine without a focused node. Returning false lets Compose's native Enter handling
         // activate the focused button instead of the engine swallowing the key.
-        if (ControllerFocusEngine.deferNavigationToCompose) return false
-        if (ControllerFocusEngine.focusedNodeId.value == null) return false
+        if (controllerFocusEngineRef.value.deferNavigationToCompose) return false
+        if (controllerFocusEngineRef.value.focusedNodeId.value == null) return false
         notifyNavigationInput()
-        return ControllerFocusEngine.handleEvent(ControllerEvent.ButtonPressed(XboxButton.A))
+        return controllerFocusEngineRef.value.handleEvent(ControllerEvent.ButtonPressed(XboxButton.A))
     }
 
     /**
@@ -243,6 +245,7 @@ object ControllerManager {
      */
     fun dispatchKeyboardShortcut(button: XboxButton): Boolean {
         notifyNavigationInput()
-        return ControllerFocusEngine.handleEvent(ControllerEvent.ButtonPressed(button))
+        return controllerFocusEngineRef.value.handleEvent(ControllerEvent.ButtonPressed(button))
     }
 }
+

@@ -1,7 +1,5 @@
 package com.nuvio.app.core.storage
 
-import com.nuvio.app.features.tracking.TrackingProviders
-
 import com.nuvio.app.core.build.AppFeaturePolicy
 import com.nuvio.app.core.sync.ProfileSettingsSyncWorkflow
 import com.nuvio.app.core.sync.SyncManagerWorkflow
@@ -35,6 +33,7 @@ import com.nuvio.app.features.streams.StreamBadgeSettingsRepositoryWorkflow
 import com.nuvio.app.features.streams.StreamContextStore
 import com.nuvio.app.features.streams.StreamLaunchStore
 import com.nuvio.app.features.streams.StreamsRepositoryWorkflow
+import com.nuvio.app.features.tracking.TrackingProviders
 import com.nuvio.app.features.tracking.TrackingSettingsRepositoryWorkflow
 import com.nuvio.app.features.usenet.UsenetRepositoryWorkflow
 import com.nuvio.app.features.watched.WatchedRepositoryWorkflow
@@ -44,6 +43,9 @@ import com.nuvio.app.features.watchprogress.WatchProgressRepositoryWorkflow
 import com.nuvio.app.features.watchprogress.WatchProgressSourceCoordinatorWorkflow
 
 class LocalAccountDataCleanerWorkflow(
+    private val playerLaunchStoreRef: Lazy<PlayerLaunchStore>,
+    private val streamContextStoreRef: Lazy<StreamContextStore>,
+    private val streamLaunchStoreRef: Lazy<StreamLaunchStore>,
     private val trackingProviders: TrackingProviders,
     private val registerProviders: () -> Unit,
     addonRepositoryRef: Lazy<AddonRepositoryWorkflow>,
@@ -165,9 +167,9 @@ class LocalAccountDataCleanerWorkflow(
         metaDetailsRepository.clear()
         searchRepository.reset()
         subtitleRepository.clear()
-        PlayerLaunchStore.clear()
-        StreamLaunchStore.clear()
-        StreamContextStore.clear()
+        playerLaunchStoreRef.value.clear()
+        streamLaunchStoreRef.value.clear()
+        streamContextStoreRef.value.clear()
     }
 
     internal fun wipePlatformStorage(wipeStorage: () -> Unit = platformLocalAccountDataCleaner::wipe) {

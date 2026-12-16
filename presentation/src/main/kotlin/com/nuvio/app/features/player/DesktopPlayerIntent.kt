@@ -1,6 +1,5 @@
 package com.nuvio.app.features.player
 
-import kotlinx.coroutines.plus
 import co.touchlab.kermit.Logger
 import com.nuvio.app.features.addons.AddonEventDispatcherWorkflow
 import com.nuvio.app.features.profiles.ProfileRepositoryWorkflow
@@ -12,6 +11,7 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.plus
 
 class DesktopPlayerIntent(
     val command: List<String>,
@@ -52,7 +52,14 @@ fun launchExternalPlayer(
         return process
     }
     scope.launch(start = CoroutineStart.UNDISPATCHED) {
-        val tracker = ExternalPlaybackTracker(lazy { addonEventDispatcher }, lazy { profileRepository }, lazy { trackingScrobbleCoordinator }, lazy { watchProgressRepository }, session, this)
+        val tracker = ExternalPlaybackTracker(
+            lazy { addonEventDispatcher },
+            lazy { profileRepository },
+            lazy { trackingScrobbleCoordinator },
+            lazy { watchProgressRepository },
+            session,
+            this,
+        )
         monitor.use {
             monitor.samples(process).collect { tracker.update(it) }
         }

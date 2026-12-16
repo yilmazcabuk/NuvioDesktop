@@ -1,6 +1,5 @@
 package com.nuvio.app.features.watchprogress
 
-import com.nuvio.app.TestRemoteServices
 import com.nuvio.app.WindowsAdapters
 import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.tracking.TrackingProgressSnapshot
@@ -13,7 +12,7 @@ import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
 class WatchProgressIdentityTest {
-    private val testApp by lazy { WindowsAdapters(::TestRemoteServices) }
+    private val testApp by lazy { WindowsAdapters() }
 
     @Test
     fun `provider hidden content changes progress ui state without changing entries`() {

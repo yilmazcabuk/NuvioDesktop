@@ -22,10 +22,10 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -60,6 +60,7 @@ fun NuvioModalBottomSheet(
     fullHeight: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val screenDesktop = com.nuvio.app.LocalDesktop.current
     // Sheets are Compose overlays with their own scrollable content. Let Compose own focus while a
     // sheet is visible: arrow keys then scroll long option lists natively, instead of the spatial
     // engine moving between registered rows without being able to scroll the sheet.
@@ -70,10 +71,10 @@ fun NuvioModalBottomSheet(
         onDispose { ComposePopupFocus.pop(focusManager) }
     }
     DisposableEffect(Unit) {
-        val previousDefer = ControllerFocusEngine.deferNavigationToCompose
-        ControllerFocusEngine.deferNavigationToCompose = false
-        ControllerFocusEngine.clearFocus()
-        onDispose { ControllerFocusEngine.deferNavigationToCompose = previousDefer }
+        val previousDefer = screenDesktop.controllerFocusEngine.deferNavigationToCompose
+        screenDesktop.controllerFocusEngine.deferNavigationToCompose = false
+        screenDesktop.controllerFocusEngine.clearFocus()
+        onDispose { screenDesktop.controllerFocusEngine.deferNavigationToCompose = previousDefer }
     }
     RegisterControllerHandler(
         key = "nuvio_bottom_sheet",
@@ -88,11 +89,11 @@ fun NuvioModalBottomSheet(
         onDismissRequest()
     }
     LaunchedEffect(Unit) {
-        if (!ControllerManager.isNavigationActive.value) return@LaunchedEffect
+        if (!screenDesktop.controllerManager.isNavigationActive.value) return@LaunchedEffect
         delay(220)
         // Sheets made of action rows are driven by the spatial engine (white ring + bring-into-view);
         // forms without rows fall back to Compose focus.
-        if (!ControllerFocusEngine.focusFirstInGroup("bottom_sheet_actions")) {
+        if (!screenDesktop.controllerFocusEngine.focusFirstInGroup("bottom_sheet_actions")) {
             focusManager.clearFocus(force = true)
             focusManager.moveFocus(FocusDirection.Next)
         }
@@ -134,7 +135,7 @@ fun NuvioModalBottomSheet(
                         // Inside the sheet's draggable, so content scrolls before
                         // the sheet can claim its drag. Keep the handle outside
                         // this scope so dragging it still moves the sheet.
-                        Column(modifier = Modifier.platformTouchScroll(), content = content)
+                        Column(modifier = Modifier.platformTouchScroll(screenDesktop.platformTouchScrollState), content = content)
                     } else {
                         content()
                     }
@@ -166,6 +167,7 @@ fun NuvioBottomSheetActionRow(
     focusId: String? = null,
     trailingContent: (@Composable RowScope.() -> Unit)? = null,
 ) {
+    val screenDesktop = com.nuvio.app.LocalDesktop.current
     val tokens = MaterialTheme.nuvio
     val actionFocusId = remember(focusId) {
         focusId ?: "bottom_sheet_action_${++bottomSheetActionFocusCounter}"
@@ -176,6 +178,7 @@ fun NuvioBottomSheetActionRow(
             // Compose owns focus inside sheets; the border must be outside the clickable target.
             .nuvioFocusBorder(tokens.shapes.compactCard)
             .controllerFocusable(
+                screenDesktop.controllerFocusEngine,
                 id = actionFocusId,
                 zone = ControllerFocusZone.Overlay,
                 groupKey = "bottom_sheet_actions",

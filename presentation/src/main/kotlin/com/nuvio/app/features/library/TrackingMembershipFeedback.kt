@@ -8,7 +8,11 @@ import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.tracking_list_status_rewritten
 import org.jetbrains.compose.resources.getString
 
-internal suspend fun showTrackingMembershipRewriteFeedback(trackingProviders: TrackingProviders, result: TrackingMembershipApplyResult) {
+internal suspend fun showTrackingMembershipRewriteFeedback(
+    nuvioToastController: NuvioToastController,
+    trackingProviders: TrackingProviders,
+    result: TrackingMembershipApplyResult,
+) {
     val rewrite = result.rewrites.firstOrNull() ?: return
     val providerName = trackingProviders.authProvider(rewrite.providerId)
         ?.descriptor
@@ -17,7 +21,7 @@ internal suspend fun showTrackingMembershipRewriteFeedback(trackingProviders: Tr
     val tabs = trackingProviders.libraryProvider(rewrite.providerId)?.snapshot()?.tabs.orEmpty()
     val requestedTitle = tabs.statusTitle(rewrite.requestedListKey, providerName)
     val resolvedTitle = tabs.statusTitle(rewrite.resolvedListKey, providerName)
-    NuvioToastController.show(
+    nuvioToastController.show(
         getString(
             Res.string.tracking_list_status_rewritten,
             providerName,

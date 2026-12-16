@@ -12,6 +12,7 @@ import java.security.MessageDigest
 import java.util.concurrent.atomic.AtomicBoolean
 
 class DesktopAsrModel(
+    private val subtitleSyncStatusRef: Lazy<SubtitleSyncStatus>,
     private val storage: Storage,
 ) {
     class RecognizerFiles(
@@ -26,7 +27,7 @@ class DesktopAsrModel(
     private val downloading = AtomicBoolean(false)
 
     fun initialize() {
-        SubtitleSyncStatus.modelActions = object : SpeechModelActions {
+        subtitleSyncStatusRef.value.modelActions = object : SpeechModelActions {
             override fun download() {
                 startAudioSyncThread("NuvioAsrModelDownload") { downloadModel() }
             }
@@ -79,7 +80,7 @@ class DesktopAsrModel(
     }
 
     private fun publish(progress: Float = 0f, error: String? = null) {
-        SubtitleSyncStatus.publishSpeechModel(
+        subtitleSyncStatusRef.value.publishSpeechModel(
             SpeechModelState(
                 supported = true,
                 sizeMb = AsrModelFiles.DOWNLOAD_MB,

@@ -9,7 +9,7 @@ package com.nuvio.app.controller
  * The desktop build has no reliable cross-platform OSK integration, so this default implementation
  * only tracks state. A platform may replace [delegate] with a real keyboard later.
  */
-object PlatformVirtualKeyboard {
+class PlatformVirtualKeyboard {
     interface Delegate {
         fun show(fromAutoFocus: Boolean)
         fun hide()

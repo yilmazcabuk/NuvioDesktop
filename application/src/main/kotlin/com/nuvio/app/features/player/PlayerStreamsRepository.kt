@@ -50,6 +50,7 @@ import kotlinx.coroutines.launch
  * Uses its own state so it doesn't interfere with the main [StreamsRepository].
  */
 class PlayerStreamsRepositoryWorkflow(
+    private val streamBadgePresentationRef: Lazy<StreamBadgePresentation>,
     private val localDebridAvailabilityServiceRef: Lazy<LocalDebridAvailabilityServiceWorkflow>,
     private val messages: Messages,
     private val streamSearchSessionsRef: Lazy<StreamSearchSessions>,
@@ -294,7 +295,7 @@ class PlayerStreamsRepositoryWorkflow(
                 streams = embeddedStreams,
                 isLoading = false,
             )
-            val presentedGroup = StreamBadgePresentation.apply(
+            val presentedGroup = streamBadgePresentationRef.value.apply(
                 groups = listOf(group),
                 rules = streamBadgeRules,
             ).firstOrNull() ?: group
@@ -406,9 +407,9 @@ class PlayerStreamsRepositoryWorkflow(
         )
         log.d { "state $panelName request=$requestKey stage=initial ${stateFlow.value.streamDiagnostics()}" }
 
-        val badges = DeferredStreamBadges(scope, streamBadgeRules) { matched ->
+        val badges = DeferredStreamBadges(lazy { streamBadgePresentationRef.value }, scope, streamBadgeRules) { matched ->
             stateFlow.update { current ->
-                val groups = StreamBadgePresentation.merge(current.groups, matched)
+                val groups = streamBadgePresentationRef.value.merge(current.groups, matched)
                 if (groups === current.groups) current else current.copy(groups = groups)
             }
         }

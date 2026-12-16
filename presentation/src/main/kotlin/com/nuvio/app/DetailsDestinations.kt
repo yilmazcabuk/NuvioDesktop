@@ -44,14 +44,16 @@ internal typealias ContentPlayAction = (
 
 @Composable
 internal fun rememberOpenMeta(navController: NuvioNavigator): (MetaPreview) -> Unit {
+    val screenDesktop = com.nuvio.app.LocalDesktop.current
     val screenGraph = com.nuvio.app.LocalGraph.current
     val scope = rememberCoroutineScope()
     return { preview ->
-        scope.launch { navController.openMeta(screenGraph.serverCatalog, screenGraph.tmdbService, preview) }
+        scope.launch { navController.openMeta(screenDesktop.catalogLaunchStore, screenGraph.serverCatalog, screenGraph.tmdbService, preview) }
     }
 }
 
 internal suspend fun NuvioNavigator.openMeta(
+    catalogLaunchStore: CatalogLaunchStore,
     serverCatalog: ServerCatalogWorkflow,
     tmdbService: TmdbServiceWorkflow,
     preview: MetaPreview,
@@ -67,7 +69,7 @@ internal suspend fun NuvioNavigator.openMeta(
     } else {
         preview.id
     }
-    openPreview(serverCatalog, preview.copy(id = resolvedId))
+    openPreview(catalogLaunchStore, serverCatalog, preview.copy(id = resolvedId))
 }
 
 @OptIn(ExperimentalSharedTransitionApi::class)

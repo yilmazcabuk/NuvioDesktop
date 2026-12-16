@@ -28,7 +28,6 @@ import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import coil3.PlatformContext
-import coil3.SingletonImageLoader
 import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
@@ -53,23 +52,24 @@ internal val backdropScrim = Brush.verticalGradient(
     1f to Color.Black.copy(alpha = 0.64f),
 )
 
-internal suspend fun loadArtworkThumbnail(context: PlatformContext, imageUrl: String): coil3.Image? {
+internal suspend fun loadArtworkThumbnail(loader: coil3.ImageLoader, context: PlatformContext, imageUrl: String): coil3.Image? {
     val request = ImageRequest.Builder(context)
         .data(imageUrl)
         .size(128)
         .precision(Precision.EXACT)
         .build()
-    return (SingletonImageLoader.get(context).execute(request) as? SuccessResult)?.image
+    return (loader.execute(request) as? SuccessResult)?.image
 }
 
 @Composable
 internal fun rememberArtworkBackdrop(imageUrl: String?, enabled: Boolean = true): ImageBitmap? {
     val context = LocalPlatformContext.current
+    val loader = com.nuvio.app.LocalImageLoader.current
     var image by remember(imageUrl) { mutableStateOf(backdropCache[imageUrl]) }
 
     LaunchedEffect(imageUrl, enabled, context) {
         if (!enabled || imageUrl.isNullOrBlank() || image != null) return@LaunchedEffect
-        val source = loadArtworkThumbnail(context, imageUrl) ?: return@LaunchedEffect
+        val source = loadArtworkThumbnail(loader, context, imageUrl) ?: return@LaunchedEffect
         val blurred = withContext(Dispatchers.Default) {
             runCatching { prepareArtworkBackdrop(source) }.getOrNull()
         } ?: return@LaunchedEffect

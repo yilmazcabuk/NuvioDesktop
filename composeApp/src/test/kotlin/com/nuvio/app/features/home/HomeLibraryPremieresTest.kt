@@ -1,6 +1,5 @@
 package com.nuvio.app.features.home
 
-import com.nuvio.app.TestRemoteServices
 import com.nuvio.app.WindowsAdapters
 import com.nuvio.app.core.time.parseEpisodeReleaseEpochMs
 import com.nuvio.app.features.calendar.CalendarEpisode
@@ -16,7 +15,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class HomeLibraryPremieresTest {
-    private val testApp by lazy { WindowsAdapters(::TestRemoteServices) }
+    private val testApp by lazy { WindowsAdapters() }
 
     private val now = parseEpisodeReleaseEpochMs("2026-12-02T12:00:00.000Z")!!
 

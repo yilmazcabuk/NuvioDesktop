@@ -1,6 +1,5 @@
 package com.nuvio.app.features.watching.application
 
-import com.nuvio.app.TestRemoteServices
 import com.nuvio.app.WindowsAdapters
 import com.nuvio.app.core.time.parseZonedIsoDateTimeToEpochMs
 import com.nuvio.app.features.home.MetaPreview
@@ -15,7 +14,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class WatchingStateTest {
-    private val testApp by lazy { WindowsAdapters(::TestRemoteServices) }
+    private val testApp by lazy { WindowsAdapters() }
 
     @Test
     fun `tv poster matches fully watched series key`() {

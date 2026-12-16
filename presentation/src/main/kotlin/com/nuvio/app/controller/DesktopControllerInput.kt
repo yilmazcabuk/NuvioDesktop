@@ -16,6 +16,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.abs
 
 internal class DesktopControllerInput(
+    private val controllerManagerRef: Lazy<ControllerManager>,
     private val controllerInput: ControllerInputSettings,
 ) {
     private val log = Logger.withTag("ControllerInput")
@@ -78,7 +79,7 @@ internal class DesktopControllerInput(
      * second controller look dead until the first one was touched.
      */
     internal class PadState(
-        private val dispatch: (ControllerEvent) -> Unit = ControllerManager::dispatchEvent,
+        private val dispatch: (ControllerEvent) -> Unit,
     ) {
         private val heldDirections = HashMap<ControllerDirection, Long>()
         private val repeatAt = HashMap<ControllerDirection, Long>()
@@ -157,7 +158,7 @@ internal class DesktopControllerInput(
 
     /** Right-stick scrolling, shared by all pads (the strongest deflection wins). */
     internal class AnalogScrollState(
-        private val dispatch: (ControllerEvent) -> Unit = ControllerManager::dispatchEvent,
+        private val dispatch: (ControllerEvent) -> Unit,
     ) {
         private var lastSentAt = 0L
         private var waitForCenter = false
@@ -195,10 +196,10 @@ internal class DesktopControllerInput(
     internal class ForegroundGate(private val controllerInput: ControllerInputSettings) {
         private var inForeground = true
 
-        fun pauseIfDisabled(pads: Collection<PadState>, analog: AnalogScrollState): Boolean {
+        fun pauseIfDisabled(controllerManager: ControllerManager, pads: Collection<PadState>, analog: AnalogScrollState): Boolean {
             if (controllerInput.enabled) return false
             onBackground(pads, analog)
-            if (ControllerManager.isControllerActive.value) ControllerManager.forceDeactivateController()
+            if (controllerManager.isControllerActive.value) controllerManager.forceDeactivateController()
             return true
         }
 
@@ -375,15 +376,15 @@ internal class DesktopControllerInput(
     private fun runXInputLoop() {
         val xinput = loadXInput() ?: return
         val state = XInputState()
-        val input = PadState()
+        val input = PadState(controllerManagerRef.value::dispatchEvent)
         val pads = listOf(input)
-        val analog = AnalogScrollState()
+        val analog = AnalogScrollState(controllerManagerRef.value::dispatchEvent)
         val gate = ForegroundGate(controllerInput)
         var connectedIndex = -1
         var rescanAt = 0L
 
         while (running && !Thread.currentThread().isInterrupted) {
-            if (gate.pauseIfDisabled(pads, analog)) {
+            if (gate.pauseIfDisabled(controllerManagerRef.value, pads, analog)) {
                 Thread.sleep(FOREGROUND_CHECK_INTERVAL_MS)
                 continue
             }
@@ -400,7 +401,7 @@ internal class DesktopControllerInput(
                 } ?: -1
                 if (connectedIndex == -1) continue
                 input.reset()
-                ControllerManager.updateConnectedCount(1)
+                controllerManagerRef.value.updateConnectedCount(1)
                 log.i { "controller connected (xinput $connectedIndex)" }
             }
 
@@ -411,7 +412,7 @@ internal class DesktopControllerInput(
                     log.i { "controller disconnected" }
                     input.releaseAll()
                     analog.stop()
-                    ControllerManager.updateConnectedCount(0)
+                    controllerManagerRef.value.updateConnectedCount(0)
                     connectedIndex = -1
                 }
                 sleepQuietly()

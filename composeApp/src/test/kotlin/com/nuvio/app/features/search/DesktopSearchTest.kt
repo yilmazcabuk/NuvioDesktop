@@ -1,7 +1,5 @@
 package com.nuvio.app.features.search
 
-import com.nuvio.app.setWindowContent
-
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -20,18 +18,21 @@ import com.nuvio.app.controller.ControllerEvent
 import com.nuvio.app.controller.ControllerFocusEngine
 import com.nuvio.app.controller.XboxButton
 import com.nuvio.app.core.ui.NuvioTheme
-import org.junit.Rule
+import com.nuvio.app.setWindowContent
 import kotlin.test.Test
 import kotlin.test.assertTrue
+import org.junit.Rule
 
 class DesktopSearchTest {
+    private val testApp by lazy { com.nuvio.app.WindowsAdapters() }
+
     @get:Rule
     val compose = createComposeRule()
 
     @Test
     fun openingSearchAcceptsTypingImmediately() {
         var tab by mutableStateOf(AppScreenTab.Home)
-        compose.setWindowContent() {
+        compose.setWindowContent(testApp) {
             NuvioTheme {
                 RootTabHost(selectedTab = tab) {
                     if (it == AppScreenTab.Search) SearchScreen()
@@ -44,18 +45,18 @@ class DesktopSearchTest {
 
     @Test
     fun controllerCanFocusAndClearSearch() {
-        compose.setWindowContent() { NuvioTheme { SearchScreen() } }
-        compose.runOnIdle { assertTrue(ControllerFocusEngine.handleEvent(ControllerEvent.ButtonPressed(XboxButton.Y))) }
+        compose.setWindowContent(testApp) { NuvioTheme { SearchScreen() } }
+        compose.runOnIdle { assertTrue(testApp.desktopServices.controllerFocusEngine.handleEvent(ControllerEvent.ButtonPressed(XboxButton.Y))) }
         val field = compose.onNode(hasSetTextAction())
         field.performTextInput("Test")
-        compose.runOnIdle { assertTrue(ControllerFocusEngine.handleEvent(ControllerEvent.ButtonPressed(XboxButton.X))) }
+        compose.runOnIdle { assertTrue(testApp.desktopServices.controllerFocusEngine.handleEvent(ControllerEvent.ButtonPressed(XboxButton.X))) }
         field.assertTextContains("")
     }
 
     @Test
     fun typingDoesNotTrapTabFocus() {
         lateinit var focus: FocusManager
-        compose.setWindowContent() {
+        compose.setWindowContent(testApp) {
             NuvioTheme {
                 focus = LocalFocusManager.current
                 SearchScreen(searchFocusRequestCount = 1)

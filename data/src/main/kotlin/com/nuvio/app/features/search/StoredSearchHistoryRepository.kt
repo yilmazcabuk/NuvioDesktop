@@ -1,11 +1,11 @@
 package com.nuvio.app.features.search
 
-import com.nuvio.app.core.storage.DesktopStorage
+import com.nuvio.app.core.storage.PreferenceStore
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 
 class StoredSearchHistoryRepository(
-    private val store: DesktopStorage.Store = DesktopStorage.store("nuvio_search_history"),
+    private val store: PreferenceStore,
 ) : SearchHistoryRepository {
     override fun load(profileId: Int): SearchHistory {
         val payload = store.getString("search_history_$profileId")

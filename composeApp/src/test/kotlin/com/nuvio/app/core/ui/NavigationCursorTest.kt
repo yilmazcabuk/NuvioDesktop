@@ -15,10 +15,12 @@ import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 class NavigationCursorTest {
+    private val testApp by lazy { com.nuvio.app.WindowsAdapters() }
+
     @AfterTest
     fun resetController() {
-        ControllerManager.forceDeactivateController()
-        ControllerManager.updateConnectedCount(0)
+        testApp.desktopServices.controllerManager.forceDeactivateController()
+        testApp.desktopServices.controllerManager.updateConnectedCount(0)
     }
 
     @Test
@@ -70,26 +72,26 @@ class NavigationCursorTest {
 
     @Test
     fun lastPadDisconnectEndsControllerNavigationButLeavesKeyboardNavigationAlone() {
-        ControllerManager.updateConnectedCount(2)
-        ControllerManager.notifyControllerInput()
-        ControllerManager.updateConnectedCount(1)
-        assertTrue(ControllerManager.isNavigationActive.value)
-        ControllerManager.updateConnectedCount(0)
-        assertFalse(ControllerManager.isNavigationActive.value)
-        assertFalse(ControllerManager.isControllerActive.value)
+        testApp.desktopServices.controllerManager.updateConnectedCount(2)
+        testApp.desktopServices.controllerManager.notifyControllerInput()
+        testApp.desktopServices.controllerManager.updateConnectedCount(1)
+        assertTrue(testApp.desktopServices.controllerManager.isNavigationActive.value)
+        testApp.desktopServices.controllerManager.updateConnectedCount(0)
+        assertFalse(testApp.desktopServices.controllerManager.isNavigationActive.value)
+        assertFalse(testApp.desktopServices.controllerManager.isControllerActive.value)
 
-        ControllerManager.updateConnectedCount(1)
-        ControllerManager.notifyNavigationInput()
-        ControllerManager.updateConnectedCount(0)
-        assertTrue(ControllerManager.isNavigationActive.value)
+        testApp.desktopServices.controllerManager.updateConnectedCount(1)
+        testApp.desktopServices.controllerManager.notifyNavigationInput()
+        testApp.desktopServices.controllerManager.updateConnectedCount(0)
+        assertTrue(testApp.desktopServices.controllerManager.isNavigationActive.value)
     }
 
     @Test
     fun controllerReleaseEventsDoNotHideThePointerAgain() {
-        ControllerManager.notifyControllerInput()
-        ControllerManager.forceDeactivateController()
-        ControllerManager.dispatchEvent(ControllerEvent.ButtonReleased(XboxButton.A))
-        ControllerManager.dispatchEvent(ControllerEvent.AnalogScroll(0f, 0f))
-        assertFalse(ControllerManager.isNavigationActive.value)
+        testApp.desktopServices.controllerManager.notifyControllerInput()
+        testApp.desktopServices.controllerManager.forceDeactivateController()
+        testApp.desktopServices.controllerManager.dispatchEvent(ControllerEvent.ButtonReleased(XboxButton.A))
+        testApp.desktopServices.controllerManager.dispatchEvent(ControllerEvent.AnalogScroll(0f, 0f))
+        assertFalse(testApp.desktopServices.controllerManager.isNavigationActive.value)
     }
 }

@@ -1,6 +1,5 @@
 package com.nuvio.app.features.servers.plex
 
-import com.nuvio.app.TestRemoteServices
 import com.nuvio.app.WindowsAdapters
 import io.ktor.client.request.HttpRequestData
 import io.ktor.http.HttpMethod
@@ -13,7 +12,7 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.test.runTest
 
 class PlexAccountClientTest {
-    private val testApp by lazy { WindowsAdapters(::TestRemoteServices) }
+    private val testApp by lazy { WindowsAdapters() }
 
     private var clock = 1_000_000L
 

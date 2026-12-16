@@ -1,6 +1,5 @@
 package com.nuvio.app.features.search
 
-import com.nuvio.app.TestRemoteServices
 import com.nuvio.app.WindowsAdapters
 import com.nuvio.app.features.addons.AddonManifest
 import com.nuvio.app.features.addons.AddonResource
@@ -11,7 +10,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class SearchRequestStateTest {
-    private val testApp by lazy { WindowsAdapters(::TestRemoteServices) }
+    private val testApp by lazy { WindowsAdapters() }
 
     @Test
     fun `matching request reuses completed state`() {

@@ -1,6 +1,5 @@
 package com.nuvio.app.features.player
 
-import androidx.compose.runtime.getValue
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -12,6 +11,7 @@ import androidx.compose.foundation.layout.systemGestures
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -92,38 +92,38 @@ internal fun PlayerScreenContent(args: PlayerScreenArgs) {
     // While the player is on screen, keyboard arrows and the gamepad drive playback (seek, volume,
     // play/pause, modals) instead of moving focus around the hidden app shell behind it.
     DisposableEffect(runtime, controllerScope) {
-        PlayerControllerBridge.register(controllerScope) { command ->
+        graph.playerControllerBridge.register(controllerScope) { command ->
             runtime.handlePlayerControllerCommand(command)
         }
-        ControllerFocusEngine.setPlayerEventHandler { event ->
+        screenDesktop.controllerFocusEngine.setPlayerEventHandler { event ->
             when (event) {
                 is ControllerEvent.Navigate -> {
                     val handled = when (event.direction) {
-                        ControllerDirection.Left -> PlayerControllerBridge.dispatch(PlayerCommand.SeekBack)
-                        ControllerDirection.Right -> PlayerControllerBridge.dispatch(PlayerCommand.SeekForward)
-                        ControllerDirection.Up -> PlayerControllerBridge.dispatch(PlayerCommand.VolumeUp)
-                        ControllerDirection.Down -> PlayerControllerBridge.dispatch(PlayerCommand.VolumeDown)
+                        ControllerDirection.Left -> graph.playerControllerBridge.dispatch(PlayerCommand.SeekBack)
+                        ControllerDirection.Right -> graph.playerControllerBridge.dispatch(PlayerCommand.SeekForward)
+                        ControllerDirection.Up -> graph.playerControllerBridge.dispatch(PlayerCommand.VolumeUp)
+                        ControllerDirection.Down -> graph.playerControllerBridge.dispatch(PlayerCommand.VolumeDown)
                     }
-                    if (handled) ControllerSoundPlayer.playNavigate()
+                    if (handled) graph.controllerSoundPlayer.playNavigate()
                     handled
                 }
                 is ControllerEvent.ButtonPressed -> when (event.button) {
-                    XboxButton.A -> PlayerControllerBridge.dispatch(PlayerCommand.TogglePlayback)
-                    XboxButton.B -> PlayerControllerBridge.dispatch(PlayerCommand.Back)
-                    XboxButton.X -> PlayerControllerBridge.dispatch(PlayerCommand.Audio)
-                    XboxButton.Y -> PlayerControllerBridge.dispatch(PlayerCommand.Subtitles)
-                    XboxButton.LB, XboxButton.LT -> PlayerControllerBridge.dispatch(PlayerCommand.SeekBack)
-                    XboxButton.RB, XboxButton.RT -> PlayerControllerBridge.dispatch(PlayerCommand.SeekForward)
-                    XboxButton.Menu -> PlayerControllerBridge.dispatch(PlayerCommand.Episodes)
-                    XboxButton.View -> PlayerControllerBridge.dispatch(PlayerCommand.Sources)
+                    XboxButton.A -> graph.playerControllerBridge.dispatch(PlayerCommand.TogglePlayback)
+                    XboxButton.B -> graph.playerControllerBridge.dispatch(PlayerCommand.Back)
+                    XboxButton.X -> graph.playerControllerBridge.dispatch(PlayerCommand.Audio)
+                    XboxButton.Y -> graph.playerControllerBridge.dispatch(PlayerCommand.Subtitles)
+                    XboxButton.LB, XboxButton.LT -> graph.playerControllerBridge.dispatch(PlayerCommand.SeekBack)
+                    XboxButton.RB, XboxButton.RT -> graph.playerControllerBridge.dispatch(PlayerCommand.SeekForward)
+                    XboxButton.Menu -> graph.playerControllerBridge.dispatch(PlayerCommand.Episodes)
+                    XboxButton.View -> graph.playerControllerBridge.dispatch(PlayerCommand.Sources)
                     else -> false
                 }
                 else -> false
             }
         }
         onDispose {
-            ControllerFocusEngine.setPlayerEventHandler(null)
-            PlayerControllerBridge.register(null, null)
+            screenDesktop.controllerFocusEngine.setPlayerEventHandler(null)
+            graph.playerControllerBridge.register(null, null)
         }
     }
 

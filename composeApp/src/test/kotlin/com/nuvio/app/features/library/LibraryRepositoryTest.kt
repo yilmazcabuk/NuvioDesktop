@@ -1,6 +1,5 @@
 package com.nuvio.app.features.library
 
-import com.nuvio.app.TestRemoteServices
 import com.nuvio.app.WindowsAdapters
 import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.home.MetaPreview
@@ -16,7 +15,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class LibraryRepositoryTest {
-    private val testApp by lazy { WindowsAdapters(::TestRemoteServices) }
+    private val testApp by lazy { WindowsAdapters() }
 
     @Test
     fun `display title uses exact type formatting`() {

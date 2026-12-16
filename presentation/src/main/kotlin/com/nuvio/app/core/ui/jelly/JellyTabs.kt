@@ -1,6 +1,5 @@
 package com.nuvio.app.core.ui.jelly
 
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -8,18 +7,11 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.ui.focus.focusProperties
-import androidx.compose.ui.layout.Layout
-import androidx.compose.ui.unit.constrainWidth
-import androidx.compose.ui.unit.constrainHeight
-import com.nuvio.app.controller.ControllerFocusZone
-import com.nuvio.app.controller.controllerFocusable
-import com.nuvio.app.core.ui.nuvioFocusBorder
-import kotlin.math.roundToInt
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -28,8 +20,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
@@ -45,17 +39,23 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.constrainHeight
+import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.nuvio.app.controller.ControllerFocusZone
+import com.nuvio.app.controller.controllerFocusable
 import com.nuvio.app.core.ui.DesktopNavLabelExpansion
 import com.nuvio.app.core.ui.FloatingNavigationItem
 import com.nuvio.app.core.ui.accentBrush
 import com.nuvio.app.core.ui.gradientMask
 import com.nuvio.app.core.ui.nuvio
+import com.nuvio.app.core.ui.nuvioFocusBorder
 import com.nuvio.app.core.ui.themePalette
 import com.nuvio.app.core.ui.visualNavIndex
-import org.jetbrains.compose.resources.painterResource
 import kotlin.math.abs
+import kotlin.math.roundToInt
+import org.jetbrains.compose.resources.painterResource
 
 private val JellyTabFocusShape = RoundedCornerShape(50)
 
@@ -133,6 +133,7 @@ internal fun JellyTabTargets(
     iconSize: Dp = if (compactSize) 24.dp else 28.dp,
     focusIdForIndex: ((Int) -> String)? = null,
 ) {
+    val screenDesktop = com.nuvio.app.LocalDesktop.current
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     Row(modifier.padding(horizontal = 4.dp).selectableGroup()) {
         items.forEachIndexed { index, item ->
@@ -150,6 +151,7 @@ internal fun JellyTabTargets(
                     .then(
                         if (focusIdForIndex != null) {
                             Modifier.controllerFocusable(
+                                screenDesktop.controllerFocusEngine,
                                 id = focusIdForIndex(index),
                                 zone = ControllerFocusZone.Navigation,
                                 groupKey = "top_nav",

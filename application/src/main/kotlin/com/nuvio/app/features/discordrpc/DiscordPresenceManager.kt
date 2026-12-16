@@ -43,6 +43,7 @@ private const val ReconnectDelayMs = 15_000L
 private const val WatchingActivityType = 3
 
 class DiscordPresenceManagerWorkflow(
+    private val appPresenceStateRef: Lazy<AppPresenceState>,
     discordRichPresenceRepositoryRef: Lazy<DiscordRichPresenceRepositoryWorkflow>,
     private val createDiscordClient: (String) -> DiscordClient,
 ) {
@@ -76,7 +77,7 @@ class DiscordPresenceManagerWorkflow(
                 if (connected) {
                     lastActivity = null
                     try {
-                        client.publishPresence(AppPresenceState.current) { lastActivity = it }
+                        client.publishPresence(appPresenceStateRef.value.current) { lastActivity = it }
                     } catch (e: DiscordDisconnected) {
                         log.d { "Discord IPC disconnected, retrying" }
                     }

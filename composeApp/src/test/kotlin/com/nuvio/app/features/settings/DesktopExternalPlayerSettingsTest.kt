@@ -1,17 +1,15 @@
 package com.nuvio.app.features.settings
 
-import com.nuvio.app.setWindowContent
-
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.performClick
-import com.nuvio.app.TestRemoteServices
 import com.nuvio.app.WindowsAdapters
 import com.nuvio.app.core.storage.DesktopStorage
 import com.nuvio.app.core.ui.NuvioTheme
+import com.nuvio.app.setWindowContent
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -24,7 +22,7 @@ import org.jetbrains.compose.resources.stringResource
 import org.junit.Rule
 
 class DesktopExternalPlayerSettingsTest {
-    private val testApp by lazy { WindowsAdapters(::TestRemoteServices) }
+    private val testApp by lazy { WindowsAdapters() }
 
     @get:Rule
     val compose = createComposeRule()

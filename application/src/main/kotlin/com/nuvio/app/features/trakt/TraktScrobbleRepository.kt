@@ -75,6 +75,7 @@ fun TrackingMediaReference.toTraktEpisodeMappingInput(): TraktEpisodeMappingInpu
 }
 
 class TraktScrobbleRepositoryWorkflow(
+    private val wallClock: java.time.Clock,
     private val trackingProviders: TrackingProviders,
     profileRepositoryRef: Lazy<ProfileRepositoryWorkflow>,
     traktAuthRepositoryRef: Lazy<TraktAuthRepositoryWorkflow>,
@@ -338,7 +339,7 @@ class TraktScrobbleRepositoryWorkflow(
             action = action,
             itemKey = item.itemKey,
             progress = clampedProgress,
-            timestampMs = TraktPlatformClock.nowEpochMs(),
+            timestampMs = wallClock.millis(),
         )
 
         if (action == "stop") {
@@ -384,7 +385,7 @@ class TraktScrobbleRepositoryWorkflow(
 
     private fun shouldSkip(profileId: Int, action: String, itemKey: String, progress: Float): Boolean {
         val last = lastScrobbleStamp ?: return false
-        val now = TraktPlatformClock.nowEpochMs()
+        val now = wallClock.millis()
         val isSameWindow = now - last.timestampMs < minSendIntervalMs
         val isSameProfile = last.profileId == profileId
         val isSameAction = last.action == action

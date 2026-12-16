@@ -1,13 +1,13 @@
 package com.nuvio.app.features.player
 
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.core.i18n.localizedSeasonEpisodeCode
 import com.nuvio.app.core.network.NetworkCondition
@@ -460,11 +460,11 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
         graph.playerStreamsRepository.pauseSearchForPlayback()
         onDispose {
             args.launchId?.let { launchId ->
-                PlayerLaunchStore.update(launchId) { currentLaunch(it) }
+                services.playerLaunchStore.update(launchId) { currentLaunch(it) }
                 // The player is gone: release the launch payload once the restore window has
                 // passed (a configuration change recreates the composition and the player
                 // re-reads its launch from the store).
-                PlayerLaunchStore.markExited(launchId)
+                services.playerLaunchStore.markExited(launchId)
             }
             playerController?.clearNowPlayingInfo()
             graph.ports.streamingEngine.shutdown()
@@ -815,7 +815,7 @@ private fun PlayerScreenRuntime.BindPlayerMetadataAndSkipEffects() {
                         playerNotificationMessage = it
                         playerNotificationToken += 1L
                     } else {
-                        NuvioToastController.show(it, AUTO_SKIP_NOTIFICATION_DURATION_MS)
+                        services.nuvioToastController.show(it, AUTO_SKIP_NOTIFICATION_DURATION_MS)
                     }
                 }
             }

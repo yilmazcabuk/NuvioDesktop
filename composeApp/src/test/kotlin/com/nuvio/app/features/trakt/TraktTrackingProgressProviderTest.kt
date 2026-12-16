@@ -1,6 +1,5 @@
 package com.nuvio.app.features.trakt
 
-import com.nuvio.app.TestRemoteServices
 import com.nuvio.app.WindowsAdapters
 import com.nuvio.app.features.watchprogress.WatchProgressEntry
 import com.nuvio.app.features.watchprogress.WatchProgressSourceTraktPlayback
@@ -11,7 +10,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class TraktTrackingProgressProviderTest {
-    private val testApp by lazy { WindowsAdapters(::TestRemoteServices) }
+    private val testApp by lazy { WindowsAdapters() }
 
     @Test
     fun `continue watching cutoff is provider policy`() {

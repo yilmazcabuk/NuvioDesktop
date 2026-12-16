@@ -62,6 +62,7 @@ private data class LoadedPluginState(
 )
 
 class PluginRepositoryWorkflow(
+    private val wallClock: java.time.Clock,
     pluginManifestParserRef: Lazy<PluginManifestParserWorkflow>,
     private val pluginRuntime: PluginExecutor,
     private val pluginStorage: PluginStore,
@@ -99,7 +100,7 @@ class PluginRepositoryWorkflow(
         if (!shouldRefreshStoredRepos) return
 
         val state = _uiState.value
-        val nowEpochMs = currentEpochMillis()
+        val nowEpochMs = wallClock.millis()
         state.repositories.filter { repo ->
             shouldRefreshRepository(repo, state.scrapers, nowEpochMs)
         }.forEach { repo ->
@@ -144,7 +145,7 @@ class PluginRepositoryWorkflow(
             val urls = dedupeManifestUrls(rows.map { it.url })
             val existingState = _uiState.value
             val existingReposByUrl = existingState.repositories.associateBy { it.manifestUrl }
-            val nowEpochMs = currentEpochMillis()
+            val nowEpochMs = wallClock.millis()
             val nextRepos = urls.map { url ->
                 val existing = existingReposByUrl[url]
                 if (existing == null) {
@@ -477,7 +478,7 @@ class PluginRepositoryWorkflow(
                 description = manifest.description,
                 version = manifest.version,
                 scraperCount = scrapers.size,
-                lastUpdated = currentEpochMillis(),
+                lastUpdated = wallClock.millis(),
                 isRefreshing = false,
                 errorMessage = null,
             )

@@ -1,7 +1,6 @@
 package com.nuvio.app.features.player
 
 import androidx.compose.ui.Modifier
-import com.nuvio.app.TestRemoteServices
 import com.nuvio.app.WindowsAdapters
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -13,7 +12,7 @@ import org.junit.After
 import org.junit.Test
 
 class PlayerBuiltInSubtitleSelectionTest {
-    private val testApp by lazy { WindowsAdapters(::TestRemoteServices) }
+    private val testApp by lazy { WindowsAdapters() }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
 

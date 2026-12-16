@@ -20,6 +20,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
 class ServerPlaybackWorkflow(
+    private val wallClock: java.time.Clock,
     serverRepositoryRef: Lazy<ServerRepositoryWorkflow>,
 ) {
     private val serverRepository by serverRepositoryRef
@@ -260,7 +261,7 @@ class ServerPlaybackWorkflow(
         }
     }
 
-    private fun nowMs(): Long = Clock.System.now().toEpochMilliseconds()
+    private fun nowMs(): Long = wallClock.millis()
 
     private val PROGRESS_INTERVAL_MS = 10_000L
     private val PROGRESS_EVENT_BUFFER = 8

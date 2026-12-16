@@ -1,9 +1,9 @@
 package com.nuvio.app.features.settings
 
-import androidx.compose.runtime.getValue
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -133,6 +133,7 @@ fun MetaScreenSettingsScreen(
             )
         }
         metaScreenSettingsContent(
+            graph.nuvioToastController,
             graph.episodeShuffleRepository,
             graph.metaScreenSettingsRepository,
             isTablet = false,
@@ -186,7 +187,13 @@ fun AddonsSettingsScreen(
 
     NuvioScreen(
         modifier = Modifier.fillMaxSize(),
-        onReorder = { from, to -> moveSettingsListRow(screenGraph.addonRepository, screenGraph.homeCatalogSettingsRepository, screenGraph.usenetRepository, from, to) },
+        onReorder = { from, to -> moveSettingsListRow(
+            screenGraph.addonRepository,
+            screenGraph.homeCatalogSettingsRepository,
+            screenGraph.usenetRepository,
+            from,
+            to,
+        ) },
     ) {
         stickyHeader {
             NuvioScreenHeader(

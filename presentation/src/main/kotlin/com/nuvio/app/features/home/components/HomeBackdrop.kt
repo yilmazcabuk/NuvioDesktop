@@ -120,10 +120,11 @@ internal fun HomeBackdrop(state: HomeBackdropState, listState: LazyListState) {
         val offscreen by remember(listState) { derivedStateOf { listState.firstVisibleItemIndex > 0 } }
         if (offscreen) {
             val context = LocalPlatformContext.current
+            val loader = com.nuvio.app.LocalImageLoader.current
             val url = state.missingUrl
             LaunchedEffect(state, url) {
                 if (url == null) return@LaunchedEffect
-                val image = loadArtworkThumbnail(context, url) ?: return@LaunchedEffect
+                val image = loadArtworkThumbnail(loader, context, url) ?: return@LaunchedEffect
                 state.prepare(url, image)
             }
         }

@@ -17,6 +17,7 @@ fun PlatformBackHandler(
     enabled: Boolean,
     onBack: () -> Unit,
 ) {
+    val screenGraph = com.nuvio.app.LocalGraph.current
     if (enabled) {
         RegisterControllerHandler(onBack = {
             onBack()
@@ -40,7 +41,7 @@ fun PlatformBackHandler(
         if (!enabled) {
             return@DisposableEffect onDispose {}
         }
-        DesktopEscapeShortcut.push(escapeHandler)
-        onDispose { DesktopEscapeShortcut.pop(escapeHandler) }
+        screenGraph.desktopEscapeShortcut.push(escapeHandler)
+        onDispose { screenGraph.desktopEscapeShortcut.pop(escapeHandler) }
     }
 }

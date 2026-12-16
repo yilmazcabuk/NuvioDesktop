@@ -1,6 +1,5 @@
 package com.nuvio.app.features.player
 
-import androidx.compose.runtime.getValue
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -16,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -87,7 +87,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
         } else {
             null
         }
-        AppPresenceState.publish(
+        services.appPresenceState.publish(
             PresenceSnapshot.Player(
                 title = runtime.title,
                 episodeLabel = episodeLabel,
@@ -247,7 +247,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
         initialLoadCompleted && !pausedOverlayVisible && !skipIntervalDismissed
     }
     val nativeSkipAction = nativeSkipInterval?.internalSkipAction(skipIntervals, playbackSnapshot.durationMs)
-    val nextEpisodeForControls = nextEpisodeInfo.takeIf {
+    val nextEpisodeForControls = nextEpisodeInfo.takeIf { 
         isSeries && (showNextEpisodeCard || nextEpisodeAutoPlaySearching || nextEpisodeAutoPlayCountdown != null ||
             stillWatchingCountdown != null)
     }
@@ -1813,7 +1813,7 @@ private fun autoSyncStatusLabel(state: AutoSyncState): StringResource = when (st
 
 @Composable
 private fun PlayerScreenRuntime.buildPlayerControlSubtitleSelection(): PlayerControlSubtitleSelection {
-    val autoSync by AutoSyncSyncedSubtitle.status.collectAsState()
+    val autoSync by services.autoSyncSyncedSubtitle.status.collectAsState()
     val selectedAddon = selectedAddonSubtitle
     val syncState = autoSync?.takeIf { it.url == selectedAddon?.url }?.state
     val syncStateLabel = syncState?.let { stringResource(autoSyncStatusLabel(it)) }.orEmpty()

@@ -1,7 +1,5 @@
 package com.nuvio.app.features.watched
 
-import com.nuvio.app.features.tracking.TrackingProviders
-
 import co.touchlab.kermit.Logger
 import com.nuvio.app.core.auth.AccountSession
 import com.nuvio.app.core.auth.AuthState
@@ -16,6 +14,7 @@ import com.nuvio.app.features.profiles.ProfileRepositoryWorkflow
 import com.nuvio.app.features.servers.ServerWatchedWorkflow
 import com.nuvio.app.features.simkl.SimklAnimeWatchedFallbackWorkflow
 import com.nuvio.app.features.tracking.TrackingProviderId
+import com.nuvio.app.features.tracking.TrackingProviders
 import com.nuvio.app.features.tracking.TrackingSettingsRepositoryWorkflow
 import com.nuvio.app.features.tracking.WatchProgressSource
 import com.nuvio.app.features.tracking.effectiveWatchProgressSource
@@ -118,6 +117,7 @@ fun shouldRestoreWatchedPayload(payloadLength: Int): Boolean =
     payloadLength <= maxRestorableWatchedPayloadChars
 
 class WatchedRepositoryWorkflow(
+    private val wallClock: java.time.Clock,
     private val trackingProviders: TrackingProviders,
     private val registerProviders: () -> Unit,
     addonEventDispatcherRef: Lazy<AddonEventDispatcherWorkflow>,
@@ -827,7 +827,7 @@ class WatchedRepositoryWorkflow(
         ensureLoaded()
         if (items.isEmpty()) return
         val source = activeSource
-        val markedAt = WatchedClock.nowEpochMs()
+        val markedAt = wallClock.millis()
         val timestampedItems = items.map { watchedItem ->
             watchedItem.copy(markedAtEpochMs = markedAt)
         }

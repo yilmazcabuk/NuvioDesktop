@@ -5,32 +5,33 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 class PlayerLaunchStoreTest {
+    private val testApp by lazy { com.nuvio.app.WindowsAdapters() }
 
     @Test
     fun storesAndRemovesLaunchesById() {
         val launch = testLaunch()
 
-        val launchId = PlayerLaunchStore.put(launch)
+        val launchId = testApp.graph.playerLaunchStore.put(launch)
 
-        assertEquals(launch, PlayerLaunchStore.get(launchId))
+        assertEquals(launch, testApp.graph.playerLaunchStore.get(launchId))
 
-        PlayerLaunchStore.remove(launchId)
+        testApp.graph.playerLaunchStore.remove(launchId)
 
-        assertNull(PlayerLaunchStore.get(launchId))
+        assertNull(testApp.graph.playerLaunchStore.get(launchId))
     }
 
     @Test
     fun updatesOnlyStoredLaunches() {
-        val launchId = PlayerLaunchStore.put(testLaunch())
+        val launchId = testApp.graph.playerLaunchStore.put(testLaunch())
 
-        PlayerLaunchStore.update(launchId) { it.copy(initialPositionMs = 442_000L) }
+        testApp.graph.playerLaunchStore.update(launchId) { it.copy(initialPositionMs = 442_000L) }
 
-        assertEquals(442_000L, PlayerLaunchStore.get(launchId)?.initialPositionMs)
+        assertEquals(442_000L, testApp.graph.playerLaunchStore.get(launchId)?.initialPositionMs)
 
-        PlayerLaunchStore.remove(launchId)
-        PlayerLaunchStore.update(launchId) { it.copy(initialPositionMs = 1L) }
+        testApp.graph.playerLaunchStore.remove(launchId)
+        testApp.graph.playerLaunchStore.update(launchId) { it.copy(initialPositionMs = 1L) }
 
-        assertNull(PlayerLaunchStore.get(launchId))
+        assertNull(testApp.graph.playerLaunchStore.get(launchId))
     }
 
     private fun testLaunch() = PlayerLaunch(

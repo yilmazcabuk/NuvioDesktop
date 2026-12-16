@@ -69,6 +69,7 @@ interface AudioSyncRecognizers {
 }
 
 class SpotAudioSyncEngine(
+    private val subtitleSyncStatusRef: Lazy<SubtitleSyncStatus>,
     private val automaticSubtitleSyncRef: Lazy<AutomaticSubtitleSyncWorkflow>,
     private val sileroVadBundleRef: Lazy<SileroVadBundleWorkflow>,
     private val reader: AudioSyncSpotReader,
@@ -305,7 +306,7 @@ class SpotAudioSyncEngine(
         if (now - lastRecognizerRefreshAtMs >= RECOGNIZER_REFRESH_MS) {
             lastRecognizerRefreshAtMs = now
             if (session != null && enabled && !released && recognizer == null &&
-                SubtitleSyncStatus.speechModel.value.downloaded && !audioIsForeign()
+                subtitleSyncStatusRef.value.speechModel.value.downloaded && !audioIsForeign()
             ) {
                 ensureRecognizer()
             }

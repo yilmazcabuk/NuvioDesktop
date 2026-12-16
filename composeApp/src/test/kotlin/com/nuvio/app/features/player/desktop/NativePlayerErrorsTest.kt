@@ -1,6 +1,5 @@
 package com.nuvio.app.features.player.desktop
 
-import com.nuvio.app.TestRemoteServices
 import com.nuvio.app.WindowsAdapters
 import com.nuvio.app.features.player.MpvErrorLog
 import com.nuvio.app.features.player.mpvHttpStatusCode
@@ -10,7 +9,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class NativePlayerErrorsTest {
-    private val testApp by lazy { WindowsAdapters(::TestRemoteServices) }
+    private val testApp by lazy { WindowsAdapters() }
 
     @Test
     fun namesLoadingFailedForErrorThirteen() {

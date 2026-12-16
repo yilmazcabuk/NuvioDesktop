@@ -28,12 +28,19 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 
 class DesktopExternalProgressTest {
-    private val testApp by lazy { WindowsAdapters(::TestRemoteServices) }
+    private val testApp by lazy { WindowsAdapters(decorateRemote = ::TestRemoteServices) }
 
     @Test
     fun liveProgressAndEarlyExit() = runBlocking {
         ProgressFixture(testApp, "tt9010123").use { fixture ->
-            val tracker = ExternalPlaybackTracker(lazy { testApp.graph.addonEventDispatcher }, lazy { testApp.graph.profileRepository }, lazy { testApp.graph.trackingScrobbleCoordinator }, lazy { testApp.graph.watchProgressRepository }, fixture.session, this)
+            val tracker = ExternalPlaybackTracker(
+                lazy { testApp.graph.addonEventDispatcher },
+                lazy { testApp.graph.profileRepository },
+                lazy { testApp.graph.trackingScrobbleCoordinator },
+                lazy { testApp.graph.watchProgressRepository },
+                fixture.session,
+                this,
+            )
             tracker.update(ExternalPlaybackSample(20_000, 200_000, true), 0)
             assertEquals(20_000L, fixture.homeItem()?.resumePositionMs)
             tracker.update(ExternalPlaybackSample(30_000, 200_000, true), 10_000)
@@ -50,7 +57,14 @@ class DesktopExternalProgressTest {
             tracker.update(ExternalPlaybackSample(83_000, 200_000, true), 18_000)
             val result = assertNotNull(tracker.finish())
             assertTrue(result.endedByUser)
-            recordExternalPlaybackProgress(testApp.graph.addonEventDispatcher, testApp.graph.profileRepository, testApp.graph.trackingScrobbleCoordinator, testApp.graph.watchProgressRepository, result, null)
+            recordExternalPlaybackProgress(
+                testApp.graph.addonEventDispatcher,
+                testApp.graph.profileRepository,
+                testApp.graph.trackingScrobbleCoordinator,
+                testApp.graph.watchProgressRepository,
+                result,
+                null,
+            )
             assertEquals(83_000L, fixture.homeItem()?.resumePositionMs)
             assertEquals(listOf("start", "pause", "start", "stop", "start", "stop"), fixture.actions)
             assertEquals(listOf(10.0, 16.0, 16.0, 40.0, 40.0, 41.5), fixture.events.map { it.progressPercent })
@@ -65,12 +79,26 @@ class DesktopExternalProgressTest {
     @Test
     fun completionRemovesContinueWatchingAndRecordsHistory() = runBlocking {
         ProgressFixture(testApp, "tt9010124").use { fixture ->
-            val tracker = ExternalPlaybackTracker(lazy { testApp.graph.addonEventDispatcher }, lazy { testApp.graph.profileRepository }, lazy { testApp.graph.trackingScrobbleCoordinator }, lazy { testApp.graph.watchProgressRepository }, fixture.session, this)
+            val tracker = ExternalPlaybackTracker(
+                lazy { testApp.graph.addonEventDispatcher },
+                lazy { testApp.graph.profileRepository },
+                lazy { testApp.graph.trackingScrobbleCoordinator },
+                lazy { testApp.graph.watchProgressRepository },
+                fixture.session,
+                this,
+            )
             tracker.update(ExternalPlaybackSample(20_000, 200_000, true))
             assertNotNull(fixture.homeItem())
             tracker.update(ExternalPlaybackSample(199_000, 200_000, false, ended = true))
             val result = assertNotNull(tracker.finish())
-            recordExternalPlaybackProgress(testApp.graph.addonEventDispatcher, testApp.graph.profileRepository, testApp.graph.trackingScrobbleCoordinator, testApp.graph.watchProgressRepository, result, null)
+            recordExternalPlaybackProgress(
+                testApp.graph.addonEventDispatcher,
+                testApp.graph.profileRepository,
+                testApp.graph.trackingScrobbleCoordinator,
+                testApp.graph.watchProgressRepository,
+                result,
+                null,
+            )
             assertNull(fixture.homeItem())
             assertTrue(testApp.graph.watchedRepository.isWatched(fixture.session.videoId, "movie"))
             assertEquals(listOf("start", "stop"), fixture.actions)
@@ -91,7 +119,14 @@ class DesktopExternalProgressTest {
                 episodeNumber = 4,
                 episodeTitle = "Episode four",
             )
-            val tracker = ExternalPlaybackTracker(lazy { testApp.graph.addonEventDispatcher }, lazy { testApp.graph.profileRepository }, lazy { testApp.graph.trackingScrobbleCoordinator }, lazy { testApp.graph.watchProgressRepository }, series, this)
+            val tracker = ExternalPlaybackTracker(
+                lazy { testApp.graph.addonEventDispatcher },
+                lazy { testApp.graph.profileRepository },
+                lazy { testApp.graph.trackingScrobbleCoordinator },
+                lazy { testApp.graph.watchProgressRepository },
+                series,
+                this,
+            )
             tracker.update(ExternalPlaybackSample(95_000, 200_000, true), 0)
             tracker.update(ExternalPlaybackSample(45_000, 200_000, true), 500)
             fixture.awaitPush(45_000L)
@@ -111,7 +146,14 @@ class DesktopExternalProgressTest {
     @Test
     fun pausedSeekUpdatesHomeEvenAfterALongPause() = runBlocking {
         ProgressFixture(testApp, "tt9010127").use { fixture ->
-            val tracker = ExternalPlaybackTracker(lazy { testApp.graph.addonEventDispatcher }, lazy { testApp.graph.profileRepository }, lazy { testApp.graph.trackingScrobbleCoordinator }, lazy { testApp.graph.watchProgressRepository }, fixture.session, this)
+            val tracker = ExternalPlaybackTracker(
+                lazy { testApp.graph.addonEventDispatcher },
+                lazy { testApp.graph.profileRepository },
+                lazy { testApp.graph.trackingScrobbleCoordinator },
+                lazy { testApp.graph.watchProgressRepository },
+                fixture.session,
+                this,
+            )
             tracker.update(ExternalPlaybackSample(20_000, 200_000, true), 0)
             tracker.update(ExternalPlaybackSample(21_000, 200_000, false), 1_000)
             tracker.update(ExternalPlaybackSample(41_000, 200_000, false), 31_000)
@@ -130,7 +172,14 @@ class DesktopExternalProgressTest {
         ProgressFixture(testApp, "tt9010128").use { fixture ->
             val gate = CompletableDeferred<Unit>()
             fixture.beforeScrobble = { gate.await() }
-            val tracker = ExternalPlaybackTracker(lazy { testApp.graph.addonEventDispatcher }, lazy { testApp.graph.profileRepository }, lazy { testApp.graph.trackingScrobbleCoordinator }, lazy { testApp.graph.watchProgressRepository }, fixture.session, this)
+            val tracker = ExternalPlaybackTracker(
+                lazy { testApp.graph.addonEventDispatcher },
+                lazy { testApp.graph.profileRepository },
+                lazy { testApp.graph.trackingScrobbleCoordinator },
+                lazy { testApp.graph.watchProgressRepository },
+                fixture.session,
+                this,
+            )
             tracker.update(ExternalPlaybackSample(20_000, 200_000, true), 0)
             tracker.update(ExternalPlaybackSample(26_000, 200_000, true), 6_000)
             val finishing = async(start = CoroutineStart.UNDISPATCHED) { tracker.finish() }
@@ -150,7 +199,14 @@ class DesktopExternalProgressTest {
     fun invalidSamplesAndOtherProfilesDoNotScrobble() = runBlocking {
         ProgressFixture(testApp, "tt9010125").use { fixture ->
             val other = fixture.session.copy(profileId = 99)
-            val tracker = ExternalPlaybackTracker(lazy { testApp.graph.addonEventDispatcher }, lazy { testApp.graph.profileRepository }, lazy { testApp.graph.trackingScrobbleCoordinator }, lazy { testApp.graph.watchProgressRepository }, other, this)
+            val tracker = ExternalPlaybackTracker(
+                lazy { testApp.graph.addonEventDispatcher },
+                lazy { testApp.graph.profileRepository },
+                lazy { testApp.graph.trackingScrobbleCoordinator },
+                lazy { testApp.graph.watchProgressRepository },
+                other,
+                this,
+            )
             tracker.update(ExternalPlaybackSample(0, 182_000, true))
             tracker.update(ExternalPlaybackSample(10_000, 182_000, false))
             tracker.update(ExternalPlaybackSample(5_000, 0, true))

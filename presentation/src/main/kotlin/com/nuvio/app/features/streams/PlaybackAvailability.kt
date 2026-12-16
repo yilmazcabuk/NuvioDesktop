@@ -1,7 +1,7 @@
 package com.nuvio.app.features.streams
 
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.core.build.AppFeaturePolicy
@@ -52,7 +52,14 @@ internal class PlaybackAvailability(
     ) != null
 
     companion object {
-        fun current(addonRepository: AddonRepositoryWorkflow, downloadsRepository: DownloadsRepositoryWorkflow, metaDetailsRepository: MetaDetailsRepositoryWorkflow, pluginRepository: PluginRepositoryWorkflow, serverStreams: ServerStreamsWorkflow, usenetRepository: UsenetRepositoryWorkflow): PlaybackAvailability = PlaybackAvailability(
+        fun current(
+            addonRepository: AddonRepositoryWorkflow,
+            downloadsRepository: DownloadsRepositoryWorkflow,
+            metaDetailsRepository: MetaDetailsRepositoryWorkflow,
+            pluginRepository: PluginRepositoryWorkflow,
+            serverStreams: ServerStreamsWorkflow,
+            usenetRepository: UsenetRepositoryWorkflow,
+        ): PlaybackAvailability = PlaybackAvailability(
             lazy { downloadsRepository },
             lazy { metaDetailsRepository },
             lazy { serverStreams },
@@ -96,6 +103,13 @@ internal fun rememberPlaybackAvailability(): PlaybackAvailability {
         graph.usenetRepository.uiState
     }.collectAsStateWithLifecycle()
     return remember(addons, plugins, downloads, servers.revision, usenet.sources.ready) {
-        PlaybackAvailability(lazy { graph.downloadsRepository }, lazy { graph.metaDetailsRepository }, lazy { graph.serverStreams }, lazy { graph.usenetRepository }, addons.addons, plugins)
+        PlaybackAvailability(
+            lazy { graph.downloadsRepository },
+            lazy { graph.metaDetailsRepository },
+            lazy { graph.serverStreams },
+            lazy { graph.usenetRepository },
+            addons.addons,
+            plugins,
+        )
     }
 }

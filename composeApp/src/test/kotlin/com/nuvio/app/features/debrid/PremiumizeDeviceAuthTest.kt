@@ -1,6 +1,5 @@
 package com.nuvio.app.features.debrid
 
-import com.nuvio.app.TestRemoteServices
 import com.nuvio.app.WindowsAdapters
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -8,7 +7,7 @@ import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking
 
 class PremiumizeDeviceAuthTest {
-    private val testApp by lazy { WindowsAdapters(::TestRemoteServices) }
+    private val testApp by lazy { WindowsAdapters() }
 
     @Test
     fun `maps pending and slow down oauth states to pending`() {

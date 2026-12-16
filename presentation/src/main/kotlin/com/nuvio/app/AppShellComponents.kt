@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
@@ -37,7 +38,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.foundation.layout.Row
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.State
@@ -62,16 +62,16 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.nuvio.app.core.ui.SolarIcons
+import com.nuvio.app.controller.ControllerFocusZone
+import com.nuvio.app.controller.controllerFocusable
 import com.nuvio.app.core.ui.DisintegrationRequest
 import com.nuvio.app.core.ui.LocalNuvioNavBarScrollState
 import com.nuvio.app.core.ui.NuvioNavBarScrollState
 import com.nuvio.app.core.ui.NuvioTokens
+import com.nuvio.app.core.ui.SolarIcons
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.core.ui.nuvioFocusBorder
 import com.nuvio.app.core.ui.nuvioTrackTopBarFocus
-import com.nuvio.app.controller.ControllerFocusZone
-import com.nuvio.app.controller.controllerFocusable
 import com.nuvio.app.features.cloud.CloudLibraryContentType
 import com.nuvio.app.features.cloud.CloudLibraryFile
 import com.nuvio.app.features.cloud.CloudLibraryItem
@@ -319,7 +319,6 @@ internal fun AppTabHost(
     }
 }
 
-
 @Composable
 internal fun TabletFloatingTopBar(
     selectedTab: AppScreenTab,
@@ -333,6 +332,7 @@ internal fun TabletFloatingTopBar(
     windowWidth: Dp? = null,
     modifier: Modifier = Modifier,
 ) {
+    val screenDesktop = com.nuvio.app.LocalDesktop.current
     val tokens = MaterialTheme.nuvio
     val statusBarPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val interactionSource = remember { MutableInteractionSource() }
@@ -468,7 +468,7 @@ internal fun TabletFloatingTopBar(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .nuvioTrackTopBarFocus()
+            .nuvioTrackTopBarFocus(screenDesktop.topBarFocus)
             .padding(top = statusBarPadding + baseTopPadding, bottom = tokens.spacing.controlGap),
         contentAlignment = Alignment.TopCenter,
     ) {
@@ -639,6 +639,7 @@ private fun TabletTopPillItem(
     textStyle: TextStyle = MaterialTheme.typography.labelLarge,
     icon: @Composable () -> Unit,
 ) {
+    val screenDesktop = com.nuvio.app.LocalDesktop.current
     val tokens = MaterialTheme.nuvio
     val selectedBgColor by animateColorAsState(
         targetValue = if (selected) tokens.colors.accent.copy(alpha = 0.18f) else Color.Transparent,
@@ -658,6 +659,7 @@ private fun TabletTopPillItem(
             .height(pillHeight)
             .clip(itemShape)
             .controllerFocusable(
+                screenDesktop.controllerFocusEngine,
                 id = focusId,
                 zone = ControllerFocusZone.Navigation,
                 groupKey = "top_nav",
@@ -718,6 +720,7 @@ internal fun DesktopHoverSidebar(
     onProfileStackVisibleChange: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
+    val screenDesktop = com.nuvio.app.LocalDesktop.current
     val graph = com.nuvio.app.LocalGraph.current
     val tokens = MaterialTheme.nuvio
     val statusBarPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
@@ -783,6 +786,7 @@ internal fun DesktopHoverSidebar(
                         onClick = { onProfileStackVisibleChange(!profileStackVisible) },
                     )
                     .controllerFocusable(
+                        screenDesktop.controllerFocusEngine,
                         id = "sidebar_profile_trigger",
                         zone = ControllerFocusZone.Navigation,
                         shape = RoundedCornerShape(12.dp),
@@ -952,6 +956,7 @@ private fun DesktopSidebarItem(
     onClick: () -> Unit,
     icon: @Composable (Color) -> Unit,
 ) {
+    val screenDesktop = com.nuvio.app.LocalDesktop.current
     val tokens = MaterialTheme.nuvio
     val contentColor = if (selected) tokens.colors.textPrimary else tokens.colors.textMuted
     val iconColor = if (selected) tokens.colors.onAccent else contentColor
@@ -963,6 +968,7 @@ private fun DesktopSidebarItem(
             .height(DesktopSidebarItemHeight)
             .padding(horizontal = 6.dp, vertical = 4.dp)
             .controllerFocusable(
+                screenDesktop.controllerFocusEngine,
                 id = id,
                 zone = ControllerFocusZone.Navigation,
                 isDefaultFocus = selected,

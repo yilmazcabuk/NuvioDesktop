@@ -54,8 +54,8 @@ import com.nuvio.app.features.tracking.TrackingExternalIds
 import com.nuvio.app.features.tracking.TrackingMediaReference
 import com.nuvio.app.features.tracking.TrackingRatingState
 import com.nuvio.app.features.tracking.buildTrackingMediaReference
-import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.action_remove
 import nuvio.composeapp.generated.resources.action_save
@@ -154,10 +154,10 @@ fun RatingPanel(
             }
             if (saved) {
                 haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-                NuvioToastController.show(getString(if (rating == null) Res.string.rating_removed else Res.string.rating_saved))
+                graph.nuvioToastController.show(getString(if (rating == null) Res.string.rating_removed else Res.string.rating_saved))
             } else {
                 haptics.performHapticFeedback(HapticFeedbackType.Reject)
-                NuvioToastController.show(getString(Res.string.rating_failed, provider))
+                graph.nuvioToastController.show(getString(Res.string.rating_failed, provider))
             }
             onFinished()
         }

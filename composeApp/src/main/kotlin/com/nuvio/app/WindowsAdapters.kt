@@ -12,9 +12,10 @@ import com.nuvio.app.features.updater.GitHubReleaseRepository
 import com.nuvio.app.features.updater.ReleaseResponse
 
 class WindowsAdapters(
+    wallClock: java.time.Clock = java.time.Clock.systemDefaultZone(),
     decorateRemote: (RemoteServices) -> RemoteServices = { it },
 ) : ApplicationAdapters {
-    val graph = ApplicationGraph(this)
+    val graph = ApplicationGraph(this, wallClock)
     val dataServices = WindowsRemoteServices(graph)
     val desktopServices = DesktopServices(graph)
     override val remote by lazy { decorateRemote(dataServices) }
@@ -48,7 +49,7 @@ class WindowsAdapters(
     override fun createStores(keys: com.nuvio.app.core.storage.ProfileKeys) = WindowsStores(storage, keys)
     override val cache = DesktopCache
     override val transport by lazy { dataServices.windowsAddonTransport }
-    override val searchHistory by lazy { StoredSearchHistoryRepository() }
+    override val searchHistory by lazy { StoredSearchHistoryRepository(storage.store("nuvio_search_history")) }
 
     override fun releases(source: AppUpdateReleaseSource) = GitHubReleaseRepository(source) { url, headers ->
         val response = graph.addonHttp.httpRequestRaw(method = "GET", url = url, headers = headers, body = "")

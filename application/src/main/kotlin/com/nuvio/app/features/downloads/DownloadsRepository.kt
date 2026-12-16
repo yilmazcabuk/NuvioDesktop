@@ -18,6 +18,7 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
 class DownloadsRepositoryWorkflow(
+    private val wallClock: java.time.Clock,
     private val addonRepositoryRef: Lazy<AddonRepositoryWorkflow>,
     private val downloadsPlatformDownloader: DownloadFiles,
     private val downloadsStorage: DownloadsStore,
@@ -111,7 +112,7 @@ class DownloadsRepositoryWorkflow(
                 if (current.fileName == item.fileName) {
                     current.copy(
                         localFileUri = resolvedUri,
-                        updatedAtEpochMs = DownloadsClock.nowEpochMs(),
+                        updatedAtEpochMs = wallClock.millis(),
                     )
                 } else {
                     current
@@ -169,7 +170,7 @@ class DownloadsRepositoryWorkflow(
             return DownloadEnqueueResult.UnsupportedFormat
         }
 
-        val now = DownloadsClock.nowEpochMs()
+        val now = wallClock.millis()
         val logicalKey = buildLogicalKey(
             parentMetaId = parentMetaId,
             seasonNumber = seasonNumber,
@@ -260,7 +261,7 @@ class DownloadsRepositoryWorkflow(
         mutateItem(downloadId) { current ->
             current.copy(
                 status = DownloadStatus.Paused,
-                updatedAtEpochMs = DownloadsClock.nowEpochMs(),
+                updatedAtEpochMs = wallClock.millis(),
                 errorMessage = null,
             )
         }
@@ -291,7 +292,7 @@ class DownloadsRepositoryWorkflow(
             status = DownloadStatus.Downloading,
             errorMessage = null,
             localFileUri = null,
-            updatedAtEpochMs = DownloadsClock.nowEpochMs(),
+            updatedAtEpochMs = wallClock.millis(),
         )
 
         replaceItem(reset)
@@ -369,7 +370,7 @@ class DownloadsRepositoryWorkflow(
                         current.copy(
                             downloadedBytes = downloadedBytes.coerceAtLeast(0L),
                             totalBytes = totalBytes?.takeIf { it > 0L },
-                            updatedAtEpochMs = DownloadsClock.nowEpochMs(),
+                            updatedAtEpochMs = wallClock.millis(),
                             errorMessage = null,
                         )
                     }
@@ -389,7 +390,7 @@ class DownloadsRepositoryWorkflow(
                         },
                         totalBytes = totalBytes?.takeIf { it > 0L } ?: current.totalBytes,
                         errorMessage = null,
-                        updatedAtEpochMs = DownloadsClock.nowEpochMs(),
+                        updatedAtEpochMs = wallClock.millis(),
                     )
                 }
             },
@@ -407,7 +408,7 @@ class DownloadsRepositoryWorkflow(
                         current.copy(
                             status = DownloadStatus.Failed,
                             errorMessage = message.ifBlank { runBlocking { messages.resolve(MessageKey.download_failed) } },
-                            updatedAtEpochMs = DownloadsClock.nowEpochMs(),
+                            updatedAtEpochMs = wallClock.millis(),
                         )
                     }
                 }

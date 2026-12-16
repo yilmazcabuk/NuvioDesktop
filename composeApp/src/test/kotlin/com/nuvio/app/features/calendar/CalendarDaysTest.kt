@@ -1,6 +1,5 @@
 package com.nuvio.app.features.calendar
 
-import com.nuvio.app.TestRemoteServices
 import com.nuvio.app.WindowsAdapters
 import com.nuvio.app.core.time.isoEpochDay
 import com.nuvio.app.features.watched.watchedItemKey
@@ -12,7 +11,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class CalendarDaysTest {
-    private val testApp by lazy { WindowsAdapters(::TestRemoteServices) }
+    private val testApp by lazy { WindowsAdapters() }
 
     private val today = isoEpochDay("2026-11-30")
 

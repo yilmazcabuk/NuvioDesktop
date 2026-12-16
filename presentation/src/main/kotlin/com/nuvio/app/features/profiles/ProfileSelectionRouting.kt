@@ -39,6 +39,6 @@ internal fun routeProfileSelection(
     }
 }
 
-internal suspend fun showAlreadyActiveProfileToast(profile: NuvioProfile) {
-    NuvioToastController.show(getString(Res.string.profile_already_active, profile.name))
+internal suspend fun showAlreadyActiveProfileToast(nuvioToastController: NuvioToastController, profile: NuvioProfile) {
+    nuvioToastController.show(getString(Res.string.profile_already_active, profile.name))
 }

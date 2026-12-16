@@ -6,10 +6,11 @@ import androidx.compose.runtime.rememberUpdatedState
 
 @Composable
 internal fun PlatformEscapeShortcut(handler: () -> Unit) {
+    val screenGraph = com.nuvio.app.LocalGraph.current
     val current = rememberUpdatedState(handler)
     DisposableEffect(Unit) {
         val bridged: () -> Unit = { current.value() }
-        DesktopEscapeShortcut.register(bridged)
-        onDispose { DesktopEscapeShortcut.unregister(bridged) }
+        screenGraph.desktopEscapeShortcut.register(bridged)
+        onDispose { screenGraph.desktopEscapeShortcut.unregister(bridged) }
     }
 }

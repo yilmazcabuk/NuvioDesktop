@@ -16,20 +16,20 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
 
-/** Dedicated client for container index range requests, kept apart from Nuvio's shared pool. */
-private val containerIndexHttpClient: OkHttpClient by lazy {
-    OkHttpClient.Builder()
-        .connectTimeout(3, TimeUnit.SECONDS)
-        .readTimeout(4, TimeUnit.SECONDS)
-        .callTimeout(5, TimeUnit.SECONDS)
-        .followRedirects(true)
-        .followSslRedirects(true)
-        .build()
-}
-
 class WindowsAutoSyncTransport(
     private val windowsAddonTransportRef: Lazy<WindowsAddonTransport>,
 ) : AutoSyncTransport {
+    /** Dedicated client for container index range requests, kept apart from Nuvio's shared pool. */
+    private val containerIndexHttpClient: OkHttpClient by lazy {
+        OkHttpClient.Builder()
+            .connectTimeout(3, TimeUnit.SECONDS)
+            .readTimeout(4, TimeUnit.SECONDS)
+            .callTimeout(5, TimeUnit.SECONDS)
+            .followRedirects(true)
+            .followSslRedirects(true)
+            .build()
+    }
+
     override suspend fun <T> autoSyncHttpGet(
         url: String,
         headers: Map<String, String>,

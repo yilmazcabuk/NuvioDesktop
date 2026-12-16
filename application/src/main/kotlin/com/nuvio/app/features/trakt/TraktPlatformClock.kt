@@ -4,8 +4,6 @@ import java.time.Instant
 import java.time.format.DateTimeParseException
 
 object TraktPlatformClock {
-    fun nowEpochMs(): Long = System.currentTimeMillis()
-
     fun parseIsoDateTimeToEpochMs(value: String): Long? =
         try {
             Instant.parse(value).toEpochMilli()

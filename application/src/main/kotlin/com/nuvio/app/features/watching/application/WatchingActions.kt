@@ -24,6 +24,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
 class WatchingActionsWorkflow(
+    private val wallClock: java.time.Clock,
     metaDetailsRepositoryRef: Lazy<MetaDetailsRepositoryWorkflow>,
     watchProgressRepositoryRef: Lazy<WatchProgressRepositoryWorkflow>,
     watchedRepositoryRef: Lazy<WatchedRepositoryWorkflow>,
@@ -57,7 +58,7 @@ class WatchingActionsWorkflow(
             return
         }
 
-        val todayIsoDate = CurrentDateProvider.todayIsoDate()
+        val todayIsoDate = java.time.LocalDate.now(wallClock).toString()
         val releasedMainEpisodes = meta.releasedMainSeasonEpisodes(todayIsoDate)
         if (releasedMainEpisodes.isEmpty()) {
             if (isCurrentlyWatched) {
@@ -148,7 +149,7 @@ class WatchingActionsWorkflow(
 
     fun reconcileSeriesWatchedState(
         meta: MetaDetails,
-        todayIsoDate: String = CurrentDateProvider.todayIsoDate(),
+        todayIsoDate: String = java.time.LocalDate.now(wallClock).toString(),
     ) {
         if (!meta.type.isEpisodicType()) return
 

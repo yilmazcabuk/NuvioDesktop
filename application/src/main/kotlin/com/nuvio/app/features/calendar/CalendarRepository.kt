@@ -3,7 +3,6 @@ package com.nuvio.app.features.calendar
 import co.touchlab.kermit.Logger
 import com.nuvio.app.core.auth.AccountSession
 import com.nuvio.app.core.auth.AuthState
-import com.nuvio.app.core.time.EpisodeReleaseDatePlatform
 import com.nuvio.app.core.time.parseEpisodeReleaseEpochMs
 import com.nuvio.app.features.details.MetaDetailsRepositoryWorkflow
 import com.nuvio.app.features.library.LibraryRepositoryWorkflow
@@ -12,7 +11,6 @@ import com.nuvio.app.features.simkl.SimklAnimeWatchedFallbackWorkflow
 import com.nuvio.app.features.watched.WatchedRepositoryWorkflow
 import com.nuvio.app.features.watchprogress.ContinueWatchingEnrichmentCacheWorkflow
 import com.nuvio.app.features.watchprogress.ContinueWatchingPreferencesRepositoryWorkflow
-import com.nuvio.app.features.watchprogress.CurrentDateProvider
 import com.nuvio.app.features.watchprogress.WatchProgressRepositoryWorkflow
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -64,6 +62,7 @@ private const val REFRESH_DEBOUNCE_MS = 500L
 
 @OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
 class CalendarRepositoryWorkflow(
+    private val wallClock: java.time.Clock,
     private val metaDetailsRepositoryRef: Lazy<MetaDetailsRepositoryWorkflow>,
     private val simklAnimeWatchedFallbackRef: Lazy<SimklAnimeWatchedFallbackWorkflow>,
     private val authRepository: AccountSession,
@@ -139,7 +138,7 @@ class CalendarRepositoryWorkflow(
             watchedContentIds = watchedContentIds,
             siblings = watchProgressRepository.showIdSiblings(),
             isDropped = watchProgressRepository::isDroppedShow,
-            currentYear = CurrentDateProvider.todayIsoDate().take(4).toIntOrNull() ?: 0,
+            currentYear = java.time.LocalDate.now(wallClock).toString().take(4).toIntOrNull() ?: 0,
         )
     }.distinctUntilChanged()
         .shareIn(scope, SharingStarted.WhileSubscribed(TARGETS_SHARE_TIMEOUT_MS), replay = 1)
@@ -153,7 +152,7 @@ class CalendarRepositoryWorkflow(
 
     private val upcomingIds: Flow<Set<String>> = combine(
         snapshots.map { snapshot ->
-            val nowMs = EpisodeReleaseDatePlatform.nowEpochMs()
+            val nowMs = wallClock.millis()
             snapshot.series.asSequence()
                 .filter { series ->
                     series.episodes.any { episode -> (parseEpisodeReleaseEpochMs(episode.released) ?: 0L) > nowMs }
@@ -184,7 +183,7 @@ class CalendarRepositoryWorkflow(
         val followed = calendarTargets(
             library,
             progress,
-            EpisodeReleaseDatePlatform.nowEpochMs(),
+            wallClock.millis(),
             watchProgressRepository::isDroppedShow,
             watched,
             siblings,
@@ -209,7 +208,7 @@ class CalendarRepositoryWorkflow(
 
     val premiereRefreshIds: Flow<Set<String>> = combine(snapshots, premiereTargets) { snapshot, candidates ->
         val byId = snapshot.series.associateBy { it.contentId }
-        val nowMs = EpisodeReleaseDatePlatform.nowEpochMs()
+        val nowMs = wallClock.millis()
         candidates.asSequence()
             .filter { target ->
                 needsPremiereCheck(byId[target.contentId], nowMs) &&
@@ -324,14 +323,14 @@ class CalendarRepositoryWorkflow(
                 ?.filter { it.contentId in only }
                 ?: return
             val byId = snapshot.series.associateBy { it.contentId }
-            val nowMs = EpisodeReleaseDatePlatform.nowEpochMs()
+            val nowMs = wallClock.millis()
             if (scoped.none { isCalendarDue(byId[it.contentId], snapshot.retries[it.contentId]?.retryAt, nowMs) }) return
         }
         _isRefreshing.value = true
         if (current.account) snapshot = pullRemote(current, snapshot)
 
         val tracked = withTimeoutOrNull(SOURCE_WAIT_MS) { targets.first() } ?: return
-        val startedAt = EpisodeReleaseDatePlatform.nowEpochMs()
+        val startedAt = wallClock.millis()
         val byId = snapshot.series.associateBy { it.contentId }
         val due = tracked.filter { target ->
             (only == null || target.contentId in only) &&
@@ -345,13 +344,13 @@ class CalendarRepositoryWorkflow(
                     async { fetchPermits.withPermit { target to fetchEpisodeSchedule(metaDetailsRepositoryRef.value, target) } }
                 }.awaitAll()
             }
-            snapshot = snapshot.withResults(results, EpisodeReleaseDatePlatform.nowEpochMs())
+            snapshot = snapshot.withResults(results, wallClock.millis())
             save(current.profileId, snapshot)
         }
 
         if (current.account && snapshot.pending.isNotEmpty()) snapshot = pushPending(current, snapshot)
         val trackedIds = tracked.mapTo(HashSet()) { it.contentId }
-        save(current.profileId, snapshot.pruned(trackedIds, EpisodeReleaseDatePlatform.nowEpochMs()))
+        save(current.profileId, snapshot.pruned(trackedIds, wallClock.millis()))
     }
 
     private suspend fun pullRemote(current: SyncScope, snapshot: CalendarSnapshot): CalendarSnapshot {

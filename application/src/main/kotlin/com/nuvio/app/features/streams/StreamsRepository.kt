@@ -32,6 +32,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 class StreamsRepositoryWorkflow(
+    private val streamBadgePresentationRef: Lazy<StreamBadgePresentation>,
     private val localDebridAvailabilityServiceRef: Lazy<LocalDebridAvailabilityServiceWorkflow>,
     private val messages: Messages,
     private val streamSearchSessionsRef: Lazy<StreamSearchSessions>,
@@ -200,7 +201,7 @@ class StreamsRepositoryWorkflow(
                 streams = embeddedStreams,
                 isLoading = false,
             )
-            val presentedGroup = StreamBadgePresentation.apply(
+            val presentedGroup = streamBadgePresentationRef.value.apply(
                 groups = listOf(group),
                 rules = streamBadgeRules,
             ).firstOrNull() ?: group
@@ -313,9 +314,9 @@ class StreamsRepositoryWorkflow(
             showDirectAutoPlayOverlay = isDirectAutoPlayFlow,
         )
 
-        val badges = DeferredStreamBadges(scope, streamBadgeRules) { matched ->
+        val badges = DeferredStreamBadges(lazy { streamBadgePresentationRef.value }, scope, streamBadgeRules) { matched ->
             _uiState.update { current ->
-                val groups = StreamBadgePresentation.merge(current.groups, matched)
+                val groups = streamBadgePresentationRef.value.merge(current.groups, matched)
                 if (groups === current.groups) current else current.copy(groups = groups)
             }
         }

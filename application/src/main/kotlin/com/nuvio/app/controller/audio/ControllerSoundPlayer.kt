@@ -44,7 +44,7 @@ class ControllerSoundSettingsWorkflow(
  * [backend] stays null on platforms without audio support (or when audio initialisation fails),
  * which keeps every call a no-op there.
  */
-object ControllerSoundPlayer {
+class ControllerSoundPlayer {
     interface Backend {
         fun playNavigate()
         fun playSelect()

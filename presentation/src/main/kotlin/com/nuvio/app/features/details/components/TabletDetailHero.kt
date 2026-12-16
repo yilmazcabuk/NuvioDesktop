@@ -1,7 +1,5 @@
 package com.nuvio.app.features.details.components
 
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -32,8 +30,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
@@ -175,6 +175,7 @@ private fun BackdropArtwork(
         val imageUrl = meta.background ?: meta.poster
         if (imageUrl != null) {
             AsyncImage(
+                imageLoader = com.nuvio.app.LocalImageLoader.current,
                 model = imageUrl,
                 contentDescription = meta.name,
                 modifier = artworkModifier,
@@ -310,6 +311,7 @@ fun TabletDetailHero(
         ) {
             if (logoUrl != null && !logoLoadError) {
                 AsyncImage(
+                    imageLoader = com.nuvio.app.LocalImageLoader.current,
                     model = logoUrl,
                     contentDescription = stringResource(Res.string.detail_logo_content_description, meta.name),
                     modifier = Modifier

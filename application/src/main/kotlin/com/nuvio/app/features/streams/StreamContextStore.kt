@@ -4,7 +4,7 @@ data class StreamContext(
     val pauseDescription: String? = null,
 )
 
-object StreamContextStore {
+class StreamContextStore {
     private var nextContextId = 1L
     private val contexts = mutableMapOf<Long, StreamContext>()
 

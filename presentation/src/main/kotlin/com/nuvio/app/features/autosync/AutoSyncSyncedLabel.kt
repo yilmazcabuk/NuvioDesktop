@@ -63,7 +63,7 @@ internal fun AutoSyncAnalysisOutcome?.toFailureState(): AutoSyncState =
  * Where AutoSync, or the audio sync after it, stands with the add-on subtitle it last handled.
  * Cleared whenever the sidecar starts or stops a subtitle, since that renders the original timing again.
  */
-internal object AutoSyncSyncedSubtitle {
+internal class AutoSyncSyncedSubtitle {
     class Status(val url: String, val state: AutoSyncState)
 
     private val _status = MutableStateFlow<Status?>(null)
@@ -92,7 +92,8 @@ internal object AutoSyncSyncedSubtitle {
 /** "Auto synced" chip for the selected add-on subtitle in the subtitle panel; empty otherwise. */
 @Composable
 internal fun AutoSyncedChip(subtitleUrl: String, selected: Boolean) {
-    val status by AutoSyncSyncedSubtitle.status.collectAsState()
+    val screenDesktop = com.nuvio.app.LocalDesktop.current
+    val status by screenDesktop.autoSyncSyncedSubtitle.status.collectAsState()
     val synced = status?.takeIf { it.url == subtitleUrl }?.state == AutoSyncState.SYNCED
     if (!selected || !synced) return
 
@@ -127,7 +128,8 @@ private val AutoSyncNoFitViolet = Color(0xFFAB47BC)
 
 @Composable
 internal fun AutoSyncStatusIndicator(subtitleUrl: String?, modifier: Modifier = Modifier) {
-    val status by AutoSyncSyncedSubtitle.status.collectAsState()
+    val screenDesktop = com.nuvio.app.LocalDesktop.current
+    val status by screenDesktop.autoSyncSyncedSubtitle.status.collectAsState()
     val state = status?.takeIf { subtitleUrl != null && it.url == subtitleUrl }?.state ?: return
 
     val colors = MaterialTheme.nuvio.colors

@@ -28,7 +28,11 @@ fun Flow<LibraryUiState>.libraryCatalogStates(
 }.distinctUntilChanged()
 
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
-fun Flow<LibraryUiState>.libraryCatalogOrders(profileRepository: ProfileRepositoryWorkflow, trackingProviders: TrackingProviders, target: CatalogTarget.Library): Flow<LibraryProviderOrders> =
+fun Flow<LibraryUiState>.libraryCatalogOrders(
+    profileRepository: ProfileRepositoryWorkflow,
+    trackingProviders: TrackingProviders,
+    target: CatalogTarget.Library,
+): Flow<LibraryProviderOrders> =
     combine(profileRepository.state) { library, profile ->
         library.sourceMode to (profile.activeProfile?.profileIndex ?: profileRepository.activeProfileId)
     }.distinctUntilChanged().flatMapLatest { (source, _) ->

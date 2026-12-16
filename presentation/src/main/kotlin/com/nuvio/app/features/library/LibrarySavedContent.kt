@@ -36,17 +36,17 @@ import nuvio.composeapp.generated.resources.library_filter_sort
 import nuvio.composeapp.generated.resources.library_filter_type
 import nuvio.composeapp.generated.resources.library_filter_watched
 import nuvio.composeapp.generated.resources.library_filter_year
+import nuvio.composeapp.generated.resources.library_sort_added_asc
+import nuvio.composeapp.generated.resources.library_sort_added_desc
+import nuvio.composeapp.generated.resources.library_sort_provider_order
+import nuvio.composeapp.generated.resources.library_sort_released_asc
+import nuvio.composeapp.generated.resources.library_sort_released_desc
+import nuvio.composeapp.generated.resources.library_sort_title_asc
+import nuvio.composeapp.generated.resources.library_sort_title_desc
 import nuvio.composeapp.generated.resources.library_type_all
 import nuvio.composeapp.generated.resources.library_watched_filter_all
 import nuvio.composeapp.generated.resources.library_watched_filter_unwatched
 import nuvio.composeapp.generated.resources.library_watched_filter_watched
-import nuvio.composeapp.generated.resources.library_sort_added_asc
-import nuvio.composeapp.generated.resources.library_sort_added_desc
-import nuvio.composeapp.generated.resources.library_sort_title_asc
-import nuvio.composeapp.generated.resources.library_sort_title_desc
-import nuvio.composeapp.generated.resources.library_sort_provider_order
-import nuvio.composeapp.generated.resources.library_sort_released_asc
-import nuvio.composeapp.generated.resources.library_sort_released_desc
 import org.jetbrains.compose.resources.stringResource
 
 @Composable

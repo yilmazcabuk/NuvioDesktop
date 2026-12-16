@@ -177,6 +177,7 @@ private fun PosterGridTile(
                         )
                     } else {
                         AsyncImage(
+                            imageLoader = com.nuvio.app.LocalImageLoader.current,
                             model = imageModel,
                             contentDescription = item.name,
                             modifier = Modifier.fillMaxSize(),

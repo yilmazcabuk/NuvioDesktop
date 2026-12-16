@@ -16,7 +16,6 @@ import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
 import coil3.ImageLoader
 import coil3.PlatformContext
-import coil3.SingletonImageLoader
 import coil3.compose.AsyncImage
 import coil3.compose.AsyncImagePainter
 import coil3.compose.LocalPlatformContext
@@ -122,7 +121,7 @@ internal fun NuvioAsyncImage(
 
     AsyncImage(
         model = requestModel,
-        imageLoader = imageLoader ?: SingletonImageLoader.get(context),
+        imageLoader = imageLoader ?: com.nuvio.app.LocalImageLoader.current,
         contentDescription = contentDescription,
         modifier = imageModifier,
         transform = transform,

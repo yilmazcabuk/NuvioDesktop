@@ -1,6 +1,5 @@
 package com.nuvio.app.features.servers
 
-import com.nuvio.app.TestRemoteServices
 import com.nuvio.app.WindowsAdapters
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -12,7 +11,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.test.runTest
 
 class ServerTokenRenewalTest {
-    private val testApp by lazy { WindowsAdapters(::TestRemoteServices) }
+    private val testApp by lazy { WindowsAdapters() }
 
     private open class RenewingProvider : ServerProvider by FakeServerProvider() {
         var due = false

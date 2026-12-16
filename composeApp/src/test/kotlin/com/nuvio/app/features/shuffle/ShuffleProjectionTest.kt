@@ -1,6 +1,5 @@
 package com.nuvio.app.features.shuffle
 
-import com.nuvio.app.TestRemoteServices
 import com.nuvio.app.WindowsAdapters
 import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.details.MetaVideo
@@ -16,7 +15,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class ShuffleProjectionTest {
-    private val testApp by lazy { WindowsAdapters(::TestRemoteServices) }
+    private val testApp by lazy { WindowsAdapters() }
 
     private val videos = (1..4).map { MetaVideo("show:1:$it", "Episode $it", season = 1, episode = it) }
     private val meta = MetaDetails("show", "series", "Show", videos = videos)

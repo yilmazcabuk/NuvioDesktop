@@ -1,7 +1,5 @@
 package com.nuvio.app
 
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -10,10 +8,12 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.Lifecycle
@@ -74,7 +74,7 @@ internal fun StreamDestination(
     val graph = com.nuvio.app.LocalGraph.current
     val onBack = rememberGuardedPopBackStack(navController, route)
     val launch = remember(route.launchId) {
-        StreamLaunchStore.get(route.launchId)
+        graph.streamLaunchStore.get(route.launchId)
     }
     if (launch == null) {
         LaunchedEffect(route.launchId) {
@@ -244,7 +244,7 @@ internal fun StreamDestination(
         )
 
         autoPlayNavigationStarted = replaceStreamRoute
-        val launchId = PlayerLaunchStore.put(playerLaunch)
+        val launchId = graph.playerLaunchStore.put(playerLaunch)
         graph.streamsRepository.cancelLoading()
         navController.navigate(PlayerRoute(launchId = launchId, title = playerLaunch.title)) {
             if (replaceStreamRoute) {
@@ -320,7 +320,7 @@ internal fun StreamDestination(
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (error: Exception) {
-                    NuvioToastController.show(graph.usenetPlayback.failureMessage(error))
+                    graph.nuvioToastController.show(graph.usenetPlayback.failureMessage(error))
                     null
                 } finally {
                     preparingServerStream = false
@@ -374,7 +374,7 @@ internal fun StreamDestination(
                 }
                 graph.streamsRepository.clear()
                 autoPlayNavigationStarted = true
-                val launchId = PlayerLaunchStore.put(playerLaunch)
+                val launchId = graph.playerLaunchStore.put(playerLaunch)
                 navController.navigate(PlayerRoute(launchId = launchId, title = playerLaunch.title)) {
                     popUpTo<StreamRoute> { inclusive = true }
                 }
@@ -474,7 +474,7 @@ internal fun StreamDestination(
             graph.streamsRepository.clear()
             reuseNavigated = true
             autoPlayNavigationStarted = true
-            val launchId = PlayerLaunchStore.put(playerLaunch)
+            val launchId = graph.playerLaunchStore.put(playerLaunch)
             navController.navigate(PlayerRoute(launchId = launchId, title = playerLaunch.title)) {
                 popUpTo<StreamRoute> { inclusive = true }
             }
@@ -545,7 +545,7 @@ internal fun StreamDestination(
                 .onFailure { if (it is CancellationException) throw it }
                 .getOrElse { error ->
                     if (!graph.streamsRepository.skipAutoPlayStream(selectedStream)) {
-                        NuvioToastController.show(graph.usenetPlayback.failureMessage(error))
+                        graph.nuvioToastController.show(graph.usenetPlayback.failureMessage(error))
                     }
                     return@LaunchedEffect
                 }
@@ -555,7 +555,7 @@ internal fun StreamDestination(
                 .onFailure { if (it is CancellationException) throw it }
                 .getOrElse { error ->
                     if (!graph.streamsRepository.skipAutoPlayStream(selectedStream)) {
-                        NuvioToastController.show(error.serverPlaybackMessage(graph.ports.messages))
+                        graph.nuvioToastController.show(error.serverPlaybackMessage(graph.ports.messages))
                     }
                     return@LaunchedEffect
                 }
@@ -572,7 +572,7 @@ internal fun StreamDestination(
                 else -> {
                     val hasNextCandidate = graph.streamsRepository.skipAutoPlayStream(selectedStream)
                     if (!hasNextCandidate) {
-                        resolved.toastMessage(graph.ports.messages)?.let { NuvioToastController.show(it) }
+                        resolved.toastMessage(graph.ports.messages)?.let { graph.nuvioToastController.show(it) }
                     }
                     if (!hasNextCandidate && resolved == DirectDebridPlayableResult.Stale) {
                         graph.streamsRepository.reload(
@@ -695,7 +695,7 @@ internal fun StreamDestination(
         graph.streamsRepository.consumeAutoPlay()
         graph.streamsRepository.cancelLoading()
         autoPlayNavigationStarted = true
-        val launchId = PlayerLaunchStore.put(playerLaunch)
+        val launchId = graph.playerLaunchStore.put(playerLaunch)
         navController.navigate(PlayerRoute(launchId = launchId, title = playerLaunch.title)) {
             popUpTo<StreamRoute> { inclusive = true }
         }
@@ -754,7 +754,7 @@ internal fun StreamDestination(
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (error: Exception) {
-                    NuvioToastController.show(graph.usenetPlayback.failureMessage(error))
+                    graph.nuvioToastController.show(graph.usenetPlayback.failureMessage(error))
                     return@launch
                 } finally {
                     preparingServerStream = false
@@ -780,7 +780,7 @@ internal fun StreamDestination(
                     .onFailure { if (it is CancellationException) throw it }
                     .getOrElse { error ->
                         preparingServerStream = false
-                        NuvioToastController.show(error.serverPlaybackMessage(graph.ports.messages))
+                        graph.nuvioToastController.show(error.serverPlaybackMessage(graph.ports.messages))
                         return@launch
                     }
                 val serverResumeMs = serverResumePositionMs(prepared)
@@ -814,7 +814,7 @@ internal fun StreamDestination(
                         forceInternal = forceInternal,
                     )
                     else -> {
-                        resolved.toastMessage(graph.ports.messages)?.let { NuvioToastController.show(it) }
+                        resolved.toastMessage(graph.ports.messages)?.let { graph.nuvioToastController.show(it) }
                         if (resolved == DirectDebridPlayableResult.Stale) {
                             graph.streamsRepository.reload(
                                 type = launch.type,
@@ -848,7 +848,7 @@ internal fun StreamDestination(
                 val resolved = graph.youtubeResolver.resolve(stream)
                 resolvingYouTubeStream = false
                 if (resolved == null) {
-                    NuvioToastController.show(getString(Res.string.youtube_resolution_failed))
+                    graph.nuvioToastController.show(getString(Res.string.youtube_resolution_failed))
                     return@launch
                 }
                 openSelectedStream(
@@ -945,7 +945,7 @@ internal fun StreamDestination(
             return
         }
 
-        val launchId = PlayerLaunchStore.put(playerLaunch)
+        val launchId = graph.playerLaunchStore.put(playerLaunch)
         graph.streamsRepository.cancelLoading()
         navController.navigate(
             PlayerRoute(launchId = launchId, title = playerLaunch.title)

@@ -27,22 +27,22 @@ import okio.BufferedSource
 import okio.FileSystem
 import okio.Path
 
-private val DesktopImageOkHttpClient: OkHttpClient by lazy {
-    OkHttpClient.Builder()
-        .dispatcher(
-            Dispatcher().apply {
-                maxRequests = 64
-                maxRequestsPerHost = 16
-            },
-        )
-        .connectionPool(ConnectionPool(16, 5, TimeUnit.MINUTES))
-        .connectTimeout(10, TimeUnit.SECONDS)
-        .readTimeout(15, TimeUnit.SECONDS)
-        .writeTimeout(10, TimeUnit.SECONDS)
-        .build()
-}
+class DesktopImageNetworkClient : NetworkClient {
+    private val DesktopImageOkHttpClient: OkHttpClient by lazy {
+        OkHttpClient.Builder()
+            .dispatcher(
+                Dispatcher().apply {
+                    maxRequests = 64
+                    maxRequestsPerHost = 16
+                },
+            )
+            .connectionPool(ConnectionPool(16, 5, TimeUnit.MINUTES))
+            .connectTimeout(10, TimeUnit.SECONDS)
+            .readTimeout(15, TimeUnit.SECONDS)
+            .writeTimeout(10, TimeUnit.SECONDS)
+            .build()
+    }
 
-object DesktopImageNetworkClient : NetworkClient {
     override suspend fun <T> executeRequest(
         request: NetworkRequest,
         block: suspend (response: NetworkResponse) -> T,

@@ -1,8 +1,8 @@
 package com.nuvio.app.core.ui
 
 import androidx.compose.runtime.Composable
-import com.nuvio.app.features.cloud.CloudLibraryContentType
 import com.nuvio.app.core.i18n.localizedEpisodeTitle
+import com.nuvio.app.features.cloud.CloudLibraryContentType
 import com.nuvio.app.features.watchprogress.ContinueWatchingItem
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource

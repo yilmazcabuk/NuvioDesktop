@@ -1,6 +1,5 @@
 package com.nuvio.app.features.cloud
 
-import com.nuvio.app.TestRemoteServices
 import com.nuvio.app.WindowsAdapters
 import com.nuvio.app.features.debrid.DebridProvider
 import com.nuvio.app.features.debrid.DebridProviderCapability
@@ -12,7 +11,7 @@ import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking
 
 class CloudLibraryStoreTest {
-    private val testApp by lazy { WindowsAdapters(::TestRemoteServices) }
+    private val testApp by lazy { WindowsAdapters() }
 
     @Test
     fun `refresh aggregates multiple providers without provider-specific assumptions`() = runBlocking {

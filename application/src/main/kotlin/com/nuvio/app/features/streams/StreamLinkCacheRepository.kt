@@ -35,6 +35,7 @@ data class CachedStreamLink(
 )
 
 class StreamLinkCacheRepositoryWorkflow(
+    private val wallClock: java.time.Clock,
     private val streamLinkCacheStorage: StreamLinkCacheStore,
 ) {
     private val json = Json { ignoreUnknownKeys = true }
@@ -85,7 +86,7 @@ class StreamLinkCacheRepositoryWorkflow(
             streamName = streamName,
             addonName = addonName,
             addonId = addonId,
-            cachedAtMs = epochMs(),
+            cachedAtMs = wallClock.millis(),
             requestHeaders = requestHeaders,
             responseHeaders = responseHeaders,
             filename = filename,
@@ -123,7 +124,7 @@ class StreamLinkCacheRepositoryWorkflow(
             streamLinkCacheStorage.removeEntry(hashedKey(contentKey))
             return null
         }
-        val age = epochMs() - entry.cachedAtMs
+        val age = wallClock.millis() - entry.cachedAtMs
         if (entry.cachedAtMs <= 0L || age > maxAgeMs) {
             streamLinkCacheStorage.removeEntry(hashedKey(contentKey))
             return null

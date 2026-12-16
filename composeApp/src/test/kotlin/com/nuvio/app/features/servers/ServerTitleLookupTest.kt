@@ -1,6 +1,5 @@
 package com.nuvio.app.features.servers
 
-import com.nuvio.app.TestRemoteServices
 import com.nuvio.app.WindowsAdapters
 import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.tracking.TrackingExternalIds
@@ -19,7 +18,7 @@ import kotlinx.coroutines.test.runTest
 
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 class ServerTitleLookupTest {
-    private val testApp by lazy { WindowsAdapters(::TestRemoteServices) }
+    private val testApp by lazy { WindowsAdapters() }
 
     private val ids = TrackingExternalIds(imdb = "tt0078788", tmdb = 28)
     private val movie = MatchRequest(ServerMediaKind.MOVIE, "tt0078788", ids)

@@ -1,8 +1,8 @@
 package com.nuvio.app.features.player.desktop
 
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.WindowState
 import co.touchlab.kermit.Logger
@@ -17,7 +17,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-private object DesktopAppFullscreen {
+internal class DesktopAppFullscreen {
     private var toggleHandler: ((Window?) -> Unit)? = null
     private var fullscreenStateProvider: ((Window?) -> Boolean)? = null
     private val _changes = MutableStateFlow(0)
@@ -61,20 +61,18 @@ private object DesktopAppFullscreen {
 }
 
 internal fun registerDesktopAppFullscreenToggle(
+    desktopAppFullscreen: DesktopAppFullscreen,
     handler: (Window?) -> Unit,
     isFullscreen: (Window?) -> Boolean,
 ): () -> Unit =
-    DesktopAppFullscreen.setToggleHandler(handler, isFullscreen)
+    desktopAppFullscreen.setToggleHandler(handler, isFullscreen)
 
-internal fun toggleDesktopAppFullscreen(window: Window? = null) {
-    DesktopAppFullscreen.toggle(window)
+internal fun toggleDesktopAppFullscreen(desktopAppFullscreen: DesktopAppFullscreen, window: Window? = null) {
+    desktopAppFullscreen.toggle(window)
 }
 
-internal fun isDesktopAppFullscreen(window: Window? = null): Boolean =
-    DesktopAppFullscreen.isFullscreen(window)
-
-internal val desktopFullscreenChanges: StateFlow<Int>
-    get() = DesktopAppFullscreen.changes
+internal fun isDesktopAppFullscreen(desktopAppFullscreen: DesktopAppFullscreen, window: Window? = null): Boolean =
+    desktopAppFullscreen.isFullscreen(window)
 
 internal class DesktopAppFullscreenController(
     private val nativePlayerBridgeRef: Lazy<NativePlayerBridge>,
@@ -180,10 +178,10 @@ internal class DesktopAppFullscreenController(
     )
 }
 
-internal fun installDesktopAppFullscreenShortcuts(window: Window): () -> Unit {
+internal fun installDesktopAppFullscreenShortcuts(desktopAppFullscreen: DesktopAppFullscreen, window: Window): () -> Unit {
     val dispatcher = KeyEventDispatcher { event ->
         if (!event.isDesktopAppFullscreenShortcut()) return@KeyEventDispatcher false
-        toggleDesktopAppFullscreen(window)
+        toggleDesktopAppFullscreen(desktopAppFullscreen, window)
         true
     }
     KeyboardFocusManager.getCurrentKeyboardFocusManager().addKeyEventDispatcher(dispatcher)

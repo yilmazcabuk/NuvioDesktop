@@ -1,13 +1,15 @@
 package com.nuvio.app.features.streams
 
-import kotlinx.coroutines.test.TestScope
-import kotlinx.coroutines.test.advanceUntilIdle
-import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runTest
 
 class DeferredStreamBadgesTest {
+    private val testApp by lazy { com.nuvio.app.WindowsAdapters() }
+
     @Test
     fun `shows the group first and hands over the badges once matched`() = runTest {
         val rules = rules("DEFERRED-WEB", "(?i)web-dl")
@@ -84,10 +86,10 @@ class DeferredStreamBadgesTest {
     private fun TestScope.deferred(
         rules: StreamBadgeRules,
         onMatched: (Map<String, List<StreamBadge>>) -> Unit,
-    ) = DeferredStreamBadges(this, rules, onMatched)
+    ) = DeferredStreamBadges(lazy { testApp.graph.streamBadgePresentation }, this, rules, onMatched)
 
     private fun mergeInto(group: AddonStreamGroup, matched: Map<String, List<StreamBadge>>) =
-        StreamBadgePresentation.merge(listOf(group), matched).single()
+        testApp.graph.streamBadgePresentation.merge(listOf(group), matched).single()
 
     private fun group(vararg streams: StreamItem) =
         AddonStreamGroup(addonName = "Direct", addonId = "direct", streams = streams.toList())

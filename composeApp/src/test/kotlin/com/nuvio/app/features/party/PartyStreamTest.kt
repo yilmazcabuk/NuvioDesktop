@@ -1,6 +1,5 @@
 package com.nuvio.app.features.party
 
-import com.nuvio.app.TestRemoteServices
 import com.nuvio.app.WindowsAdapters
 import com.nuvio.app.features.streams.StreamBadge
 import kotlin.test.Test
@@ -9,7 +8,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class PartyStreamTest {
-    private val testApp by lazy { WindowsAdapters(::TestRemoteServices) }
+    private val testApp by lazy { WindowsAdapters() }
 
     private val stream = PartyStream(
         mediaKey = "movie|tt1||",

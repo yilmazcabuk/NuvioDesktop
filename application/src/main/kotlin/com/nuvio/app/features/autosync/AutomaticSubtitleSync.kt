@@ -33,6 +33,7 @@ val autoSyncCpuDispatcher = Dispatchers.Default.limitedParallelism(2)
  * transform and runs cue/group DP retiming.
  */
 class AutomaticSubtitleSyncWorkflow(
+    private val embeddedSubtitleCueStoreRef: Lazy<EmbeddedSubtitleCueStore>,
     autoSyncDelayPreflightRef: Lazy<AutoSyncDelayPreflightWorkflow>,
     autoSyncPreferencesRepositoryRef: Lazy<AutoSyncPreferencesRepositoryWorkflow>,
     private val autoSyncSubtitleHttp: SubtitleHttp,
@@ -1705,7 +1706,7 @@ class AutomaticSubtitleSyncWorkflow(
 
         while (true) {
             currentCoroutineContext().ensureActive()
-            val prepared = EmbeddedSubtitleCueStore
+            val prepared = embeddedSubtitleCueStoreRef.value
                 .candidateTracks(sourceKey, preferredLanguage)
                 .map { track -> track.copy(cues = deduplicateReferenceCues(track.cues)) }
 
@@ -2244,10 +2245,10 @@ data class ReferenceTrack(
 )
 
 /** Thread-safe accumulation of the embedded text timing already passing through Media3. */
-object EmbeddedSubtitleCueStore {
-    private const val SEEK_DEDUP_WINDOW_MS = 1_500L
-    private const val SEEK_TARGET_TOLERANCE_MS = 1_000L
-    private const val MAX_RETAINED_GENERATIONS = 6
+class EmbeddedSubtitleCueStore {
+    private val SEEK_DEDUP_WINDOW_MS = 1_500L
+    private val SEEK_TARGET_TOLERANCE_MS = 1_000L
+    private val MAX_RETAINED_GENERATIONS = 6
 
     private data class Track(
         var language: String?,

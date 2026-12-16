@@ -56,6 +56,7 @@ internal fun DesktopNavigationBar(
     windowWidth: Dp? = null,
     glowEnabled: Boolean = true,
 ) {
+    val screenDesktop = com.nuvio.app.LocalDesktop.current
     if (items.isEmpty()) return
     val interactionSource = remember { MutableInteractionSource() }
     val isHovered by interactionSource.collectIsHoveredAsState()
@@ -88,7 +89,7 @@ internal fun DesktopNavigationBar(
         label = "desktop_nav_glow",
     )
     BoxWithConstraints(
-        modifier = modifier.fillMaxWidth().nuvioTrackTopBarFocus().padding(contentPadding).padding(horizontal = 16.dp),
+        modifier = modifier.fillMaxWidth().nuvioTrackTopBarFocus(screenDesktop.topBarFocus).padding(contentPadding).padding(horizontal = 16.dp),
         contentAlignment = Alignment.TopCenter,
     ) {
         val viewportWidth = windowWidth ?: maxWidth

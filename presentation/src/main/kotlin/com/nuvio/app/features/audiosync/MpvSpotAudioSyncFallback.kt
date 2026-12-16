@@ -50,6 +50,9 @@ internal class SyncModelTimeMapping(private val model: SubtitleSyncModel) : Subt
 }
 
 internal class MpvSpotAudioSyncFallback(
+    private val audioSyncSettingsRef: Lazy<AudioSyncSettings>,
+    private val autoSyncSyncedSubtitleRef: Lazy<AutoSyncSyncedSubtitle>,
+    private val subtitleSyncStatusRef: Lazy<SubtitleSyncStatus>,
     private val autoSyncPreferencesRepositoryRef: Lazy<AutoSyncPreferencesRepositoryWorkflow>,
     private val automaticSubtitleSyncRef: Lazy<AutomaticSubtitleSyncWorkflow>,
     private val sileroVadBundleRef: Lazy<SileroVadBundleWorkflow>,
@@ -71,6 +74,7 @@ internal class MpvSpotAudioSyncFallback(
     }
 
     private val engine = SpotAudioSyncEngine(
+        lazy { subtitleSyncStatusRef.value },
         lazy { automaticSubtitleSyncRef.value },
         lazy { sileroVadBundleRef.value },
         reader = reader,
@@ -112,13 +116,13 @@ internal class MpvSpotAudioSyncFallback(
     private var lockConfirmed = false
 
     init {
-        engine.enabled = AudioSyncSettings.fallbackEnabled.value
+        engine.enabled = audioSyncSettingsRef.value.fallbackEnabled.value
         engine.samplingMode = spotSamplingMode()
         engine.audioLanguage = host.selectedAudioLanguage()
         engine.setSource(sourceUrl, sourceHeaders)
         settingsJob = scope.launch {
             combine(
-                AudioSyncSettings.fallbackEnabled,
+                audioSyncSettingsRef.value.fallbackEnabled,
                 autoSyncPreferencesRepositoryRef.value.preferredSubtitleAutoSyncOnStart,
             ) { audio, auto -> audio && auto }
                 .collect { enabled ->
@@ -147,7 +151,7 @@ internal class MpvSpotAudioSyncFallback(
 
     override fun arm() {
         stop(restoreOriginalOnMpv = false)
-        if (!AudioSyncSettings.fallbackEnabled.value) return
+        if (!audioSyncSettingsRef.value.fallbackEnabled.value) return
         engine.enabled = true
         engine.samplingMode = spotSamplingMode()
         engine.prepareRecognizer()
@@ -164,14 +168,14 @@ internal class MpvSpotAudioSyncFallback(
     }
 
     override fun takeOver(url: String): Boolean {
-        if (!AudioSyncSettings.fallbackEnabled.value || !engine.enabled) {
+        if (!audioSyncSettingsRef.value.fallbackEnabled.value || !engine.enabled) {
             disarm()
             return false
         }
         takeOverJob?.cancel()
         switchJob?.cancel()
         switchJob = null
-        statusRun = AutoSyncSyncedSubtitle.start(url)
+        statusRun = autoSyncSyncedSubtitleRef.value.start(url)
         activeUrl = url
         takeOverJob = scope.launch { takeOverSubtitle(url) }
         return true
@@ -182,7 +186,7 @@ internal class MpvSpotAudioSyncFallback(
         takeOverJob = null
         switchJob?.cancel()
         switchJob = null
-        AutoSyncSyncedSubtitle.end(statusRun)
+        autoSyncSyncedSubtitleRef.value.end(statusRun)
         statusRun = null
         ticker?.cancel()
         ticker = null
@@ -191,7 +195,7 @@ internal class MpvSpotAudioSyncFallback(
         val previous = target
         target = null
         if (previous != null) {
-            AutoSyncSyncedSubtitle.clear()
+            autoSyncSyncedSubtitleRef.value.clear()
             if (restoreOriginalOnMpv && previousUrl == previous.url && previous.shownPath != null) {
                 scope.launch { showOriginal(previous) }
             }
@@ -209,7 +213,7 @@ internal class MpvSpotAudioSyncFallback(
     }
 
     private fun spotSamplingMode(): AudioSamplingMode =
-        AudioSyncSettings.samplingMode.value.takeIf { it != AudioSamplingMode.OFF } ?: AudioSamplingMode.LOW
+        audioSyncSettingsRef.value.samplingMode.value.takeIf { it != AudioSamplingMode.OFF } ?: AudioSamplingMode.LOW
 
     private fun references(list: List<AutoSyncSubtitleCandidate>): List<AudioSyncReference> =
         list.distinctBy { it.url }.map { subtitle ->
@@ -238,7 +242,7 @@ internal class MpvSpotAudioSyncFallback(
             withContext(Dispatchers.Default) { SpotAudioSyncEngine.dialogueOf(text, url) }
         }.orEmpty()
         if (body == null || dialogue.isEmpty()) {
-            AutoSyncSyncedSubtitle.fail(statusRun)
+            autoSyncSyncedSubtitleRef.value.fail(statusRun)
             return disarm()
         }
         target = Target(url, body)
@@ -276,7 +280,7 @@ internal class MpvSpotAudioSyncFallback(
                         is AudioSyncStatus.Synced, is AudioSyncStatus.Adjusted -> {
                             if (appliedModel != null && appliedModel === engine.currentModel()) {
                                 lockConfirmed = true
-                                AutoSyncSyncedSubtitle.mark(current.url)
+                                autoSyncSyncedSubtitleRef.value.mark(current.url)
                             } else if (engine.currentModel() != null) {
                                 pendingStatus = status
                             }
@@ -284,14 +288,14 @@ internal class MpvSpotAudioSyncFallback(
                         AudioSyncStatus.Withdrawn -> {
                             if (engine.currentModel() == null && lockConfirmed) {
                                 lockConfirmed = false
-                                statusRun = AutoSyncSyncedSubtitle.start(current.url)
+                                statusRun = autoSyncSyncedSubtitleRef.value.start(current.url)
                                 unmatchedPlayedMs = 0L
                                 unmatchedReported = false
                             }
                         }
                         AudioSyncStatus.Failed -> {
                             if (engine.currentModel() == null) {
-                                AutoSyncSyncedSubtitle.mark(current.url, AutoSyncState.FAILED)
+                                autoSyncSyncedSubtitleRef.value.mark(current.url, AutoSyncState.FAILED)
                             }
                         }
                         else -> Unit
@@ -302,7 +306,7 @@ internal class MpvSpotAudioSyncFallback(
                     if (unmatchedPlayedMs >= UNMATCHED_REPORT_MS) {
                         unmatchedReported = true
                         log("no audio match after ${unmatchedPlayedMs / 1_000}s of playback; still searching")
-                        AutoSyncSyncedSubtitle.fail(statusRun)
+                        autoSyncSyncedSubtitleRef.value.fail(statusRun)
                     }
                 }
                 delay(TICK_MS)
@@ -365,7 +369,7 @@ internal class MpvSpotAudioSyncFallback(
             if (body == null || target !== current || activeUrl != current.url) return@launch
             val dialogue = withContext(Dispatchers.Default) { SpotAudioSyncEngine.dialogueOf(body, url) }
             if (dialogue.isEmpty() || target !== current || activeUrl != current.url) return@launch
-            statusRun = AutoSyncSyncedSubtitle.start(url)
+            statusRun = autoSyncSyncedSubtitleRef.value.start(url)
             activeUrl = url
             target = Target(url, body, replacedSource = current.shownPath ?: current.url)
             appliedModel = null

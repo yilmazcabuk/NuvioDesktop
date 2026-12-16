@@ -89,7 +89,16 @@ class ExternalPlaybackTracker(
         val previous = pendingEvent
         pendingEvent = scope.launch {
             previous?.join()
-            sendExternalPlaybackEvent(addonEventDispatcherRef.value, profileRepositoryRef.value, trackingScrobbleCoordinatorRef.value, session, action, sample.positionMs, sample.durationMs, seek)
+            sendExternalPlaybackEvent(
+                addonEventDispatcherRef.value,
+                profileRepositoryRef.value,
+                trackingScrobbleCoordinatorRef.value,
+                session,
+                action,
+                sample.positionMs,
+                sample.durationMs,
+                seek,
+            )
         }
     }
 
@@ -100,7 +109,15 @@ class ExternalPlaybackTracker(
         pendingEvent?.join()
         last = null
         if (sample.positionMs == 0L) {
-            sendExternalPlaybackEvent(addonEventDispatcherRef.value, profileRepositoryRef.value, trackingScrobbleCoordinatorRef.value, session, TrackingScrobbleAction.STOP, 0L, sample.durationMs)
+            sendExternalPlaybackEvent(
+                addonEventDispatcherRef.value,
+                profileRepositoryRef.value,
+                trackingScrobbleCoordinatorRef.value,
+                session,
+                TrackingScrobbleAction.STOP,
+                0L,
+                sample.durationMs,
+            )
         }
         return ExternalPlaybackResult(
             positionMs = sample.positionMs,

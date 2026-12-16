@@ -22,7 +22,13 @@ private fun homescreenCatalogKeyOf(listKey: String): String? = when {
     else -> null
 }
 
-internal fun moveSettingsListRow(addonRepository: AddonRepositoryWorkflow, homeCatalogSettingsRepository: HomeCatalogSettingsRepositoryWorkflow, usenetRepository: UsenetRepositoryWorkflow, fromKey: Any, toKey: Any): Boolean {
+internal fun moveSettingsListRow(
+    addonRepository: AddonRepositoryWorkflow,
+    homeCatalogSettingsRepository: HomeCatalogSettingsRepositoryWorkflow,
+    usenetRepository: UsenetRepositoryWorkflow,
+    fromKey: Any,
+    toKey: Any,
+): Boolean {
     if (fromKey !is String || toKey !is String) return false
     val fromCatalogKey = homescreenCatalogKeyOf(fromKey)
     val toCatalogKey = homescreenCatalogKeyOf(toKey)

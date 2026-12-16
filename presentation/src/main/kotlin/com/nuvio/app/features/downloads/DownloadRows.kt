@@ -1,6 +1,5 @@
 package com.nuvio.app.features.downloads
 
-import androidx.compose.runtime.getValue
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -18,6 +17,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -64,8 +64,8 @@ internal fun ActiveDownloadRow(
     val screenGraph = com.nuvio.app.LocalGraph.current
     val tokens = MaterialTheme.nuvio
     val progress by animateFloatAsState(targetValue = item.progressFraction, label = "downloadProgress")
-    val torrentStats by DownloadTorrentStatsStore.stats.collectAsState()
-    val queuedTorrents by DownloadTorrentStatsStore.queued.collectAsState()
+    val torrentStats by screenGraph.downloadTorrentStatsStore.stats.collectAsState()
+    val queuedTorrents by screenGraph.downloadTorrentStatsStore.queued.collectAsState()
     DownloadRow(
         artwork = {
             DownloadThumbnail(imageUrl = item.landscapeArtwork())

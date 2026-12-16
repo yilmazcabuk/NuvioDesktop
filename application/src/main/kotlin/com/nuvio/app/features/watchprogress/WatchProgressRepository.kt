@@ -1,7 +1,5 @@
 package com.nuvio.app.features.watchprogress
 
-import com.nuvio.app.features.tracking.TrackingProviders
-
 import co.touchlab.kermit.Logger
 import com.nuvio.app.core.auth.AccountSession
 import com.nuvio.app.core.auth.AuthState
@@ -18,6 +16,7 @@ import com.nuvio.app.features.servers.ServerItemRef
 import com.nuvio.app.features.tracking.TrackingProgressProvider
 import com.nuvio.app.features.tracking.TrackingProgressSnapshot
 import com.nuvio.app.features.tracking.TrackingProviderId
+import com.nuvio.app.features.tracking.TrackingProviders
 import com.nuvio.app.features.tracking.TrackingSettingsRepositoryWorkflow
 import com.nuvio.app.features.tracking.WatchProgressSource
 import com.nuvio.app.features.tracking.effectiveWatchProgressSource
@@ -245,6 +244,7 @@ class RemoteProgressWriteDeduplicator(
 }
 
 class WatchProgressRepositoryWorkflow(
+    private val wallClock: java.time.Clock,
     private val trackingProviders: TrackingProviders,
     private val registerProviders: () -> Unit,
     addonRepositoryRef: Lazy<AddonRepositoryWorkflow>,
@@ -1383,7 +1383,7 @@ class WatchProgressRepositoryWorkflow(
             episodeThumbnail = session.episodeThumbnail,
             lastPositionMs = if (isCompleted && durationMs > 0L) durationMs else positionMs,
             durationMs = durationMs,
-            lastUpdatedEpochMs = WatchProgressClock.nowEpochMs(),
+            lastUpdatedEpochMs = wallClock.millis(),
             providerName = session.providerName,
             providerAddonId = session.providerAddonId,
             lastStreamTitle = session.lastStreamTitle,

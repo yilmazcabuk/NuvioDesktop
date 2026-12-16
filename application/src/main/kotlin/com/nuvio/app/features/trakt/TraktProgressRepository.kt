@@ -72,6 +72,7 @@ private data class TraktMetadataHydrationResult(
 )
 
 class TraktProgressRepositoryWorkflow(
+    private val wallClock: java.time.Clock,
     private val watchedSnapshots: TraktWatchedShowSnapshotStore,
     continueWatchingPreferencesRepositoryRef: Lazy<ContinueWatchingPreferencesRepositoryWorkflow>,
     metaDetailsRepositoryRef: Lazy<MetaDetailsRepositoryWorkflow>,
@@ -238,7 +239,7 @@ class TraktProgressRepositoryWorkflow(
         if (normalizedContentId.isBlank()) return
         val headers = traktAuthRepository.authorizedHeaders() ?: return
         val cacheKey = canonicalLookupKey(normalizedContentId)
-        val now = TraktPlatformClock.nowEpochMs()
+        val now = wallClock.millis()
 
         var shouldFetch = forceRefresh
         episodeProgressMutex.withLock {
@@ -262,7 +263,7 @@ class TraktProgressRepositoryWorkflow(
             reconcileOptimisticProgress(remoteEntriesSnapshot)
             publishProgressState(entries = remoteEntriesSnapshot)
             episodeProgressMutex.withLock {
-                episodeProgressFetchedAtMsByContentId[cacheKey] = TraktPlatformClock.nowEpochMs()
+                episodeProgressFetchedAtMsByContentId[cacheKey] = wallClock.millis()
             }
             if (entries.isNotEmpty()) {
                 launchHydration(requestId = refreshRequestId, entries = _uiState.value.entries)
@@ -396,7 +397,7 @@ class TraktProgressRepositoryWorkflow(
                 val history = async { fetchHistoryEntries(headers) }
                 val watchedShowSeeds = async { fetchWatchedShowSeedEntries(headers) }
                 val hiddenShows = async { fetchHiddenShowIds(headers) }
-
+                
                 val list = history.await() + watchedShowSeeds.await()
                 hiddenShows.await()?.let { hiddenProgressShowIds.value = it }
                 list
@@ -476,7 +477,7 @@ class TraktProgressRepositoryWorkflow(
     }
 
     private fun activeOptimisticEntries(
-        now: Long = TraktPlatformClock.nowEpochMs(),
+        now: Long = wallClock.millis(),
     ): List<WatchProgressEntry> {
         val current = optimisticProgress.value
         if (current.isEmpty()) return emptyList()
@@ -488,7 +489,7 @@ class TraktProgressRepositoryWorkflow(
     }
 
     private fun putOptimisticProgress(entry: WatchProgressEntry) {
-        val now = TraktPlatformClock.nowEpochMs()
+        val now = wallClock.millis()
         optimisticProgress.update { current ->
             val active = current
                 .filterValues { optimistic -> optimistic.expiresAtMs > now }
@@ -515,7 +516,7 @@ class TraktProgressRepositoryWorkflow(
     private fun reconcileOptimisticProgress(remoteEntries: List<WatchProgressEntry>) {
         if (remoteEntries.isEmpty() || optimisticProgress.value.isEmpty()) return
         val remoteByVideoId = remoteEntries.associateBy { it.videoId }
-        val now = TraktPlatformClock.nowEpochMs()
+        val now = wallClock.millis()
         optimisticProgress.update { current ->
             current.filter { (videoId, optimistic) ->
                 if (optimistic.expiresAtMs <= now) return@filter false
@@ -1476,7 +1477,7 @@ class TraktProgressRepositoryWorkflow(
             traktSettingsRepository.uiState.value.continueWatchingDaysCap,
         )
         if (daysCap == TRAKT_CONTINUE_WATCHING_DAYS_CAP_ALL) return null
-        return TraktPlatformClock.nowEpochMs() - (daysCap.toLong() * MILLIS_PER_DAY)
+        return wallClock.millis() - (daysCap.toLong() * MILLIS_PER_DAY)
     }
 
     private fun isAllHistoryWindow(): Boolean =
@@ -1526,7 +1527,7 @@ class TraktProgressRepositoryWorkflow(
             ?.takeIf { it.isNotBlank() }
             ?.let(TraktPlatformClock::parseIsoDateTimeToEpochMs)
             ?.let { return it }
-        return TraktPlatformClock.nowEpochMs() - (fallbackIndex * 1_000L)
+        return wallClock.millis() - (fallbackIndex * 1_000L)
     }
 }
 

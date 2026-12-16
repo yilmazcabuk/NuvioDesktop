@@ -1,6 +1,5 @@
 package com.nuvio.app.features.player
 
-import com.nuvio.app.TestRemoteServices
 import com.nuvio.app.WindowsAdapters
 import com.nuvio.app.features.player.desktop.DesktopHostOs
 import java.io.File
@@ -13,7 +12,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class DesktopExternalPlayerTest {
-    private val testApp by lazy { WindowsAdapters(::TestRemoteServices) }
+    private val testApp by lazy { WindowsAdapters() }
 
     private val request = ExternalPlayerPlaybackRequest(
         sourceUrl = "https://example.invalid/video%20clip.mp4?part=4&format=hd",

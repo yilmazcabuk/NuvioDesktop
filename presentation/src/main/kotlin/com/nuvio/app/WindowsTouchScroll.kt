@@ -57,26 +57,26 @@ internal class WindowsTouchEventQueue : EventQueue() {
 // draggable controls. Translate only otherwise-unhandled touch drags to wheel
 // input so existing scroll containers (including nested rails) can handle them.
 @OptIn(ExperimentalComposeUiApi::class)
-internal fun Modifier.windowsTouchScroll(): Modifier {
+internal fun Modifier.windowsTouchScroll(platformTouchScrollState: PlatformTouchScrollState): Modifier {
     if (!System.getProperty("os.name", "").startsWith("Windows", ignoreCase = true)) return this
     return touchScrollFallback(
         isTouchPress = { event ->
             val native = event.awtEventOrNull
-            if (native?.id == MouseEvent.MOUSE_PRESSED) PlatformTouchScrollState.isDragging = false
+            if (native?.id == MouseEvent.MOUSE_PRESSED) platformTouchScrollState.isDragging = false
             windowsTouchQueue != null && native?.let(WindowsTouchMouseEvents::isTouchPress) == true
         },
         suppressPress = { event ->
-            PlatformTouchScrollState.isDragging &&
+            platformTouchScrollState.isDragging &&
                 event.awtEventOrNull?.id != MouseEvent.MOUSE_PRESSED
         },
         onGestureEnd = { event ->
             // Disposing a popup also produces a synthetic release. Ownership
             // ends on the physical AWT release, not that cancellation event.
             if (event.awtEventOrNull?.id == MouseEvent.MOUSE_RELEASED) {
-                PlatformTouchScrollState.isDragging = false
+                platformTouchScrollState.isDragging = false
             }
         },
-        scroll = ::postTouchScroll,
+        scroll = { event, pixels -> postTouchScroll(platformTouchScrollState, event, pixels) },
     )
 }
 
@@ -93,10 +93,10 @@ internal object WindowsTouchMouseEvents {
 }
 
 @OptIn(ExperimentalComposeUiApi::class)
-private fun postTouchScroll(event: PointerEvent, pixels: Offset) {
+private fun postTouchScroll(platformTouchScrollState: PlatformTouchScrollState, event: PointerEvent, pixels: Offset) {
     val native = event.awtEventOrNull ?: return
     val queue = windowsTouchQueue ?: return
-    PlatformTouchScrollState.isDragging = true
+    platformTouchScrollState.isDragging = true
     postPreciseWheel(
         component = native.component,
         pointer = native.locationOnScreen,

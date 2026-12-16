@@ -106,7 +106,11 @@ suspend fun resolveWatchedBadgesBulk(
     resolutions.count { it != null } == touchedSeriesIds.size
 }
 
-fun expandFullyWatchedWithSiblings(trackingProviders: TrackingProviders, trackingSettingsRepository: TrackingSettingsRepositoryWorkflow, watchedRepository: WatchedRepositoryWorkflow) {
+fun expandFullyWatchedWithSiblings(
+    trackingProviders: TrackingProviders,
+    trackingSettingsRepository: TrackingSettingsRepositoryWorkflow,
+    watchedRepository: WatchedRepositoryWorkflow,
+) {
     val siblingMap = getActiveProviderSiblingMap(trackingProviders, trackingSettingsRepository)
     if (siblingMap.isEmpty()) {
         watchedRepository.setExpandedFullyWatchedSeriesKeys(emptySet())

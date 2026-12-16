@@ -20,6 +20,7 @@ import kotlinx.coroutines.launch
  * what is shown.
  */
 class DeferredStreamBadges(
+    private val streamBadgePresentationRef: Lazy<StreamBadgePresentation>,
     private val scope: CoroutineScope,
     private val rules: StreamBadgeRules,
     private val onMatched: (Map<String, List<StreamBadge>>) -> Unit,
@@ -36,17 +37,17 @@ class DeferredStreamBadges(
         group: AddonStreamGroup,
         matchNow: (StreamItem) -> Boolean = { false },
     ): AddonStreamGroup {
-        if (group.streams.isEmpty() || !StreamBadgePresentation.hasFilters(rules)) return group
+        if (group.streams.isEmpty() || !streamBadgePresentationRef.value.hasFilters(rules)) return group
         val queued = LinkedHashMap<String, StreamItem>()
         val streams = group.streams.map { stream ->
             val key = StreamBadgeMatcher.matchKey(stream)
-            val badges = StreamBadgePresentation.cachedBadges(key, rules)
-                ?: if (matchNow(stream)) StreamBadgePresentation.match(stream, key, rules) else null
+            val badges = streamBadgePresentationRef.value.cachedBadges(key, rules)
+                ?: if (matchNow(stream)) streamBadgePresentationRef.value.match(stream, key, rules) else null
             if (badges == null) {
                 queued.getOrPut(key) { stream }
                 stream
             } else {
-                StreamBadgePresentation.withBadges(stream, badges)
+                streamBadgePresentationRef.value.withBadges(stream, badges)
             }
         }
         if (queued.isNotEmpty()) {
@@ -98,8 +99,8 @@ class DeferredStreamBadges(
                     async {
                         val job = currentCoroutineContext().job
                         // Queued again by a group that came back while it was matched: already known.
-                        val badges = StreamBadgePresentation.cachedBadges(key, rules)
-                            ?: StreamBadgePresentation.match(stream, key, rules) { job.ensureActive() }
+                        val badges = streamBadgePresentationRef.value.cachedBadges(key, rules)
+                            ?: streamBadgePresentationRef.value.match(stream, key, rules) { job.ensureActive() }
                         key to badges
                     }
                 }.awaitAll()

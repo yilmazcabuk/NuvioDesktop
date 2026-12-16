@@ -1,6 +1,5 @@
 package com.nuvio.app.features.mdblist
 
-import com.nuvio.app.TestRemoteServices
 import com.nuvio.app.WindowsAdapters
 import com.nuvio.app.features.details.MetaDetails
 import io.ktor.utils.io.errors.IOException
@@ -14,7 +13,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
 
 class MdbListRatingsClientTest {
-    private val testApp by lazy { WindowsAdapters(::TestRemoteServices) }
+    private val testApp by lazy { WindowsAdapters() }
 
     private val harness = MdbListTestHarness()
     private val keyRequests = mutableListOf<Pair<String, String?>>()

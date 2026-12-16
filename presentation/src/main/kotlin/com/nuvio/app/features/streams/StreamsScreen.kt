@@ -1,7 +1,5 @@
 package com.nuvio.app.features.streams
 
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -44,9 +42,11 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
@@ -353,7 +353,7 @@ fun StreamsScreen(
                 val directUrl = stream.playableDirectUrl ?: stream.externalOpenUrl
                 if (!directUrl.isNullOrBlank()) {
                     clipboardManager.setText(AnnotatedString(directUrl))
-                    NuvioToastController.show(streamLinkCopiedText)
+                    graph.nuvioToastController.show(streamLinkCopiedText)
                 } else if (graph.directDebridPlaybackResolver.shouldResolveToPlayableStream(stream)) {
                     downloadScope.launch {
                         val resolved = graph.directDebridPlaybackResolver.resolveToPlayableStream(
@@ -366,21 +366,21 @@ fun StreamsScreen(
                                 val resolvedUrl = resolved.stream.playableDirectUrl
                                 if (!resolvedUrl.isNullOrBlank()) {
                                     clipboardManager.setText(AnnotatedString(resolvedUrl))
-                                    NuvioToastController.show(streamLinkCopiedText)
+                                    graph.nuvioToastController.show(streamLinkCopiedText)
                                 } else {
-                                    NuvioToastController.show(noDirectStreamLinkText)
+                                    graph.nuvioToastController.show(noDirectStreamLinkText)
                                 }
                             }
                             else -> {
                                 val message = resolved.toastMessage(graph.ports.messages)
                                 if (message != null) {
-                                    NuvioToastController.show(message)
+                                    graph.nuvioToastController.show(message)
                                 }
                             }
                         }
                     }
                 } else {
-                    NuvioToastController.show(noDirectStreamLinkText)
+                    graph.nuvioToastController.show(noDirectStreamLinkText)
                 }
             },
             onDownload = { stream ->
@@ -400,7 +400,7 @@ fun StreamsScreen(
                         episodeThumbnail = episodeThumbnail,
                         stream = downloadStream,
                     )
-                    NuvioToastController.show(result.toastMessage(graph.ports.messages))
+                    graph.nuvioToastController.show(result.toastMessage(graph.ports.messages))
                 }
                 if (stream.needsServerPreparation) {
                     downloadScope.launch {
@@ -409,7 +409,7 @@ fun StreamsScreen(
                         } catch (error: CancellationException) {
                             throw error
                         } catch (error: Throwable) {
-                            NuvioToastController.show(error.serverDownloadMessage(graph.ports.messages))
+                            graph.nuvioToastController.show(error.serverDownloadMessage(graph.ports.messages))
                             return@launch
                         }
                         enqueueDownload(prepared)
@@ -426,7 +426,7 @@ fun StreamsScreen(
                             else -> {
                                 val message = resolved.toastMessage(graph.ports.messages)
                                 if (message != null) {
-                                    NuvioToastController.show(message)
+                                    graph.nuvioToastController.show(message)
                                 }
                             }
                         }
@@ -854,6 +854,7 @@ internal fun StreamList(
                 else -> {
                     streamSections.forEach { section ->
                         streamSection(
+                            graph.nuvioToastController,
                             graph.usenetRepository,
                             section = section,
                             showHeader = uiState.selectedFilter == null,
@@ -937,6 +938,7 @@ private fun buildStreamSectionRenderModels(groups: List<AddonStreamGroup>): List
         }
 
 private fun LazyListScope.streamSection(
+    nuvioToastController: NuvioToastController,
     usenetRepository: UsenetRepositoryWorkflow,
     section: StreamSectionRenderModel,
     showHeader: Boolean,
@@ -1001,7 +1003,7 @@ private fun LazyListScope.streamSection(
                     if (isSelectable) {
                         onStreamSelected(stream, resumePositionMs, resumeProgressFraction)
                     } else if (isUnsupportedTorrentStream) {
-                        NuvioToastController.show(torrentNotSupportedText)
+                        nuvioToastController.show(torrentNotSupportedText)
                     }
                 },
                 onLongClick = {
@@ -1176,6 +1178,7 @@ private fun DesktopStreamActionsMenu(
     onDownload: (StreamItem) -> Unit,
     onOpen: (StreamItem, openExternally: Boolean) -> Unit,
 ) {
+    val screenDesktop = com.nuvio.app.LocalDesktop.current
     val density = LocalDensity.current
     val edgeMarginPx = with(density) { 8.dp.roundToPx() }
     val menuShape = RoundedCornerShape(8.dp)
@@ -1230,7 +1233,7 @@ private fun DesktopStreamActionsMenu(
     ) {
         Column(
             modifier = Modifier
-                .platformTouchScroll()
+                .platformTouchScroll(screenDesktop.platformTouchScrollState)
                 .width(244.dp)
                 .shadow(elevation = 14.dp, shape = menuShape)
                 .clip(menuShape)

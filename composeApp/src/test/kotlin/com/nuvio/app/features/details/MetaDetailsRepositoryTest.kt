@@ -1,6 +1,5 @@
 package com.nuvio.app.features.details
 
-import com.nuvio.app.TestRemoteServices
 import com.nuvio.app.WindowsAdapters
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -9,7 +8,7 @@ import kotlin.test.assertSame
 import kotlinx.coroutines.test.runTest
 
 class MetaDetailsRepositoryTest {
-    private val testApp by lazy { WindowsAdapters(::TestRemoteServices) }
+    private val testApp by lazy { WindowsAdapters() }
 
     private val preferred = MetaDetails("id", "series", "Localized", poster = "poster", description = "Localized description")
     private val episode = MetaVideo("episode", "Pilot", season = 1, episode = 1)

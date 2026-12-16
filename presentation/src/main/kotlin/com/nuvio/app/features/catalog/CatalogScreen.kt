@@ -222,6 +222,7 @@ fun CatalogScreen(
         }
         if (isDesktop && uiState.items.isNotEmpty()) {
             val platformContext = coil3.compose.LocalPlatformContext.current
+            val posterLoader = com.nuvio.app.LocalImageLoader.current
             val isLandscapeMode = posterCardStyle.catalogLandscapeModeEnabled
             val alwaysShowLandscapeClearlogo = posterCardStyle.alwaysShowLandscapeClearlogo
             val animatedPrefetch = posterCardStyle.animatedArtworkMode != AnimatedArtworkMode.Off
@@ -248,6 +249,7 @@ fun CatalogScreen(
                         delay(40L)
                         val (firstVisible, lastVisible) = range
                         prefetchDesktopPosterItems(
+                            imageLoader = posterLoader,
                             platformContext = platformContext,
                             items = uiState.items,
                             startIndex = lastVisible + 1,
@@ -258,6 +260,7 @@ fun CatalogScreen(
                         )
                         if (firstVisible > 0) {
                             prefetchDesktopPosterItems(
+                                imageLoader = posterLoader,
                                 platformContext = platformContext,
                                 items = uiState.items,
                                 startIndex = firstVisible - prefetchBehindCount,

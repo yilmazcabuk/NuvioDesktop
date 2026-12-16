@@ -11,7 +11,6 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import coil3.PlatformContext
-import coil3.SingletonImageLoader
 import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import com.nuvio.app.core.poster.CustomPosterFallbackInterceptor
@@ -87,6 +86,7 @@ private fun HomeCatalogRowSectionContent(
     val rowState = rememberLazyListState()
     if (isDesktop && entries.isNotEmpty()) {
         val platformContext = LocalPlatformContext.current
+        val posterLoader = com.nuvio.app.LocalImageLoader.current
         val isLandscapeMode = posterCardStyle.catalogLandscapeModeEnabled
         val alwaysShowLandscapeClearlogo = posterCardStyle.alwaysShowLandscapeClearlogo
         val animatedPrefetch = posterCardStyle.animatedArtworkMode != AnimatedArtworkMode.Off
@@ -100,6 +100,7 @@ private fun HomeCatalogRowSectionContent(
                 .collect { lastVisible ->
                     if (lastVisible == null) return@collect
                     prefetchDesktopPosterItems(
+                        imageLoader = posterLoader,
                         platformContext = platformContext,
                         items = entries,
                         startIndex = lastVisible + 1,
@@ -150,6 +151,7 @@ private val DesktopPrefetchedKeysLock = SynchronizedObject()
 private val DesktopPrefetchedKeys = LinkedHashSet<String>(DesktopPrefetchedKeyCapacity)
 
 internal fun prefetchDesktopPosterItems(
+    imageLoader: coil3.ImageLoader,
     platformContext: PlatformContext,
     items: List<MetaPreview>,
     startIndex: Int,
@@ -163,7 +165,6 @@ internal fun prefetchDesktopPosterItems(
     val end = endIndexExclusive.coerceIn(start, items.size)
     if (start >= end) return
 
-    val imageLoader = SingletonImageLoader.get(platformContext)
     for (index in start until end) {
         val item = items[index]
         val effectiveLandscapePoster = if (alwaysShowLandscapeClearlogo) null else item.landscapePoster

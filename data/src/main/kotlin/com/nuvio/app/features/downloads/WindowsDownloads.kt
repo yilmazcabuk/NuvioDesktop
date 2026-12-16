@@ -29,6 +29,7 @@ private val desktopDownloadHttpClient: HttpClient = HttpClient.newBuilder()
     .build()
 
 class WindowsDownloads(
+    private val downloadTorrentStatsStoreRef: Lazy<DownloadTorrentStatsStore>,
     private val storage: Storage,
     private val streamingEngine: StreamingEngine,
 ) : DownloadFiles {
@@ -67,7 +68,7 @@ class WindowsDownloads(
                     val totalBytes = if (source == null) {
                         transferToTempFile(request, tempFile, onProgress)
                     } else {
-                        transferFromTorrentStream(streamingEngine, request.item, source, tempFile::partialLength) { streamUrl ->
+                        transferFromTorrentStream(downloadTorrentStatsStoreRef.value, streamingEngine, request.item, source, tempFile::partialLength) { streamUrl ->
                             val localRequest = DownloadPlatformRequest(
                                 request.item.copy(sourceUrl = streamUrl, sourceHeaders = emptyMap()),
                             )

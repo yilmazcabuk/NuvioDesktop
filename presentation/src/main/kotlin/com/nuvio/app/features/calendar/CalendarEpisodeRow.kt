@@ -109,6 +109,7 @@ internal fun EntryArtwork(url: String?, blur: Boolean, modifier: Modifier = Modi
     Box(modifier = modifier) {
         if (url != null) {
             AsyncImage(
+                imageLoader = com.nuvio.app.LocalImageLoader.current,
                 model = url,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,

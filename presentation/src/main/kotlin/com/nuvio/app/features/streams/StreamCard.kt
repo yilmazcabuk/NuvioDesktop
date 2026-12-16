@@ -206,6 +206,7 @@ internal fun StreamCard(
             ) {
                 if (!stream.addonLogo.isNullOrBlank()) {
                     AsyncImage(
+                        imageLoader = com.nuvio.app.LocalImageLoader.current,
                         model = stream.addonLogo,
                         contentDescription = stream.addonName,
                         modifier = Modifier

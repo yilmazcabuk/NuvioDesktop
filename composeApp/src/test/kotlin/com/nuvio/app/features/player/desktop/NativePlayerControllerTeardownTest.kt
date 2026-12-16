@@ -1,6 +1,5 @@
 package com.nuvio.app.features.player.desktop
 
-import com.nuvio.app.TestRemoteServices
 import com.nuvio.app.WindowsAdapters
 import java.util.Collections
 import java.util.concurrent.CountDownLatch
@@ -21,7 +20,7 @@ private val failNativeCreate: NativePlayerCreate = { _, _, _, _, _, _, _, _, _, 
 }
 
 class NativePlayerControllerTeardownTest {
-    private val testApp by lazy { WindowsAdapters(::TestRemoteServices) }
+    private val testApp by lazy { WindowsAdapters() }
 
     @Test
     fun completesNavigationOnlyAfterNativeHandleIsDisposed() {
@@ -29,6 +28,8 @@ class NativePlayerControllerTeardownTest {
         val released = CountDownLatch(1)
         val host = NativePlayerHost()
         val controller = NativePlayerController(
+            lazy { testApp.desktopServices.desktopAppFullscreen },
+            lazy { testApp.desktopServices.webviewImages },
             lazy { testApp.desktopServices.desktopPlayerPictureInPicture },
             lazy { testApp.desktopServices.nativePlayerBridge },
             lazy { testApp.graph.playerSettingsRepository },
@@ -53,7 +54,19 @@ class NativePlayerControllerTeardownTest {
     @Test
     fun releaseInvalidatesPendingAttachBeforeItsNativeCreateCanPublish() {
         val host = NativePlayerHost()
-        val controller = NativePlayerController(lazy { testApp.desktopServices.desktopPlayerPictureInPicture }, lazy { testApp.desktopServices.nativePlayerBridge }, lazy { testApp.graph.playerSettingsRepository }, testApp.graph.ports.fontFiles, testApp.graph.ports.messages, testApp.graph.stores.desktopPlayerVolumeStore, host = host, nativeCreate = failNativeCreate, nativeDispose = {})
+        val controller = NativePlayerController(
+            lazy { testApp.desktopServices.desktopAppFullscreen },
+            lazy { testApp.desktopServices.webviewImages },
+            lazy { testApp.desktopServices.desktopPlayerPictureInPicture },
+            lazy { testApp.desktopServices.nativePlayerBridge },
+            lazy { testApp.graph.playerSettingsRepository },
+            testApp.graph.ports.fontFiles,
+            testApp.graph.ports.messages,
+            testApp.graph.stores.desktopPlayerVolumeStore,
+            host = host,
+            nativeCreate = failNativeCreate,
+            nativeDispose = {},
+        )
 
         controller.attach(
             sourceUrl = "https://example.invalid/video.mp4",
@@ -88,6 +101,8 @@ class NativePlayerControllerTeardownTest {
         val resumeRequests = Collections.synchronizedList(mutableListOf<Pair<Long, Float>>())
         val disposedHandles = Collections.synchronizedList(mutableListOf<Long>())
         val controller = NativePlayerController(
+            lazy { testApp.desktopServices.desktopAppFullscreen },
+            lazy { testApp.desktopServices.webviewImages },
             lazy { testApp.desktopServices.desktopPlayerPictureInPicture },
             lazy { testApp.desktopServices.nativePlayerBridge },
             lazy { testApp.graph.playerSettingsRepository },
@@ -174,6 +189,8 @@ class NativePlayerControllerTeardownTest {
         val allowNewCreate = CountDownLatch(1)
         val errors = AtomicInteger()
         val controller = NativePlayerController(
+            lazy { testApp.desktopServices.desktopAppFullscreen },
+            lazy { testApp.desktopServices.webviewImages },
             lazy { testApp.desktopServices.desktopPlayerPictureInPicture },
             lazy { testApp.desktopServices.nativePlayerBridge },
             lazy { testApp.graph.playerSettingsRepository },
@@ -239,6 +256,8 @@ class NativePlayerControllerTeardownTest {
         val createWaitCompleted = CountDownLatch(1)
         val replacementErrors = AtomicInteger()
         val controller = NativePlayerController(
+            lazy { testApp.desktopServices.desktopAppFullscreen },
+            lazy { testApp.desktopServices.webviewImages },
             lazy { testApp.desktopServices.desktopPlayerPictureInPicture },
             lazy { testApp.desktopServices.nativePlayerBridge },
             lazy { testApp.graph.playerSettingsRepository },
@@ -303,6 +322,8 @@ class NativePlayerControllerTeardownTest {
         val resolvedHosts = AtomicInteger()
         val errors = AtomicInteger()
         val controller = NativePlayerController(
+            lazy { testApp.desktopServices.desktopAppFullscreen },
+            lazy { testApp.desktopServices.webviewImages },
             lazy { testApp.desktopServices.desktopPlayerPictureInPicture },
             lazy { testApp.desktopServices.nativePlayerBridge },
             lazy { testApp.graph.playerSettingsRepository },
@@ -356,6 +377,8 @@ class NativePlayerControllerTeardownTest {
         }
         assertTrue(edtBlocked.await(2, TimeUnit.SECONDS))
         val controller = NativePlayerController(
+            lazy { testApp.desktopServices.desktopAppFullscreen },
+            lazy { testApp.desktopServices.webviewImages },
             lazy { testApp.desktopServices.desktopPlayerPictureInPicture },
             lazy { testApp.desktopServices.nativePlayerBridge },
             lazy { testApp.graph.playerSettingsRepository },
@@ -389,7 +412,19 @@ class NativePlayerControllerTeardownTest {
     @Test
     fun attachIsRejectedAfterNavigationReleaseStarts() {
         val host = NativePlayerHost()
-        val controller = NativePlayerController(lazy { testApp.desktopServices.desktopPlayerPictureInPicture }, lazy { testApp.desktopServices.nativePlayerBridge }, lazy { testApp.graph.playerSettingsRepository }, testApp.graph.ports.fontFiles, testApp.graph.ports.messages, testApp.graph.stores.desktopPlayerVolumeStore, host = host, nativeCreate = failNativeCreate, nativeDispose = {})
+        val controller = NativePlayerController(
+            lazy { testApp.desktopServices.desktopAppFullscreen },
+            lazy { testApp.desktopServices.webviewImages },
+            lazy { testApp.desktopServices.desktopPlayerPictureInPicture },
+            lazy { testApp.desktopServices.nativePlayerBridge },
+            lazy { testApp.graph.playerSettingsRepository },
+            testApp.graph.ports.fontFiles,
+            testApp.graph.ports.messages,
+            testApp.graph.stores.desktopPlayerVolumeStore,
+            host = host,
+            nativeCreate = failNativeCreate,
+            nativeDispose = {},
+        )
         val releaseCompleted = CountDownLatch(1)
 
         controller.releaseBeforeNavigation { releaseCompleted.countDown() }
@@ -411,7 +446,19 @@ class NativePlayerControllerTeardownTest {
     @Test
     fun sourceReplacementDisposePreservesControlCallbacks() {
         val host = NativePlayerHost()
-        val controller = NativePlayerController(lazy { testApp.desktopServices.desktopPlayerPictureInPicture }, lazy { testApp.desktopServices.nativePlayerBridge }, lazy { testApp.graph.playerSettingsRepository }, testApp.graph.ports.fontFiles, testApp.graph.ports.messages, testApp.graph.stores.desktopPlayerVolumeStore, host = host, nativeCreate = failNativeCreate, nativeDispose = {})
+        val controller = NativePlayerController(
+            lazy { testApp.desktopServices.desktopAppFullscreen },
+            lazy { testApp.desktopServices.webviewImages },
+            lazy { testApp.desktopServices.desktopPlayerPictureInPicture },
+            lazy { testApp.desktopServices.nativePlayerBridge },
+            lazy { testApp.graph.playerSettingsRepository },
+            testApp.graph.ports.fontFiles,
+            testApp.graph.ports.messages,
+            testApp.graph.stores.desktopPlayerVolumeStore,
+            host = host,
+            nativeCreate = failNativeCreate,
+            nativeDispose = {},
+        )
         controller.setControlCallbacks(
             onAction = { true },
             onEvent = { _, _ -> true },
@@ -431,6 +478,8 @@ class NativePlayerControllerTeardownTest {
         val allowDispose = CountDownLatch(1)
         val released = CountDownLatch(1)
         val controller = NativePlayerController(
+            lazy { testApp.desktopServices.desktopAppFullscreen },
+            lazy { testApp.desktopServices.webviewImages },
             lazy { testApp.desktopServices.desktopPlayerPictureInPicture },
             lazy { testApp.desktopServices.nativePlayerBridge },
             lazy { testApp.graph.playerSettingsRepository },
@@ -460,6 +509,8 @@ class NativePlayerControllerTeardownTest {
         val hostResolutions = AtomicInteger()
         val retryError = CountDownLatch(1)
         val controller = NativePlayerController(
+            lazy { testApp.desktopServices.desktopAppFullscreen },
+            lazy { testApp.desktopServices.webviewImages },
             lazy { testApp.desktopServices.desktopPlayerPictureInPicture },
             lazy { testApp.desktopServices.nativePlayerBridge },
             lazy { testApp.graph.playerSettingsRepository },
@@ -502,6 +553,8 @@ class NativePlayerControllerTeardownTest {
         val hostResolutions = AtomicInteger()
         val replacementError = CountDownLatch(1)
         val controller = NativePlayerController(
+            lazy { testApp.desktopServices.desktopAppFullscreen },
+            lazy { testApp.desktopServices.webviewImages },
             lazy { testApp.desktopServices.desktopPlayerPictureInPicture },
             lazy { testApp.desktopServices.nativePlayerBridge },
             lazy { testApp.graph.playerSettingsRepository },
@@ -548,6 +601,8 @@ class NativePlayerControllerTeardownTest {
         val released = AtomicInteger()
         val failed = CountDownLatch(1)
         val controller = NativePlayerController(
+            lazy { testApp.desktopServices.desktopAppFullscreen },
+            lazy { testApp.desktopServices.webviewImages },
             lazy { testApp.desktopServices.desktopPlayerPictureInPicture },
             lazy { testApp.desktopServices.nativePlayerBridge },
             lazy { testApp.graph.playerSettingsRepository },
@@ -581,6 +636,8 @@ class NativePlayerControllerTeardownTest {
         val firstFailure = CountDownLatch(1)
         val retryFailure = CountDownLatch(1)
         val controller = NativePlayerController(
+            lazy { testApp.desktopServices.desktopAppFullscreen },
+            lazy { testApp.desktopServices.webviewImages },
             lazy { testApp.desktopServices.desktopPlayerPictureInPicture },
             lazy { testApp.desktopServices.nativePlayerBridge },
             lazy { testApp.graph.playerSettingsRepository },
@@ -619,6 +676,8 @@ class NativePlayerControllerTeardownTest {
         val allowDispose = CountDownLatch(1)
         val released = CountDownLatch(1)
         val controller = NativePlayerController(
+            lazy { testApp.desktopServices.desktopAppFullscreen },
+            lazy { testApp.desktopServices.webviewImages },
             lazy { testApp.desktopServices.desktopPlayerPictureInPicture },
             lazy { testApp.desktopServices.nativePlayerBridge },
             lazy { testApp.graph.playerSettingsRepository },
@@ -650,6 +709,8 @@ class NativePlayerControllerTeardownTest {
         val disposeFinished = CountDownLatch(1)
         val completed = AtomicInteger()
         val controller = NativePlayerController(
+            lazy { testApp.desktopServices.desktopAppFullscreen },
+            lazy { testApp.desktopServices.webviewImages },
             lazy { testApp.desktopServices.desktopPlayerPictureInPicture },
             lazy { testApp.desktopServices.nativePlayerBridge },
             lazy { testApp.graph.playerSettingsRepository },
@@ -691,6 +752,8 @@ class NativePlayerControllerTeardownTest {
         val failed = CountDownLatch(1)
         val completed = AtomicInteger()
         val controller = NativePlayerController(
+            lazy { testApp.desktopServices.desktopAppFullscreen },
+            lazy { testApp.desktopServices.webviewImages },
             lazy { testApp.desktopServices.desktopPlayerPictureInPicture },
             lazy { testApp.desktopServices.nativePlayerBridge },
             lazy { testApp.graph.playerSettingsRepository },
@@ -733,6 +796,8 @@ class NativePlayerControllerTeardownTest {
         val done = CountDownLatch(2)
         val calls = AtomicInteger()
         val controller = NativePlayerController(
+            lazy { testApp.desktopServices.desktopAppFullscreen },
+            lazy { testApp.desktopServices.webviewImages },
             lazy { testApp.desktopServices.desktopPlayerPictureInPicture },
             lazy { testApp.desktopServices.nativePlayerBridge },
             lazy { testApp.graph.playerSettingsRepository },
@@ -766,7 +831,7 @@ class NativePlayerControllerTeardownTest {
         val teardownStarted = CountDownLatch(1)
         val allowTeardown = CountDownLatch(1)
         val releaseCompleted = CountDownLatch(1)
-        val controller = NativePlayerController(lazy { testApp.desktopServices.desktopPlayerPictureInPicture }, lazy { testApp.desktopServices.nativePlayerBridge }, lazy { testApp.graph.playerSettingsRepository }, testApp.graph.ports.fontFiles, testApp.graph.ports.messages, testApp.graph.stores.desktopPlayerVolumeStore, host = NativePlayerHost(), nativeCreate = failNativeCreate, nativeDispose = {})
+        val controller = NativePlayerController(lazy { testApp.desktopServices.desktopAppFullscreen }, lazy { testApp.desktopServices.webviewImages }, lazy { testApp.desktopServices.desktopPlayerPictureInPicture }, lazy { testApp.desktopServices.nativePlayerBridge }, lazy { testApp.graph.playerSettingsRepository }, testApp.graph.ports.fontFiles, testApp.graph.ports.messages, testApp.graph.stores.desktopPlayerVolumeStore, host = NativePlayerHost(), nativeCreate = failNativeCreate, nativeDispose = {})
         val teardown = thread(isDaemon = true, name = "test-native-teardown") {
             teardownStarted.countDown()
             allowTeardown.await()
@@ -787,6 +852,8 @@ class NativePlayerControllerTeardownTest {
         val allowDispose = CountDownLatch(1)
         val releaseCompleted = CountDownLatch(1)
         val controller = NativePlayerController(
+            lazy { testApp.desktopServices.desktopAppFullscreen },
+            lazy { testApp.desktopServices.webviewImages },
             lazy { testApp.desktopServices.desktopPlayerPictureInPicture },
             lazy { testApp.desktopServices.nativePlayerBridge },
             lazy { testApp.graph.playerSettingsRepository },
@@ -821,7 +888,19 @@ class NativePlayerControllerTeardownTest {
     @Test
     fun releaseCompletionWaitsForInFlightNativeCreate() {
         val host = NativePlayerHost()
-        val controller = NativePlayerController(lazy { testApp.desktopServices.desktopPlayerPictureInPicture }, lazy { testApp.desktopServices.nativePlayerBridge }, lazy { testApp.graph.playerSettingsRepository }, testApp.graph.ports.fontFiles, testApp.graph.ports.messages, testApp.graph.stores.desktopPlayerVolumeStore, host = host, nativeCreate = failNativeCreate, nativeDispose = {})
+        val controller = NativePlayerController(
+            lazy { testApp.desktopServices.desktopAppFullscreen },
+            lazy { testApp.desktopServices.webviewImages },
+            lazy { testApp.desktopServices.desktopPlayerPictureInPicture },
+            lazy { testApp.desktopServices.nativePlayerBridge },
+            lazy { testApp.graph.playerSettingsRepository },
+            testApp.graph.ports.fontFiles,
+            testApp.graph.ports.messages,
+            testApp.graph.stores.desktopPlayerVolumeStore,
+            host = host,
+            nativeCreate = failNativeCreate,
+            nativeDispose = {},
+        )
         val createStarted = CountDownLatch(1)
         val allowCreate = CountDownLatch(1)
         val releaseCompleted = CountDownLatch(1)
@@ -849,6 +928,8 @@ class NativePlayerControllerTeardownTest {
         val allowDispose = CountDownLatch(1)
         val releaseCompleted = CountDownLatch(1)
         val controller = NativePlayerController(
+            lazy { testApp.desktopServices.desktopAppFullscreen },
+            lazy { testApp.desktopServices.webviewImages },
             lazy { testApp.desktopServices.desktopPlayerPictureInPicture },
             lazy { testApp.desktopServices.nativePlayerBridge },
             lazy { testApp.graph.playerSettingsRepository },
@@ -901,6 +982,8 @@ class NativePlayerControllerTeardownTest {
         val failures = AtomicInteger()
         val completions = AtomicInteger()
         val controller = NativePlayerController(
+            lazy { testApp.desktopServices.desktopAppFullscreen },
+            lazy { testApp.desktopServices.webviewImages },
             lazy { testApp.desktopServices.desktopPlayerPictureInPicture },
             lazy { testApp.desktopServices.nativePlayerBridge },
             lazy { testApp.graph.playerSettingsRepository },

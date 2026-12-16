@@ -21,13 +21,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import com.nuvio.app.core.ui.SolarIcons
 import com.nuvio.app.core.ui.NuvioModalBottomSheet
+import com.nuvio.app.core.ui.SolarIcons
 import com.nuvio.app.core.ui.dismissNuvioBottomSheet
 import com.nuvio.app.core.ui.isFullscreenActionActive
 import com.nuvio.app.core.ui.nuvioSafeBottomPadding
@@ -35,9 +35,9 @@ import com.nuvio.app.core.ui.toggleFullscreenAction
 import com.nuvio.app.features.player.FullscreenPlayerDialog
 import com.nuvio.app.features.player.LockPlayerToLandscape
 import com.nuvio.app.features.player.PlayerEngineController
+import com.nuvio.app.features.trailer.TrailerPlaybackSource
 import com.nuvio.app.features.trailer.TrailerPlaybackState
 import com.nuvio.app.features.trailer.TrailerPlayer
-import com.nuvio.app.features.trailer.TrailerPlaybackSource
 import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
@@ -55,6 +55,7 @@ fun TrailerPlayerPopup(
     onDismiss: () -> Unit,
     onRetry: (() -> Unit)? = null,
 ) {
+    val screenDesktop = com.nuvio.app.LocalDesktop.current
     if (!visible) return
 
     val headerType = trailerType.trim().ifBlank { stringResource(Res.string.detail_tab_trailer) }
@@ -76,7 +77,7 @@ fun TrailerPlayerPopup(
         controller: PlayerEngineController? = playbackState.controller,
         afterRelease: () -> Unit,
     ) {
-        if (releasing)
+        if (releasing) 
             return
 
         releasing = true
@@ -98,20 +99,20 @@ fun TrailerPlayerPopup(
     val restoreAppFullscreen = {
         val initial = appFullscreenOnEnter
         appFullscreenOnEnter = null
-        if (initial != null && initial != appFullscreen)
-            toggleFullscreenAction()
+        if (initial != null && initial != appFullscreen) 
+            toggleFullscreenAction(screenDesktop.desktopAppFullscreen)
     }
     val toggleFullscreen: () -> Unit = toggle@{
-        if (releasing)
+        if (releasing) 
             return@toggle
-
+        
         val controller = playbackState.controller
         val entering = !fullscreen
         playbackState.changePresentation()
         releasePlayerThen(controller) {
-            if (entering)
-                appFullscreenOnEnter = appFullscreen
-            else
+            if (entering) 
+                appFullscreenOnEnter = appFullscreen 
+            else 
                 restoreAppFullscreen()
             fullscreen = entering
         }

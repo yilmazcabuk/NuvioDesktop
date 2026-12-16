@@ -6,6 +6,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertSame
 
 class StreamBadgePresentationTest {
+    private val testApp by lazy { com.nuvio.app.WindowsAdapters() }
+
     @Test
     fun `parses fusion badge url payload shape`() {
         val importedRules = StreamBadgeRulesParser.parse(
@@ -111,7 +113,7 @@ class StreamBadgePresentationTest {
             ),
         )
 
-        val presented = StreamBadgePresentation.apply(
+        val presented = testApp.graph.streamBadgePresentation.apply(
             groups = listOf(
                 AddonStreamGroup(
                     addonName = "Mixed",
@@ -157,7 +159,7 @@ class StreamBadgePresentationTest {
             ),
         )
 
-        val presented = StreamBadgePresentation.apply(
+        val presented = testApp.graph.streamBadgePresentation.apply(
             groups = listOf(
                 AddonStreamGroup(
                     addonName = "Direct",
@@ -203,7 +205,7 @@ class StreamBadgePresentationTest {
             ),
         )
         fun badgeNames(rules: StreamBadgeRules) =
-            StreamBadgePresentation.apply(listOf(group), rules).single().streams.single().badges.map { it.name }
+            testApp.graph.streamBadgePresentation.apply(listOf(group), rules).single().streams.single().badges.map { it.name }
 
         val webRules = rules("WEB", "(?i)web-dl")
         assertEquals(listOf("WEB"), badgeNames(webRules))
@@ -220,14 +222,14 @@ class StreamBadgePresentationTest {
         val stream = StreamItem(name = "Movie.cached-release", url = "https://example.test/a.mp4", addonName = "A", addonId = "a")
         val key = StreamBadgeMatcher.matchKey(stream)
 
-        assertEquals(null, StreamBadgePresentation.cachedBadges(key, rules))
-        StreamBadgePresentation.match(stream, key, rules)
+        assertEquals(null, testApp.graph.streamBadgePresentation.cachedBadges(key, rules))
+        testApp.graph.streamBadgePresentation.match(stream, key, rules)
         val sameText = stream.copy(url = "https://example.test/b.mp4")
         assertEquals(key, StreamBadgeMatcher.matchKey(sameText))
-        assertEquals(listOf("CACHED"), StreamBadgePresentation.cachedBadges(key, rules)?.map { it.name })
+        assertEquals(listOf("CACHED"), testApp.graph.streamBadgePresentation.cachedBadges(key, rules)?.map { it.name })
 
-        StreamBadgePresentation.hasFilters(singleFilterRules("OTHER", "(?i)other"))
-        assertEquals(null, StreamBadgePresentation.cachedBadges(key, rules))
+        testApp.graph.streamBadgePresentation.hasFilters(singleFilterRules("OTHER", "(?i)other"))
+        assertEquals(null, testApp.graph.streamBadgePresentation.cachedBadges(key, rules))
     }
 
     @Test
@@ -239,7 +241,7 @@ class StreamBadgePresentationTest {
         val groups = listOf(AddonStreamGroup(addonName = "A", addonId = "a", streams = listOf(matchedStream, otherStream)), untouchedGroup)
         val web = StreamBadge(name = "WEB", imageURL = "https://example.test/web.png")
 
-        val merged = StreamBadgePresentation.merge(
+        val merged = testApp.graph.streamBadgePresentation.merge(
             groups,
             mapOf(StreamBadgeMatcher.matchKey(matchedStream) to listOf(existing, web)),
         )
@@ -247,7 +249,7 @@ class StreamBadgePresentationTest {
         assertEquals(listOf("EXISTING", "WEB"), merged[0].streams[0].badges.map { it.name })
         assertSame(otherStream, merged[0].streams[1])
         assertSame(untouchedGroup, merged[1])
-        assertSame(groups, StreamBadgePresentation.merge(groups, mapOf("unknown" to listOf(web))))
+        assertSame(groups, testApp.graph.streamBadgePresentation.merge(groups, mapOf("unknown" to listOf(web))))
     }
 
     private fun singleFilterRules(name: String, pattern: String) = StreamBadgeRules(

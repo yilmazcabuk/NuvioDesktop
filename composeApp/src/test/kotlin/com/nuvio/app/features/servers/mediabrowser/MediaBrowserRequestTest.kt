@@ -1,6 +1,5 @@
 package com.nuvio.app.features.servers.mediabrowser
 
-import com.nuvio.app.TestRemoteServices
 import com.nuvio.app.WindowsAdapters
 import com.nuvio.app.features.servers.ServerConnection
 import com.nuvio.app.features.servers.ServerException
@@ -29,7 +28,7 @@ import kotlin.test.assertTrue
 import kotlinx.coroutines.test.runTest
 
 class MediaBrowserRequestTest {
-    private val testApp by lazy { WindowsAdapters(::TestRemoteServices) }
+    private val testApp by lazy { WindowsAdapters() }
 
     @Test
     fun embyLooksUpATitleByItsProviderIdsInOneRequest() = runTest {

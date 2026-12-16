@@ -17,10 +17,10 @@ interface UsenetPreferences {
  * The last Usenet startup's timings, kept on this device for the diagnostics page: elapsed marks
  * and the engine's own report, in NuvioTV's format. No link, release name or provider detail.
  */
-object UsenetStartupReports {
+class UsenetStartupReports {
     /** The preferences file the platform hands in. */
-    const val PREFERENCES = "usenet_startup_diagnostics"
-    private const val KEY = "lastReport"
+    val PREFERENCES = "usenet_startup_diagnostics"
+    private val KEY = "lastReport"
     private val lock = SynchronizedObject()
     private var preferences: UsenetPreferences? = null
     private val state = MutableStateFlow("")

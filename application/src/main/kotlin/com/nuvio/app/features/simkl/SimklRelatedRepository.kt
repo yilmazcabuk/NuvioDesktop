@@ -5,7 +5,6 @@ import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.home.PosterShape
 import com.nuvio.app.features.player.skip.SimklIdResolverWorkflow
-import com.nuvio.app.features.trakt.TraktPlatformClock
 import com.nuvio.app.features.trakt.TraktSettingsRepositoryWorkflow
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -50,6 +49,7 @@ private data class SimklDetailDto(
 )
 
 class SimklRelatedRepositoryWorkflow(
+    private val wallClock: java.time.Clock,
     simklApiRef: Lazy<SimklApiWorkflow>,
     simklIdResolverRef: Lazy<SimklIdResolverWorkflow>,
     traktSettingsRepositoryRef: Lazy<TraktSettingsRepositoryWorkflow>,
@@ -193,7 +193,7 @@ class SimklRelatedRepositoryWorkflow(
     }
 
     private data class TimedCache(val items: List<MetaPreview>, val updatedAtMs: Long)
-    private fun currentTimeMs(): Long = TraktPlatformClock.nowEpochMs()
+    private fun currentTimeMs(): Long = wallClock.millis()
 }
 
 private fun simklFanartUrl(path: String?): String? = path?.trim()?.trim('/')

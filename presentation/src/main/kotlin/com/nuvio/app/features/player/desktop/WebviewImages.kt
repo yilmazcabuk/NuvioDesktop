@@ -10,8 +10,8 @@ import java.util.concurrent.ConcurrentHashMap
 import javax.imageio.ImageIO
 import kotlin.concurrent.thread
 
-object WebviewImages {
-    private const val SIZE = 112
+class WebviewImages {
+    private val SIZE = 112
     private val images = ConcurrentHashMap<String, String>()
     private val loading = ConcurrentHashMap.newKeySet<String>()
 

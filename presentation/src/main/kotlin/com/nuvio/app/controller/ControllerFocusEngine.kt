@@ -65,6 +65,10 @@ import com.nuvio.app.core.ui.LocalScreenActive
 import com.nuvio.app.core.ui.focusRingBrush
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.core.ui.themePalette
+import kotlin.math.abs
+import kotlin.math.hypot
+import kotlin.math.max
+import kotlin.math.min
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -74,17 +78,14 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import kotlin.math.abs
-import kotlin.math.hypot
-import kotlin.math.max
-import kotlin.math.min
 
 internal val LocalIsControllerNavigationActive = compositionLocalOf<Boolean?> { null }
 
 @Composable
 internal fun rememberIsControllerNavigationActive(): Boolean {
+    val screenDesktop = com.nuvio.app.LocalDesktop.current
     LocalIsControllerNavigationActive.current?.let { return it }
-    val active by ControllerManager.isNavigationActive.collectAsState()
+    val active by screenDesktop.controllerManager.isNavigationActive.collectAsState()
     return active
 }
 
@@ -208,7 +209,11 @@ fun ProvideControllerRowLazyListState(
     )
 }
 
-object ControllerFocusEngine {
+class ControllerFocusEngine(
+    private val controllerSoundPlayerRef: Lazy<ControllerSoundPlayer>,
+    private val controllerManagerRef: Lazy<ControllerManager>,
+    private val platformVirtualKeyboardRef: Lazy<PlatformVirtualKeyboard>,
+) {
     private val nodes = LinkedHashMap<String, ControllerFocusNode>()
 
     private val _focusedNodeId = MutableStateFlow<String?>(null)
@@ -273,8 +278,8 @@ object ControllerFocusEngine {
         val lastFocusedByGroup: Map<String, String>,
     )
 
-    private const val PENDING_RESTORE_POLL_MS = 40L
-    private const val PENDING_RESTORE_TIMEOUT_MS = 1500L
+    private val PENDING_RESTORE_POLL_MS = 40L
+    private val PENDING_RESTORE_TIMEOUT_MS = 1500L
 
     private val routeFocusHistory = mutableMapOf<String, RouteFocusMemory>()
     private var pendingRestoredNodeId: String? = null
@@ -513,7 +518,7 @@ object ControllerFocusEngine {
 
     internal fun upsertNode(node: ControllerFocusNode) {
         nodes[node.id] = node
-        if (!ControllerManager.isNavigationActive.value) return
+        if (!controllerManagerRef.value.isNavigationActive.value) return
         val currentId = _focusedNodeId.value
         val activeOverlayNodes = nodes.values.filter { it.zone == ControllerFocusZone.Overlay && it.isVisibleAndValid }
         if (activeOverlayNodes.isNotEmpty()) {
@@ -595,7 +600,7 @@ object ControllerFocusEngine {
 
     internal fun removeNode(id: String) {
         val removed = nodes.remove(id)
-        if (!ControllerManager.isNavigationActive.value && _focusedNodeId.value != id) return
+        if (!controllerManagerRef.value.isNavigationActive.value && _focusedNodeId.value != id) return
         if (_focusedNodeId.value == id) {
             _focusedNodeId.value = null
             _focusedNodeSnapshot.value = null
@@ -826,8 +831,8 @@ object ControllerFocusEngine {
             manualSidebarOpen = false
             invokeGlobalHandler { it.onExitNavigationZone?.invoke(); false }
         }
-        if (previousId != null && previousId != node.id && ControllerManager.isNavigationActive.value) {
-            ControllerSoundPlayer.playNavigate()
+        if (previousId != null && previousId != node.id && controllerManagerRef.value.isNavigationActive.value) {
+            controllerSoundPlayerRef.value.playNavigate()
         }
         if (triggerScroll) {
             node.onFocusedWithOption?.invoke(!suppressVerticalScroll) ?: node.onFocused?.invoke()
@@ -1234,7 +1239,7 @@ object ControllerFocusEngine {
             _isTopBarVisibleByScroll.value = false
         }
 
-        val enteringNavigation = isHomeTabActive && !ControllerManager.isNavigationActive.value
+        val enteringNavigation = isHomeTabActive && !controllerManagerRef.value.isNavigationActive.value
         val animateScroll = isHomeTabActive || activeVerticalScrollJob?.isActive != true
         activeVerticalScrollJob?.cancel()
         activeVerticalScrollJob = scope.launch {
@@ -1435,7 +1440,7 @@ object ControllerFocusEngine {
             XboxButton.DPadLeft -> handleNavigate(ControllerDirection.Left)
             XboxButton.DPadRight -> handleNavigate(ControllerDirection.Right)
             XboxButton.A -> {
-                ControllerSoundPlayer.playSelect()
+                controllerSoundPlayerRef.value.playSelect()
                 if (current == null) {
                     // Nothing spatially focused: seed the engine when possible, otherwise report the
                     // press as unhandled so the Compose focus bridge can activate the focused button.
@@ -1446,19 +1451,19 @@ object ControllerFocusEngine {
                         saveCurrentRouteFocusMemory(current.id)
                     }
                     if (current.isTextInput) {
-                        PlatformVirtualKeyboard.show()
+                        platformVirtualKeyboardRef.value.show()
                     }
                     current.onSelect()
                     true
                 }
             }
             XboxButton.B -> {
-                ControllerSoundPlayer.playBack()
-                if (PlatformVirtualKeyboard.isKeyboardActive) {
-                    PlatformVirtualKeyboard.hide()
+                controllerSoundPlayerRef.value.playBack()
+                if (platformVirtualKeyboardRef.value.isKeyboardActive) {
+                    platformVirtualKeyboardRef.value.hide()
                     return true
                 }
-                PlatformVirtualKeyboard.hide()
+                platformVirtualKeyboardRef.value.hide()
                 // If currently in Sidebar/Navigation zone, B returns focus to Content
                 if (current?.zone == ControllerFocusZone.Navigation) {
                     manualSidebarOpen = false
@@ -1487,7 +1492,7 @@ object ControllerFocusEngine {
                 // pressing Y immediately focuses it and invokes the virtual keyboard without requiring 'A' press confirmation
                 val textInputNode = nodes.values.firstOrNull { it.isTextInput && it.isVisibleAndValid }
                 if (textInputNode != null) {
-                    ControllerSoundPlayer.playSelect()
+                    controllerSoundPlayerRef.value.playSelect()
                     if (_focusedNodeId.value != textInputNode.id) {
                         focusNodeInternal(textInputNode, triggerScroll = true)
                     }
@@ -1914,8 +1919,8 @@ object ControllerFocusEngine {
     private fun handleNavigate(direction: ControllerDirection): Boolean {
         hasUserNavigatedOnCurrentRoute = true
         lastNavigationDirection = direction
-        if (PlatformVirtualKeyboard.isKeyboardActive) {
-            PlatformVirtualKeyboard.hide()
+        if (platformVirtualKeyboardRef.value.isKeyboardActive) {
+            platformVirtualKeyboardRef.value.hide()
         }
         val overlayNodes = nodes.values.filter { it.zone == ControllerFocusZone.Overlay && it.isVisibleAndValid }
         val activeZone = if (overlayNodes.isNotEmpty()) {
@@ -2391,6 +2396,7 @@ fun RegisterControllerHandler(
     onEnterNavigationZone: (() -> Unit)? = null,
     onExitNavigationZone: (() -> Unit)? = null,
 ) {
+    val screenDesktop = com.nuvio.app.LocalDesktop.current
     val effectiveKey = remember(key) {
         key.ifEmpty { "controller_handler_${++autoControllerNodeCounter}" }
     }
@@ -2408,12 +2414,12 @@ fun RegisterControllerHandler(
 
     LaunchedEffect(screenContext) {
         if (screenContext != null) {
-            ControllerManager.updateScreenContext(screenContext)
+            screenDesktop.controllerManager.updateScreenContext(screenContext)
         }
     }
 
     DisposableEffect(effectiveKey) {
-        ControllerFocusEngine.registerGlobalHandlers(
+        screenDesktop.controllerFocusEngine.registerGlobalHandlers(
             key = effectiveKey,
             handlers = ControllerGlobalHandlers(
                 onBack = { latestBack?.invoke() == true },
@@ -2430,7 +2436,7 @@ fun RegisterControllerHandler(
             ),
         )
         onDispose {
-            ControllerFocusEngine.unregisterGlobalHandlers(effectiveKey)
+            screenDesktop.controllerFocusEngine.unregisterGlobalHandlers(effectiveKey)
         }
     }
 }
@@ -2449,13 +2455,14 @@ fun RegisterControllerVerticalScroll(
     scrollState: ScrollState? = null,
     lazyGridState: LazyGridState? = null,
 ): Modifier {
+    val screenDesktop = com.nuvio.app.LocalDesktop.current
     val isScreenActive = LocalScreenActive.current
     val isControllerActive = rememberIsControllerNavigationActive()
     val scope = rememberCoroutineScope()
     var focusVisibilityJob by remember { mutableStateOf<Job?>(null) }
     DisposableEffect(lazyListState, scrollState, lazyGridState, isScreenActive) {
         if (isScreenActive) {
-            ControllerFocusEngine.registerVerticalScrollable(
+            screenDesktop.controllerFocusEngine.registerVerticalScrollable(
                 lazyListState = lazyListState,
                 scrollState = scrollState,
                 lazyGridState = lazyGridState,
@@ -2463,7 +2470,7 @@ fun RegisterControllerVerticalScroll(
             )
         }
         onDispose {
-            ControllerFocusEngine.unregisterVerticalScrollable(
+            screenDesktop.controllerFocusEngine.unregisterVerticalScrollable(
                 lazyListState = lazyListState,
                 scrollState = scrollState,
                 lazyGridState = lazyGridState,
@@ -2485,22 +2492,22 @@ fun RegisterControllerVerticalScroll(
                 ?: 0
             idx to off
         }.collect { (idx, off) ->
-            val topThreshold = if (ControllerFocusEngine.isHomeTabActive) 16 else 95
+            val topThreshold = if (screenDesktop.controllerFocusEngine.isHomeTabActive) 16 else 95
             if (idx == 0 && off <= topThreshold) {
-                ControllerFocusEngine.setTopBarVisibleByScroll(true)
+                screenDesktop.controllerFocusEngine.setTopBarVisibleByScroll(true)
             } else if (idx > lastIndex || (idx == lastIndex && off > lastOffset + 8)) {
-                ControllerFocusEngine.setTopBarVisibleByScroll(false)
+                screenDesktop.controllerFocusEngine.setTopBarVisibleByScroll(false)
             } else if (idx < lastIndex || (idx == lastIndex && off < lastOffset - 8)) {
-                ControllerFocusEngine.setTopBarVisibleByScroll(true)
+                screenDesktop.controllerFocusEngine.setTopBarVisibleByScroll(true)
             }
             // A lazy container can keep the focused item composed after it leaves the viewport,
             // which hides its ring while the list keeps scrolling. Once scrolling settles, pull the
             // selection back to the nearest visible item.
-            if (ControllerManager.isNavigationActive.value) {
+            if (screenDesktop.controllerManager.isNavigationActive.value) {
                 focusVisibilityJob?.cancel()
                 focusVisibilityJob = scope.launch {
                     delay(260)
-                    ControllerFocusEngine.ensureFocusWithinActiveViewport()
+                    screenDesktop.controllerFocusEngine.ensureFocusWithinActiveViewport()
                 }
             }
             lastIndex = idx
@@ -2511,7 +2518,7 @@ fun RegisterControllerVerticalScroll(
         if (!isScreenActive || !coordinates.isAttached) return@onGloballyPositioned
         val bounds = coordinates.boundsInRoot()
         if (bounds.height <= 0f) return@onGloballyPositioned
-        ControllerFocusEngine.updateScrollableViewport(
+        screenDesktop.controllerFocusEngine.updateScrollableViewport(
             lazyListState = lazyListState,
             scrollState = scrollState,
             lazyGridState = lazyGridState,
@@ -2529,6 +2536,7 @@ fun RegisterControllerVerticalScroll(
  */
 @OptIn(ExperimentalFoundationApi::class)
 fun Modifier.controllerFocusable(
+    controllerFocusEngine: ControllerFocusEngine,
     id: String = "",
     zone: ControllerFocusZone? = null,
     groupKey: String? = null,
@@ -2592,13 +2600,13 @@ fun Modifier.controllerFocusable(
 
     DisposableEffect(effectiveId, effectiveEnabled) {
         if (effectiveEnabled) {
-            ControllerFocusEngine.upsertNode(node)
+            controllerFocusEngine.upsertNode(node)
         } else {
-            ControllerFocusEngine.removeNode(effectiveId)
+            controllerFocusEngine.removeNode(effectiveId)
         }
         onDispose {
             node.layoutCoordinates = null
-            ControllerFocusEngine.removeNode(effectiveId)
+            controllerFocusEngine.removeNode(effectiveId)
         }
     }
 
@@ -2648,11 +2656,11 @@ fun Modifier.controllerFocusable(
         if (!effectiveEnabled) {
             MutableStateFlow(false)
         } else {
-            ControllerFocusEngine.focusedNodeId
+            controllerFocusEngine.focusedNodeId
                 .map { it == effectiveId }
                 .distinctUntilChanged()
         }
-    }.collectAsState(initial = effectiveEnabled && ControllerFocusEngine.focusedNodeId.value == effectiveId)
+    }.collectAsState(initial = effectiveEnabled && controllerFocusEngine.focusedNodeId.value == effectiveId)
 
     val bringIntoViewRequester = remember { BringIntoViewRequester() }
     LaunchedEffect(isFocused) {
@@ -2673,7 +2681,7 @@ fun Modifier.controllerFocusable(
         onTertiaryAction != null,
     ) {
         if (effectiveEnabled) {
-            ControllerFocusEngine.upsertNode(node)
+            controllerFocusEngine.upsertNode(node)
         }
     }
 
@@ -2681,14 +2689,14 @@ fun Modifier.controllerFocusable(
         if (isFocused || effectiveGroupKey == null) {
             MutableStateFlow(false)
         } else {
-            ControllerFocusEngine.focusedNodeSnapshot
+            controllerFocusEngine.focusedNodeSnapshot
                 .map { it?.groupKey == effectiveGroupKey }
                 .distinctUntilChanged()
         }
     }.collectAsState(
         initial = !isFocused &&
             effectiveGroupKey != null &&
-            ControllerFocusEngine.focusedNodeSnapshot.value?.groupKey == effectiveGroupKey,
+            controllerFocusEngine.focusedNodeSnapshot.value?.groupKey == effectiveGroupKey,
     )
     val targetAlpha = if (isSiblingActiveInGroup) 0.82f else 1f
     val animatedAlpha by animateFloatAsState(
@@ -2716,7 +2724,7 @@ fun Modifier.controllerFocusable(
             val wasUnplaced = node.layoutCoordinates == null
             node.layoutCoordinates = coordinates
             if (wasUnplaced && effectiveEnabled) {
-                ControllerFocusEngine.upsertNode(node)
+                controllerFocusEngine.upsertNode(node)
             }
         }
         .zIndex(if (isFocused) 15f else 0f)
@@ -2904,12 +2912,14 @@ fun Modifier.controllerFocusable(
  */
 @Composable
 fun isControllerNodeFocused(id: String): Boolean {
+    val screenDesktop = com.nuvio.app.LocalDesktop.current
     val isControllerActive = rememberIsControllerNavigationActive()
     if (!isControllerActive) return false
     val isFocused by remember(id) {
-        ControllerFocusEngine.focusedNodeId
+        screenDesktop.controllerFocusEngine.focusedNodeId
             .map { it == id }
             .distinctUntilChanged()
-    }.collectAsState(initial = ControllerFocusEngine.focusedNodeId.value == id)
+    }.collectAsState(initial = screenDesktop.controllerFocusEngine.focusedNodeId.value == id)
     return isFocused
 }
+

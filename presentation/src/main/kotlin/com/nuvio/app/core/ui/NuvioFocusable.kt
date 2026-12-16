@@ -8,8 +8,8 @@ import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -21,11 +21,11 @@ import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.controller.rememberIsControllerNavigationActive
@@ -89,7 +89,7 @@ private class EdgeMarginBringIntoViewSpec(private val margin: Float) : BringInto
  * makes every screen keyboard reachable immediately. No-op when the user already focused
  * something, so it never steals an existing selection.
  */
-fun Modifier.nuvioAutoFocusFirst(): Modifier = composed {
+internal fun Modifier.nuvioAutoFocusFirst(firstPosterEntry: FirstPosterEntry): Modifier = composed {
     val focusManager = LocalFocusManager.current
     LaunchedEffect(Unit) {
         if (isDesktop) {
@@ -97,7 +97,7 @@ fun Modifier.nuvioAutoFocusFirst(): Modifier = composed {
             // Screens that open with a hero or a header should still start on content, so prefer
             // the first shelf item over whatever happens to be focusable first in the tree.
             repeat(6) {
-                if (FirstPosterEntry.request()) return@LaunchedEffect
+                if (firstPosterEntry.request()) return@LaunchedEffect
                 withFrameNanos { }
             }
             focusManager.moveFocus(FocusDirection.Next)
@@ -114,13 +114,13 @@ fun Modifier.nuvioAutoFocusFirst(): Modifier = composed {
  * target (focused item at the edge of a row). Wrapping the app root with [nuvioTrackFocusPresence]
  * keeps the flag current.
  */
-internal object FocusPresence {
+internal class FocusPresence {
     @Volatile
     var hasAnyFocus: Boolean = false
 }
 
-fun Modifier.nuvioTrackFocusPresence(): Modifier =
-    onFocusChanged { FocusPresence.hasAnyFocus = it.hasFocus }
+internal fun Modifier.nuvioTrackFocusPresence(focusPresence: FocusPresence): Modifier =
+    onFocusChanged { focusPresence.hasAnyFocus = it.hasFocus }
 
 /**
  * Reports whether keyboard focus currently sits inside the desktop navigation rail (sidebar).
@@ -129,22 +129,22 @@ fun Modifier.nuvioTrackFocusPresence(): Modifier =
  * geometric focus search finds no target to the right and the focus would be stuck in the rail.
  * The arrow dispatcher uses this flag to hand focus over to the content area explicitly.
  */
-internal object NavRailFocus {
+internal class NavRailFocus {
     @Volatile
     var hasFocus: Boolean = false
 }
 
-fun Modifier.nuvioTrackNavRailFocus(): Modifier =
-    onFocusChanged { NavRailFocus.hasFocus = it.hasFocus }
+internal fun Modifier.nuvioTrackNavRailFocus(navRailFocus: NavRailFocus): Modifier =
+    onFocusChanged { navRailFocus.hasFocus = it.hasFocus }
 
 /** Same as [NavRailFocus] for the floating top navigation bar: Down must enter the content. */
-internal object TopBarFocus {
+internal class TopBarFocus {
     @Volatile
     var hasFocus: Boolean = false
 }
 
-fun Modifier.nuvioTrackTopBarFocus(): Modifier =
-    onFocusChanged { TopBarFocus.hasFocus = it.hasFocus }
+internal fun Modifier.nuvioTrackTopBarFocus(topBarFocus: TopBarFocus): Modifier =
+    onFocusChanged { topBarFocus.hasFocus = it.hasFocus }
 
 /**
  * Entry point into the content area, used when focus leaves the navigation rail or the top bar.
@@ -156,7 +156,7 @@ fun Modifier.nuvioTrackTopBarFocus(): Modifier =
  * Apply it to the root of the *selected* screen. Tab hosts keep previously visited tabs composed
  * but unplaced, and forwarding into an unplaced pane leaves focus stranded on the container.
  */
-internal object ContentEntry {
+internal class ContentEntry {
     val requester = FocusRequester()
 
     @Volatile
@@ -169,22 +169,22 @@ internal object ContentEntry {
     }
 }
 
-fun Modifier.nuvioContentEntry(): Modifier = composed {
+internal fun Modifier.nuvioContentEntry(contentEntry: ContentEntry, firstPosterEntry: FirstPosterEntry): Modifier = composed {
     val focusManager = LocalFocusManager.current
     var entryFocused by remember { mutableStateOf(false) }
     DisposableEffect(Unit) {
-        ContentEntry.attached = true
-        onDispose { ContentEntry.attached = false }
+        contentEntry.attached = true
+        onDispose { contentEntry.attached = false }
     }
     // Focusing the container is a request for "the first item of this screen", not a destination
     // the user should ever land on, so immediately delegate to the first focusable child.
     LaunchedEffect(entryFocused) {
-        if (entryFocused && !FirstPosterEntry.request()) {
+        if (entryFocused && !firstPosterEntry.request()) {
             focusManager.moveFocus(FocusDirection.Next)
         }
     }
     this
-        .focusRequester(ContentEntry.requester)
+        .focusRequester(contentEntry.requester)
         .onFocusChanged { entryFocused = it.isFocused }
         .focusable()
 }
@@ -196,7 +196,7 @@ fun Modifier.nuvioContentEntry(): Modifier = composed {
  * their first item here, and the topmost registered item of the active screen wins, so a screen
  * starts on content instead of chrome, a hero, or a section header.
  */
-internal object FirstPosterEntry {
+internal class FirstPosterEntry {
     private class Candidate(val requester: FocusRequester) {
         var top: Float = Float.MAX_VALUE
         var left: Float = Float.MAX_VALUE
@@ -234,7 +234,7 @@ internal object FirstPosterEntry {
  * Marks an item as "first item of a shelf row": it can be the focus entry point of the screen and
  * forwards to its own content as soon as it is focused, so the focus ring lands on the card itself.
  */
-fun Modifier.nuvioFirstPosterCandidate(): Modifier = composed {
+internal fun Modifier.nuvioFirstPosterCandidate(firstPosterEntry: FirstPosterEntry): Modifier = composed {
     val key = remember { Any() }
     val requester = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
@@ -242,8 +242,8 @@ fun Modifier.nuvioFirstPosterCandidate(): Modifier = composed {
     var focused by remember { mutableStateOf(false) }
 
     DisposableEffect(key, screenActive) {
-        if (screenActive) FirstPosterEntry.register(key, requester)
-        onDispose { FirstPosterEntry.unregister(key) }
+        if (screenActive) firstPosterEntry.register(key, requester)
+        onDispose { firstPosterEntry.unregister(key) }
     }
     LaunchedEffect(focused) {
         if (focused) focusManager.moveFocus(FocusDirection.Next)
@@ -254,14 +254,14 @@ fun Modifier.nuvioFirstPosterCandidate(): Modifier = composed {
         .onGloballyPositioned { coordinates ->
             if (screenActive) {
                 val bounds = coordinates.boundsInRoot()
-                FirstPosterEntry.updateBounds(key, bounds.top, bounds.left)
+                firstPosterEntry.updateBounds(key, bounds.top, bounds.left)
             }
         }
         .focusable()
 }
 
 /** Focus target of the selected item in the desktop navigation rail, used by Left from content. */
-internal object RailEntry {
+internal class RailEntry {
     private var requester: FocusRequester? = null
 
     fun register(value: FocusRequester) {

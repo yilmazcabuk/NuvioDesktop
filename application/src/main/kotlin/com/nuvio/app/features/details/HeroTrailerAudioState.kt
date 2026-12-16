@@ -4,7 +4,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-object HeroTrailerAudioState {
+class HeroTrailerAudioState {
     private val _muted = MutableStateFlow(true)
     val muted: StateFlow<Boolean> = _muted.asStateFlow()
 

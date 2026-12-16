@@ -21,7 +21,7 @@ data class StreamLaunch(
     val startFromBeginning: Boolean = false,
 )
 
-object StreamLaunchStore {
+class StreamLaunchStore {
     private var nextLaunchId = 1L
     private val launches = mutableMapOf<Long, StreamLaunch>()
 

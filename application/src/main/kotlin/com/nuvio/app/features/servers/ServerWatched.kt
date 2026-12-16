@@ -4,7 +4,6 @@ import co.touchlab.kermit.Logger
 import com.nuvio.app.core.ui.NuvioToastController
 import com.nuvio.app.features.watched.WatchedItem
 import com.nuvio.app.features.watched.WatchedRepositoryWorkflow
-import com.nuvio.app.features.watchprogress.CurrentDateProvider
 import com.nuvio.app.text.MessageKey
 import com.nuvio.app.text.Messages
 import kotlinx.coroutines.CancellationException
@@ -18,6 +17,8 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 
 class ServerWatchedWorkflow(
+    private val wallClock: java.time.Clock,
+    private val nuvioToastControllerRef: Lazy<NuvioToastController>,
     private val serverMatcherRef: Lazy<ServerMatcher>,
     serverCatalogRef: Lazy<ServerCatalogWorkflow>,
     serverRepositoryRef: Lazy<ServerRepositoryWorkflow>,
@@ -140,7 +141,7 @@ class ServerWatchedWorkflow(
             return
         }
         serverUserStateProjection.apply(details)
-        watchedRepository.reconcileSeriesWatchedState(details.meta, CurrentDateProvider.todayIsoDate())
+        watchedRepository.reconcileSeriesWatchedState(details.meta, java.time.LocalDate.now(wallClock).toString())
     }
 
     private fun ServerItemRef.label(): String = "${serverRepository.connection(connectionId)?.providerId ?: connectionId} item $itemId"
@@ -148,7 +149,7 @@ class ServerWatchedWorkflow(
     private fun WatchedItem.label(): String = "$type ${videoId ?: id}"
 
     private suspend fun reportFailure() {
-        NuvioToastController.show(messages.resolve(MessageKey.servers_watched_failed))
+        nuvioToastControllerRef.value.show(messages.resolve(MessageKey.servers_watched_failed))
     }
 
     private val WRITE_BATCH = 6

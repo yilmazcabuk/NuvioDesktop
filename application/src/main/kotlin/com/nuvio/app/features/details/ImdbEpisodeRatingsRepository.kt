@@ -1,6 +1,5 @@
 package com.nuvio.app.features.details
 
-import com.nuvio.app.features.library.LibraryClock
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
@@ -10,6 +9,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 class ImdbEpisodeRatingsRepositoryWorkflow(
+    private val wallClock: java.time.Clock,
     private val seriesGraphApi: EpisodeRatingsSource,
 ) {
     private data class CacheEntry(
@@ -27,7 +27,11 @@ class ImdbEpisodeRatingsRepositoryWorkflow(
         tmdbId: Int?,
         addonEpisodes: List<AddonEpisodeAirDate>,
     ): Map<Pair<Int, Int>, Double> =
-        alignEpisodeRatings(addonEpisodes, getExternalEpisodes(imdbId, tmdbId))
+        alignEpisodeRatings(
+            addonEpisodes,
+            getExternalEpisodes(imdbId, tmdbId),
+            today = java.time.LocalDate.ofInstant(wallClock.instant(), java.time.ZoneOffset.UTC).toEpochDay(),
+        )
 
     private suspend fun getExternalEpisodes(
         imdbId: String?,
@@ -101,7 +105,7 @@ class ImdbEpisodeRatingsRepositoryWorkflow(
             ?.substringBefore(':')
             ?.takeIf { it.startsWith("tt", ignoreCase = true) }
 
-    private fun currentTimeMs(): Long = LibraryClock.nowEpochMs()
+    private fun currentTimeMs(): Long = wallClock.millis()
 
     private val CACHE_TTL_MS = 30L * 60L * 1000L
 }

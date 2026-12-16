@@ -1,6 +1,5 @@
 package com.nuvio.app.features.mdblist
 
-import com.nuvio.app.TestRemoteServices
 import com.nuvio.app.WindowsAdapters
 import com.nuvio.app.features.details.MetaExternalRating
 import io.ktor.utils.io.errors.IOException
@@ -23,7 +22,7 @@ import kotlinx.serialization.json.jsonPrimitive
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class MdbListRatingsRepositoryTest {
-    private val testApp by lazy { WindowsAdapters(::TestRemoteServices) }
+    private val testApp by lazy { WindowsAdapters() }
 
     private val harness = MdbListTestHarness()
     private val requests = mutableListOf<Pair<String, String?>>()

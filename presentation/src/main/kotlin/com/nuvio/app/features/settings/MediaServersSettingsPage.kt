@@ -1,7 +1,5 @@
 package com.nuvio.app.features.settings
 
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -9,8 +7,10 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.unit.dp
@@ -40,6 +40,7 @@ import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
 internal fun LazyListScope.mediaServersSettingsContent(
+    mediaServerSelection: MediaServerSelection,
     serverProviders: ServerProvidersWorkflow,
     serverRepository: ServerRepositoryWorkflow,
     isTablet: Boolean,
@@ -52,7 +53,7 @@ internal fun LazyListScope.mediaServersSettingsContent(
         }.collectAsStateWithLifecycle()
         var signIn by remember { mutableStateOf<ServerSignInRequest?>(null) }
         fun open(connection: ServerConnection) {
-            MediaServerSelection.connectionId = connection.id
+            mediaServerSelection.connectionId = connection.id
             onServerClick()
         }
 

@@ -27,7 +27,7 @@ sealed interface AppDeepLink {
     ) : AppDeepLink
 }
 
-object AppDeepLinkRepository {
+class AppDeepLinkRepository {
     private val _pendingDeepLink = MutableStateFlow<AppDeepLink?>(null)
     val pendingDeepLink: StateFlow<AppDeepLink?> = _pendingDeepLink.asStateFlow()
 
@@ -44,14 +44,14 @@ object AppDeepLinkRepository {
     }
 }
 
-fun handleAppUrl(infuseCallbacks: InfusePlaybackCallbacks, registerProviders: () -> Unit, trackingProviders: TrackingProviders, url: String) {
+fun handleAppUrl(appDeepLinkRepository: AppDeepLinkRepository, infuseCallbacks: InfusePlaybackCallbacks, registerProviders: () -> Unit, trackingProviders: TrackingProviders, url: String) {
     val normalizedUrl = url.trim()
     if (normalizedUrl.isBlank()) return
     if (infuseCallbacks.handleUrl(normalizedUrl)) return
 
     registerProviders()
     trackingProviders.handleAuthCallback(normalizedUrl)
-    AppDeepLinkRepository.handleUrl(normalizedUrl)
+    appDeepLinkRepository.handleUrl(normalizedUrl)
 }
 
 fun buildMetaDeepLinkUrl(

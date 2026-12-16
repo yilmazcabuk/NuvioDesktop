@@ -1,6 +1,5 @@
 package com.nuvio.app.features.usenet
 
-import com.nuvio.app.TestRemoteServices
 import com.nuvio.app.WindowsAdapters
 import com.nuvio.app.features.streams.AddonStreamGroup
 import kotlin.test.Test
@@ -9,7 +8,7 @@ import kotlin.test.assertNull
 
 /** NuvioTV's tests of the same rules. */
 class BuiltInUsenetOrderTest {
-    private val testApp by lazy { WindowsAdapters(::TestRemoteServices) }
+    private val testApp by lazy { WindowsAdapters() }
 
     private val urls = listOf("https://a.example", "https://b.example", "https://c.example")
 

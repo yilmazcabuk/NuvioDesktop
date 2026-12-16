@@ -1,7 +1,5 @@
 package com.nuvio.app.features.details
 
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
@@ -39,8 +37,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -75,7 +75,6 @@ import com.nuvio.app.core.ui.skeleton
 import com.nuvio.app.features.details.components.DetailPosterRailSection
 import com.nuvio.app.features.details.components.ExpandableDescription
 import com.nuvio.app.features.home.MetaPreview
-import com.nuvio.app.features.watchprogress.CurrentDateProvider
 import com.nuvio.app.isDesktop
 import com.nuvio.app.navigation.LocalUseNativeNavigation
 import com.nuvio.app.text.Messages
@@ -211,6 +210,7 @@ private fun PersonDetailContent(
     sharedTransitionScope: SharedTransitionScope? = null,
     animatedVisibilityScope: AnimatedVisibilityScope? = null,
 ) {
+    val wallClock = com.nuvio.app.LocalGraph.current.clock
     val posterCardStyle = rememberPosterCardStyleUiState()
     val isLandscapeShelfMode = posterCardStyle.catalogLandscapeModeEnabled
     val skeletonPosterWidth = if (isLandscapeShelfMode) {
@@ -230,7 +230,7 @@ private fun PersonDetailContent(
             .distinctBy { it.id }
     }
 
-    val todayDate = remember { CurrentDateProvider.todayIsoDate() }
+    val todayDate = remember { java.time.LocalDate.now(wallClock).toString() }
 
     val popularCredits = remember(allCredits) {
         allCredits

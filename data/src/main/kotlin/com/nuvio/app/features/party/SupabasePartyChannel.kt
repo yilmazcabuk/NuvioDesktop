@@ -1,7 +1,6 @@
 package com.nuvio.app.features.party
 
 import com.nuvio.app.core.network.SupabaseProvider
-import kotlinx.serialization.json.JsonElement
 import io.github.jan.supabase.realtime.RealtimeChannel
 import io.github.jan.supabase.realtime.broadcastFlow
 import io.github.jan.supabase.realtime.channel
@@ -11,6 +10,7 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.yield
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 
 class SupabasePartyChannel(

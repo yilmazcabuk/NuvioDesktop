@@ -77,6 +77,7 @@ class StreamSearchTargets(
  * memory-only because addon links may expire.
  */
 class StreamSearchSessions(
+    private val wallClock: java.time.Clock,
     private val addonHttp: AddonHttp,
     private val localDebridAvailabilityServiceRef: Lazy<LocalDebridAvailabilityServiceWorkflow>,
     private val pluginRepositoryRef: Lazy<PluginRepositoryWorkflow>,
@@ -156,7 +157,14 @@ class StreamSearchSessions(
                 session.job = scope.launch(start = CoroutineStart.LAZY) {
                     try {
                         coroutineScope {
-                            launchStreamSearchTasks(addonHttp, localDebridAvailabilityServiceRef.value, pluginRepositoryRef.value, messages, targets, forceRefresh) { completion ->
+                            launchStreamSearchTasks(
+                                addonHttp,
+                                localDebridAvailabilityServiceRef.value,
+                                pluginRepositoryRef.value,
+                                messages,
+                                targets,
+                                forceRefresh,
+                            ) { completion ->
                                 session.progress.update { it.copy(completions = it.completions + completion) }
                             }
                         }
@@ -184,12 +192,12 @@ class StreamSearchSessions(
                     is StreamLoadCompletion.PluginScraper -> completion.streams.isNotEmpty()
                 }
             }
-            if (hasResults) session.completedAtMs = epochMs() else sessions.remove(key)
+            if (hasResults) session.completedAtMs = wallClock.millis() else sessions.remove(key)
         }
     }
 
     private fun removeExpiredLocked() {
-        val now = epochMs()
+        val now = wallClock.millis()
         val iterator = sessions.entries.iterator()
         while (iterator.hasNext()) {
             val session = iterator.next().value

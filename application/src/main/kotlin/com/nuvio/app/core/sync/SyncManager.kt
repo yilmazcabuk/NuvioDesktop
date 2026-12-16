@@ -1,12 +1,9 @@
 package com.nuvio.app.core.sync
 
-import com.nuvio.app.features.tracking.TrackingProviders
-
 import co.touchlab.kermit.Logger
 import com.nuvio.app.core.auth.AccountSession
 import com.nuvio.app.core.auth.AuthState
 import com.nuvio.app.core.build.AppFeaturePolicy
-import com.nuvio.app.core.time.EpisodeReleaseDatePlatform
 import com.nuvio.app.features.addons.AddonRepositoryWorkflow
 import com.nuvio.app.features.collection.CollectionSyncServiceWorkflow
 import com.nuvio.app.features.home.HomeCatalogSettingsSyncServiceWorkflow
@@ -14,6 +11,7 @@ import com.nuvio.app.features.library.LibraryRepositoryWorkflow
 import com.nuvio.app.features.library.LibrarySourceMode
 import com.nuvio.app.features.plugins.PluginRepositoryWorkflow
 import com.nuvio.app.features.profiles.ProfileRepositoryWorkflow
+import com.nuvio.app.features.tracking.TrackingProviders
 import com.nuvio.app.features.tracking.TrackingSettingsRepositoryWorkflow
 import com.nuvio.app.features.tracking.WatchProgressSource
 import com.nuvio.app.features.tracking.effectiveLibrarySourceMode
@@ -269,6 +267,7 @@ class ProfileSyncRequestGate {
 }
 
 class SyncManagerWorkflow(
+    private val wallClock: java.time.Clock,
     private val trackingProviders: TrackingProviders,
     addonRepositoryRef: Lazy<AddonRepositoryWorkflow>,
     private val authRepository: AccountSession,
@@ -412,7 +411,7 @@ class SyncManagerWorkflow(
         synchronized(pullStateLock) {
             activityPullFreshness.isRecent(
                 profileId = profileId,
-                nowEpochMs = EpisodeReleaseDatePlatform.nowEpochMs(),
+                nowEpochMs = wallClock.millis(),
                 minIntervalMs = FOREGROUND_ACTIVITY_PULL_MIN_INTERVAL_MS,
             )
         }
@@ -452,12 +451,12 @@ class SyncManagerWorkflow(
             synchronized(pullStateLock) {
                 activityPullFreshness = activityPullFreshness.recordIfSuccessful(
                     profileId = profileId,
-                    completedAtEpochMs = EpisodeReleaseDatePlatform.nowEpochMs(),
+                    completedAtEpochMs = wallClock.millis(),
                     result = syncResult,
                 )
                 fullPullFreshness = fullPullFreshness.recordIfSuccessful(
                     profileId = profileId,
-                    completedAtEpochMs = EpisodeReleaseDatePlatform.nowEpochMs(),
+                    completedAtEpochMs = wallClock.millis(),
                     result = syncResult,
                 )
             }
@@ -485,7 +484,7 @@ class SyncManagerWorkflow(
         synchronized(pullStateLock) {
             fullPullFreshness.isRecent(
                 profileId = profileId,
-                nowEpochMs = EpisodeReleaseDatePlatform.nowEpochMs(),
+                nowEpochMs = wallClock.millis(),
                 minIntervalMs = FULL_PULL_MIN_INTERVAL_MS,
             )
         }
@@ -522,7 +521,7 @@ class SyncManagerWorkflow(
             synchronized(pullStateLock) {
                 activityPullFreshness = activityPullFreshness.recordIfSuccessful(
                     profileId = profileId,
-                    completedAtEpochMs = EpisodeReleaseDatePlatform.nowEpochMs(),
+                    completedAtEpochMs = wallClock.millis(),
                     result = syncResult,
                 )
             }

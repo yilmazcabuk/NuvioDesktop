@@ -1,6 +1,5 @@
 package com.nuvio.app.features.player
 
-import androidx.compose.runtime.getValue
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,6 +21,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -38,7 +38,6 @@ import com.nuvio.app.features.autosync.AutoSyncMpvCoordinator
 import com.nuvio.app.features.player.desktop.DesktopHostOs
 import com.nuvio.app.features.player.desktop.NativePlayerController
 import com.nuvio.app.features.player.desktop.NativePlayerHost
-import com.nuvio.app.features.player.desktop.desktopFullscreenChanges
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.drop
@@ -125,7 +124,17 @@ private fun NativePlayerSurface(
     val graph = com.nuvio.app.LocalGraph.current
     val platformDensity = LocalNuvioPlatformDensity.current
     val host = remember { NativePlayerHost() }
-    val controller = remember(host) { NativePlayerController(lazy { screenDesktop.desktopPlayerPictureInPicture }, lazy { screenDesktop.nativePlayerBridge }, lazy { graph.playerSettingsRepository }, graph.ports.fontFiles, graph.ports.messages, graph.stores.desktopPlayerVolumeStore, host) }
+    val controller = remember(host) { NativePlayerController(
+        lazy { screenDesktop.desktopAppFullscreen },
+        lazy { screenDesktop.webviewImages },
+        lazy { screenDesktop.desktopPlayerPictureInPicture },
+        lazy { screenDesktop.nativePlayerBridge },
+        lazy { graph.playerSettingsRepository },
+        graph.ports.fontFiles,
+        graph.ports.messages,
+        graph.stores.desktopPlayerVolumeStore,
+        host,
+    ) }
     val hostFirstPaintComplete = remember { mutableStateOf(false) }
     val hostFirstFullSizePaintComplete = remember { mutableStateOf(false) }
     val playbackHeaders = remember(sourceHeaders) { sanitizePlaybackHeaders(sourceHeaders) }
@@ -140,6 +149,7 @@ private fun NativePlayerSurface(
                 .orEmpty()
         }
         AutoSyncMpvCoordinator(
+            lazy { screenDesktop.autoSyncSyncedSubtitle },
             lazy { graph.autoSyncPreferencesRepository },
             lazy { graph.automaticSubtitleSync },
             lazy { graph.embeddedSubtitleTimelineLoader },
@@ -151,6 +161,9 @@ private fun NativePlayerSurface(
             platform = graph.ports.subtitleFiles,
             audioFallbackFactory = {
                 createDesktopAudioSyncFallback(
+                    graph.audioSyncSettings,
+                    screenDesktop.autoSyncSyncedSubtitle,
+                    graph.subtitleSyncStatus,
                     graph::audioInitialize,
                     graph.autoSyncPreferencesRepository,
                     graph.automaticSubtitleSync,
@@ -302,7 +315,7 @@ private fun NativePlayerSurface(
     }
 
     LaunchedEffect(controller) {
-        desktopFullscreenChanges.drop(1).collect {
+        screenDesktop.desktopAppFullscreen.changes.drop(1).collect {
             controller.onDesktopFullscreenChanged()
         }
     }

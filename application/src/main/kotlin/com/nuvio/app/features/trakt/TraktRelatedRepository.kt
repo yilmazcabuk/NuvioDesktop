@@ -19,6 +19,7 @@ private const val RELATED_LIMIT = 20
 private const val RELATED_CACHE_TTL_MS = 10 * 60_000L
 
 class TraktRelatedRepositoryWorkflow(
+    private val wallClock: java.time.Clock,
     tmdbServiceRef: Lazy<TmdbServiceWorkflow>,
     traktAuthRepositoryRef: Lazy<TraktAuthRepositoryWorkflow>,
     private val addonHttp: AddonHttp,
@@ -53,7 +54,7 @@ class TraktRelatedRepositoryWorkflow(
         if (!forceRefresh) {
             cacheMutex.withLock {
                 cache[cacheKey]?.let { cached ->
-                    if (TraktPlatformClock.nowEpochMs() - cached.updatedAtMs <= RELATED_CACHE_TTL_MS) {
+                    if (wallClock.millis() - cached.updatedAtMs <= RELATED_CACHE_TTL_MS) {
                         return cached.items
                     }
                 }
@@ -67,7 +68,7 @@ class TraktRelatedRepositoryWorkflow(
         cacheMutex.withLock {
             cache[cacheKey] = TimedCache(
                 items = items,
-                updatedAtMs = TraktPlatformClock.nowEpochMs(),
+                updatedAtMs = wallClock.millis(),
             )
         }
         return items

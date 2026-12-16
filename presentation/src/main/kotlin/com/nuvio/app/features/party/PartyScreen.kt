@@ -529,6 +529,7 @@ private fun MediaTitle(media: PartyMedia, centered: Boolean) {
     ) {
         if (logo != null) {
             AsyncImage(
+                imageLoader = com.nuvio.app.LocalImageLoader.current,
                 model = logo,
                 contentDescription = media.title,
                 contentScale = ContentScale.Fit,

@@ -3,8 +3,8 @@ package com.nuvio.app.core.ui
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.platform.LocalFocusManager
 import java.awt.KeyEventDispatcher
 import java.awt.KeyboardFocusManager
 import java.awt.event.KeyEvent
@@ -20,6 +20,7 @@ private const val ESCAPE_DEBOUNCE_MS = 300L
  */
 @Composable
 internal fun DesktopKeyboardShortcutHost() {
+    val screenGraph = com.nuvio.app.LocalGraph.current
     val focusManager = LocalFocusManager.current
     val focusManagerState = rememberUpdatedState(focusManager)
 
@@ -33,7 +34,7 @@ internal fun DesktopKeyboardShortcutHost() {
             val nowMs = System.currentTimeMillis()
             if (nowMs - lastEscapeAtMs < ESCAPE_DEBOUNCE_MS) return@KeyEventDispatcher true
             lastEscapeAtMs = nowMs
-            val back = DesktopEscapeShortcut.onBack ?: return@KeyEventDispatcher false
+            val back = screenGraph.desktopEscapeShortcut.onBack ?: return@KeyEventDispatcher false
             // Run the handler after the current key dispatch finishes. Acting inside the AWT
             // dispatcher could dispose the focused popup's root while Compose was still handling
             // the key ("RootNodeOwner is already disposed").

@@ -1,6 +1,5 @@
 package com.nuvio.app.features.settings
 
-import androidx.compose.runtime.getValue
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.expandVertically
@@ -32,6 +31,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -123,6 +123,7 @@ import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
 internal fun LazyListScope.metaScreenSettingsContent(
+    nuvioToastController: NuvioToastController,
     episodeShuffleRepository: EpisodeShuffleRepositoryWorkflow,
     metaScreenSettingsRepository: MetaScreenSettingsRepositoryWorkflow,
     isTablet: Boolean,
@@ -190,7 +191,7 @@ internal fun LazyListScope.metaScreenSettingsContent(
                     checked = shuffleProfile.available,
                     isTablet = isTablet,
                     onCheckedChange = {
-                        if (!episodeShuffleRepository.setAvailable(it)) NuvioToastController.show(shuffleSaveFailed)
+                        if (!episodeShuffleRepository.setAvailable(it)) nuvioToastController.show(shuffleSaveFailed)
                     },
                 )
                 SettingsGroupDivider(isTablet = isTablet)
@@ -395,7 +396,7 @@ private fun MetaSectionRow(
             }
         }
 
-
+        
         AnimatedVisibility(
             visible = tabLayout && item.enabled && item.key.canBeTabbed,
             enter = expandVertically(),

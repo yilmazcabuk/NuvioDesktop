@@ -1,7 +1,10 @@
 package com.nuvio.app
 
+import com.nuvio.app.controller.PlatformVirtualKeyboard
+import com.nuvio.app.controller.audio.ControllerSoundPlayer
 import com.nuvio.app.controller.audio.ControllerSoundSettingsWorkflow
 import com.nuvio.app.core.auth.DeviceSessionRegistrationWorkflow
+import com.nuvio.app.core.deeplink.AppDeepLinkRepository
 import com.nuvio.app.core.network.NetworkStatusRepositoryWorkflow
 import com.nuvio.app.core.network.ServerConfigurationRepositoryWorkflow
 import com.nuvio.app.core.network.ServerDiscoveryServiceWorkflow
@@ -15,17 +18,23 @@ import com.nuvio.app.core.sync.ProfileSettingsSyncWorkflow
 import com.nuvio.app.core.sync.ProviderCredentialSyncWorkflow
 import com.nuvio.app.core.sync.SyncClientIdentityWorkflow
 import com.nuvio.app.core.sync.SyncManagerWorkflow
+import com.nuvio.app.core.ui.AppPresenceState
 import com.nuvio.app.core.ui.CardDepthStyleRepositoryWorkflow
+import com.nuvio.app.core.ui.DesktopEscapeShortcut
+import com.nuvio.app.core.ui.NuvioToastController
 import com.nuvio.app.core.ui.PosterCardStyleRepositoryWorkflow
 import com.nuvio.app.features.addons.AddonEventDispatcherWorkflow
 import com.nuvio.app.features.addons.AddonHttp
 import com.nuvio.app.features.addons.AddonManifestParserWorkflow
 import com.nuvio.app.features.addons.AddonRepositoryWorkflow
+import com.nuvio.app.features.audiosync.AudioSyncSettings
 import com.nuvio.app.features.audiosync.SileroVadBundleWorkflow
+import com.nuvio.app.features.audiosync.SubtitleSyncStatus
 import com.nuvio.app.features.autosync.AutoSyncDelayPreflightWorkflow
 import com.nuvio.app.features.autosync.AutoSyncPreferencesDesktopWorkflow
 import com.nuvio.app.features.autosync.AutoSyncPreferencesRepositoryWorkflow
 import com.nuvio.app.features.autosync.AutomaticSubtitleSyncWorkflow
+import com.nuvio.app.features.autosync.EmbeddedSubtitleCueStore
 import com.nuvio.app.features.autosync.EmbeddedSubtitleTimelineLoaderWorkflow
 import com.nuvio.app.features.calendar.CalendarRepositoryWorkflow
 import com.nuvio.app.features.calendar.CalendarSyncWorkflow
@@ -48,12 +57,14 @@ import com.nuvio.app.features.debrid.LocalDebridServiceWorkflow
 import com.nuvio.app.features.debrid.PremiumizeApiClientWorkflow
 import com.nuvio.app.features.debrid.RealDebridApiClientWorkflow
 import com.nuvio.app.features.debrid.TorboxApiClientWorkflow
+import com.nuvio.app.features.details.HeroTrailerAudioState
 import com.nuvio.app.features.details.ImdbEpisodeRatingsRepositoryWorkflow
 import com.nuvio.app.features.details.MetaDetailsParserWorkflow
 import com.nuvio.app.features.details.MetaDetailsRepositoryWorkflow
 import com.nuvio.app.features.details.MetaScreenSettingsRepositoryWorkflow
 import com.nuvio.app.features.discordrpc.DiscordPresenceManagerWorkflow
 import com.nuvio.app.features.downloads.DownloadSubtitlesWorkflow
+import com.nuvio.app.features.downloads.DownloadTorrentStatsStore
 import com.nuvio.app.features.downloads.DownloadsRepositoryWorkflow
 import com.nuvio.app.features.home.HomeCatalogSettingsRepositoryWorkflow
 import com.nuvio.app.features.home.HomeCatalogSettingsSyncServiceWorkflow
@@ -74,6 +85,8 @@ import com.nuvio.app.features.party.PartyChatWorkflow
 import com.nuvio.app.features.party.PartyCompanionWorkflow
 import com.nuvio.app.features.party.PartyRepositoryWorkflow
 import com.nuvio.app.features.player.ParentalGuideRepositoryWorkflow
+import com.nuvio.app.features.player.PlayerControllerBridge
+import com.nuvio.app.features.player.PlayerLaunchStore
 import com.nuvio.app.features.player.PlayerSettingsRepositoryWorkflow
 import com.nuvio.app.features.player.PlayerStreamsRepositoryWorkflow
 import com.nuvio.app.features.player.SubtitleRepositoryWorkflow
@@ -83,6 +96,7 @@ import com.nuvio.app.features.plugins.PluginManifestParserWorkflow
 import com.nuvio.app.features.plugins.PluginRepositoryWorkflow
 import com.nuvio.app.features.profiles.AvatarRepositoryWorkflow
 import com.nuvio.app.features.profiles.ProfileRepositoryWorkflow
+import com.nuvio.app.features.profiles.ProfileStartupWorkflow
 import com.nuvio.app.features.search.SearchRepositoryWorkflow
 import com.nuvio.app.features.servers.ServerCatalogWorkflow
 import com.nuvio.app.features.servers.ServerMatcher
@@ -114,7 +128,10 @@ import com.nuvio.app.features.simkl.SimklWatchDiagnostics
 import com.nuvio.app.features.simkl.SimklWatchedSyncAdapterWorkflow
 import com.nuvio.app.features.streams.BingeGroupCacheRepositoryWorkflow
 import com.nuvio.app.features.streams.StreamAutoPlaySelectorWorkflow
+import com.nuvio.app.features.streams.StreamBadgePresentation
 import com.nuvio.app.features.streams.StreamBadgeSettingsRepositoryWorkflow
+import com.nuvio.app.features.streams.StreamContextStore
+import com.nuvio.app.features.streams.StreamLaunchStore
 import com.nuvio.app.features.streams.StreamLinkCacheRepositoryWorkflow
 import com.nuvio.app.features.streams.StreamSearchSessions
 import com.nuvio.app.features.streams.StreamsRepositoryWorkflow
@@ -146,6 +163,7 @@ import com.nuvio.app.features.usenet.TmdbUsenetMetadataSourceWorkflow
 import com.nuvio.app.features.usenet.UsenetMetadataWorkflow
 import com.nuvio.app.features.usenet.UsenetPlaybackWorkflow
 import com.nuvio.app.features.usenet.UsenetRepositoryWorkflow
+import com.nuvio.app.features.usenet.UsenetStartupReports
 import com.nuvio.app.features.watched.WatchedRepositoryWorkflow
 import com.nuvio.app.features.watching.application.WatchingActionsWorkflow
 import com.nuvio.app.features.watching.application.WatchingStateWorkflow
@@ -156,7 +174,97 @@ import com.nuvio.app.features.watchprogress.ResumePromptRepositoryWorkflow
 import com.nuvio.app.features.watchprogress.WatchProgressRepositoryWorkflow
 import com.nuvio.app.features.watchprogress.WatchProgressSourceCoordinatorWorkflow
 
-class ApplicationGraph(val ports: ApplicationAdapters) {
+class ApplicationGraph(val ports: ApplicationAdapters, val clock: java.time.Clock) {
+    val profileStartup by lazy {
+        ProfileStartupWorkflow(
+            addonRepository = addonRepository,
+            collectionRepository = collectionRepository,
+            collectionSyncService = collectionSyncService,
+            continueWatchingEnrichmentCache = continueWatchingEnrichmentCache,
+            continueWatchingPreferencesRepository = continueWatchingPreferencesRepository,
+            downloadsRepository = downloadsRepository,
+            episodeReleaseNotificationsRepository = episodeReleaseNotificationsRepository,
+            homeCatalogSettingsRepository = homeCatalogSettingsRepository,
+            libraryRepository = libraryRepository,
+            p2pSettingsRepository = p2pSettingsRepository,
+            playerSettingsRepository = playerSettingsRepository,
+            profileRepository = profileRepository,
+            profileSettingsSync = profileSettingsSync,
+            traktAuthRepository = traktAuthRepository,
+            traktSettingsRepository = traktSettingsRepository,
+            watchProgressRepository = watchProgressRepository,
+            watchedRepository = watchedRepository,
+        )
+    }
+
+    val platformVirtualKeyboard: PlatformVirtualKeyboard by lazy {
+        PlatformVirtualKeyboard()
+    }
+
+    val audioSyncSettings: AudioSyncSettings by lazy {
+        AudioSyncSettings()
+    }
+
+    val subtitleSyncStatus: SubtitleSyncStatus by lazy {
+        SubtitleSyncStatus()
+    }
+
+    val embeddedSubtitleCueStore: EmbeddedSubtitleCueStore by lazy {
+        EmbeddedSubtitleCueStore()
+    }
+
+    val heroTrailerAudioState: HeroTrailerAudioState by lazy {
+        HeroTrailerAudioState()
+    }
+
+    val downloadTorrentStatsStore: DownloadTorrentStatsStore by lazy {
+        DownloadTorrentStatsStore()
+    }
+
+    val playerControllerBridge: PlayerControllerBridge by lazy {
+        PlayerControllerBridge()
+    }
+
+    val playerLaunchStore: PlayerLaunchStore by lazy {
+        PlayerLaunchStore()
+    }
+
+    val streamBadgePresentation: StreamBadgePresentation by lazy {
+        StreamBadgePresentation()
+    }
+
+    val streamContextStore: StreamContextStore by lazy {
+        StreamContextStore()
+    }
+
+    val streamLaunchStore: StreamLaunchStore by lazy {
+        StreamLaunchStore()
+    }
+
+    val usenetStartupReports: UsenetStartupReports by lazy {
+        UsenetStartupReports()
+    }
+
+    val appDeepLinkRepository: AppDeepLinkRepository by lazy {
+        AppDeepLinkRepository()
+    }
+
+    val appPresenceState: AppPresenceState by lazy {
+        AppPresenceState()
+    }
+
+    val desktopEscapeShortcut: DesktopEscapeShortcut by lazy {
+        DesktopEscapeShortcut()
+    }
+
+    val nuvioToastController: NuvioToastController by lazy {
+        NuvioToastController()
+    }
+
+    val controllerSoundPlayer: ControllerSoundPlayer by lazy {
+        ControllerSoundPlayer()
+    }
+
     val controllerInput by lazy { com.nuvio.app.controller.ControllerInputSettings(ports.storage) }
     val infuseCallbacks by lazy {
         com.nuvio.app.features.player.InfusePlaybackCallbacks(
@@ -164,12 +272,14 @@ class ApplicationGraph(val ports: ApplicationAdapters) {
             save = stores.playerSettingsStore::savePendingExternalPlayback,
         )
     }
-    val serverMatcher by lazy { ServerMatcher(
+    val serverMatcher by lazy {
+        ServerMatcher(
             metaDetailsRepositoryRef = lazy { metaDetailsRepository },
             serverRepositoryRef = lazy { serverRepository },
             tmdbMetadataServiceRef = lazy { tmdbMetadataService },
             tmdbServiceRef = lazy { tmdbService },
-        ) }
+        )
+    }
     val updatePreferences by lazy { UpdatePreferences(updateInstaller = ports.installer) }
     val youtubeResolver by lazy {
         com.nuvio.app.features.streams.YouTubeStreamResolver(
@@ -180,7 +290,7 @@ class ApplicationGraph(val ports: ApplicationAdapters) {
     private val audioInitialized = java.util.concurrent.atomic.AtomicBoolean()
     fun audioInitialize() {
         if (audioInitialized.compareAndSet(false, true)) {
-            com.nuvio.app.features.audiosync.initializeAudio(ports.storage, ports::initializeSpeechModel)
+            com.nuvio.app.features.audiosync.initializeAudio(audioSyncSettings, ports.storage, ports::initializeSpeechModel)
         }
     }
 
@@ -190,6 +300,7 @@ class ApplicationGraph(val ports: ApplicationAdapters) {
 
     val streamSearchSessions: StreamSearchSessions by lazy {
         StreamSearchSessions(
+            wallClock = clock,
             addonHttp = addonHttp,
             localDebridAvailabilityServiceRef = lazy { localDebridAvailabilityService },
             pluginRepositoryRef = lazy { pluginRepository },
@@ -201,7 +312,7 @@ class ApplicationGraph(val ports: ApplicationAdapters) {
     val stores by lazy { ports.createStores(profileScopedKey) }
     val addonHttp by lazy { AddonHttp(ports.transport) }
     val trackingProviders by lazy { TrackingProviders() }
-    val watchedSnapshots by lazy { watchedSnapshotStore(addonHttp) }
+    val watchedSnapshots by lazy { watchedSnapshotStore(addonHttp, clock) }
 
     fun registerTrackingProviders() {
         mdbListTracker.register()
@@ -284,6 +395,7 @@ class ApplicationGraph(val ports: ApplicationAdapters) {
 
     val automaticSubtitleSync: AutomaticSubtitleSyncWorkflow by lazy {
         AutomaticSubtitleSyncWorkflow(
+            embeddedSubtitleCueStoreRef = lazy { embeddedSubtitleCueStore },
             autoSyncDelayPreflightRef = lazy { autoSyncDelayPreflight },
             autoSyncPreferencesRepositoryRef = lazy { autoSyncPreferencesRepository },
             autoSyncSubtitleHttp = ports.remote.subtitleHttp,
@@ -309,6 +421,7 @@ class ApplicationGraph(val ports: ApplicationAdapters) {
 
     val calendarRepository: CalendarRepositoryWorkflow by lazy {
         CalendarRepositoryWorkflow(
+            wallClock = clock,
             metaDetailsRepositoryRef = lazy { metaDetailsRepository },
             simklAnimeWatchedFallbackRef = lazy { simklAnimeWatchedFallback },
             authRepository = ports.session,
@@ -461,6 +574,7 @@ class ApplicationGraph(val ports: ApplicationAdapters) {
 
     val directDebridPlaybackResolver: DirectDebridPlaybackResolverWorkflow by lazy {
         DirectDebridPlaybackResolverWorkflow(
+            wallClock = clock,
             localDebridServiceRef = lazy { localDebridService },
             premiumizeApiClientRef = lazy { premiumizeApiClient },
             torboxApiClientRef = lazy { torboxApiClient },
@@ -471,6 +585,7 @@ class ApplicationGraph(val ports: ApplicationAdapters) {
 
     val directDebridStreamPreparer: DirectDebridStreamPreparerWorkflow by lazy {
         DirectDebridStreamPreparerWorkflow(
+            wallClock = clock,
             debridSettingsRepositoryRef = lazy { debridSettingsRepository },
             directDebridPlaybackResolverRef = lazy { directDebridPlaybackResolver },
             streamAutoPlaySelectorRef = lazy { streamAutoPlaySelector },
@@ -479,6 +594,7 @@ class ApplicationGraph(val ports: ApplicationAdapters) {
 
     val discordPresenceManager: DiscordPresenceManagerWorkflow by lazy {
         DiscordPresenceManagerWorkflow(
+            appPresenceStateRef = lazy { appPresenceState },
             discordRichPresenceRepositoryRef = lazy { discordRichPresenceRepository },
             createDiscordClient = ports::discord,
         )
@@ -500,6 +616,7 @@ class ApplicationGraph(val ports: ApplicationAdapters) {
 
     val downloadsRepository: DownloadsRepositoryWorkflow by lazy {
         DownloadsRepositoryWorkflow(
+            wallClock = clock,
             addonRepositoryRef = lazy { addonRepository },
             downloadsPlatformDownloader = ports.downloads,
             downloadsStorage = stores.downloadsStore,
@@ -517,6 +634,7 @@ class ApplicationGraph(val ports: ApplicationAdapters) {
 
     val episodeReleaseNotificationsRepository: EpisodeReleaseNotificationsRepositoryWorkflow by lazy {
         EpisodeReleaseNotificationsRepositoryWorkflow(
+            wallClock = clock,
             calendarRepositoryRef = lazy { calendarRepository },
             episodeReleaseNotificationsStorage = stores.episodeReleaseNotificationsStore,
             profileRepositoryRef = lazy { profileRepository },
@@ -576,6 +694,7 @@ class ApplicationGraph(val ports: ApplicationAdapters) {
 
     val homeRepository: HomeRepositoryWorkflow by lazy {
         HomeRepositoryWorkflow(
+            wallClock = clock,
             addonHttp = addonHttp,
             messages = ports.messages,
             addonRepositoryRef = lazy { addonRepository },
@@ -590,6 +709,7 @@ class ApplicationGraph(val ports: ApplicationAdapters) {
 
     val imdbEpisodeRatingsRepository: ImdbEpisodeRatingsRepositoryWorkflow by lazy {
         ImdbEpisodeRatingsRepositoryWorkflow(
+            wallClock = clock,
             seriesGraphApi = ports.remote.ratings,
         )
     }
@@ -602,6 +722,7 @@ class ApplicationGraph(val ports: ApplicationAdapters) {
 
     val libraryRepository: LibraryRepositoryWorkflow by lazy {
         LibraryRepositoryWorkflow(
+            wallClock = clock,
             trackingProviders = trackingProviders,
             registerProviders = ::registerTrackingProviders,
             addonEventDispatcherRef = lazy { addonEventDispatcher },
@@ -617,6 +738,9 @@ class ApplicationGraph(val ports: ApplicationAdapters) {
 
     val localAccountDataCleaner: LocalAccountDataCleanerWorkflow by lazy {
         LocalAccountDataCleanerWorkflow(
+            playerLaunchStoreRef = lazy { playerLaunchStore },
+            streamContextStoreRef = lazy { streamContextStore },
+            streamLaunchStoreRef = lazy { streamLaunchStore },
             trackingProviders = trackingProviders,
             registerProviders = ::registerTrackingProviders,
             addonRepositoryRef = lazy { addonRepository },
@@ -714,6 +838,7 @@ class ApplicationGraph(val ports: ApplicationAdapters) {
 
     val memberAccessRepository: MemberAccessRepositoryWorkflow by lazy {
         MemberAccessRepositoryWorkflow(
+            wallClock = clock,
             authRepository = ports.session,
             memberAccessRemoteDataSource = ports.remote.memberAccess,
             memberAssetStorage = stores.memberAssetStore,
@@ -736,6 +861,7 @@ class ApplicationGraph(val ports: ApplicationAdapters) {
 
     val metaDetailsRepository: MetaDetailsRepositoryWorkflow by lazy {
         MetaDetailsRepositoryWorkflow(
+            wallClock = clock,
             addonRepositoryRef = lazy { addonRepository },
             customPosterUrlRepositoryRef = lazy { customPosterUrlRepository },
             homeCatalogSettingsRepositoryRef = lazy { homeCatalogSettingsRepository },
@@ -834,6 +960,7 @@ class ApplicationGraph(val ports: ApplicationAdapters) {
 
     val playerStreamsRepository: PlayerStreamsRepositoryWorkflow by lazy {
         PlayerStreamsRepositoryWorkflow(
+            streamBadgePresentationRef = lazy { streamBadgePresentation },
             localDebridAvailabilityServiceRef = lazy { localDebridAvailabilityService },
             messages = ports.messages,
             streamSearchSessionsRef = lazy { streamSearchSessions },
@@ -860,6 +987,7 @@ class ApplicationGraph(val ports: ApplicationAdapters) {
 
     val pluginRepository: PluginRepositoryWorkflow by lazy {
         PluginRepositoryWorkflow(
+            wallClock = clock,
             pluginManifestParserRef = lazy { pluginManifestParser },
             pluginRuntime = ports.pluginExecutor,
             pluginStorage = ports.pluginStore,
@@ -1002,6 +1130,7 @@ class ApplicationGraph(val ports: ApplicationAdapters) {
 
     val resumePromptRepository: ResumePromptRepositoryWorkflow by lazy {
         ResumePromptRepositoryWorkflow(
+            wallClock = clock,
             messages = ports.messages,
             watchingStateRef = lazy { watchingState },
             episodeShuffleRepositoryRef = lazy { episodeShuffleRepository },
@@ -1053,6 +1182,7 @@ class ApplicationGraph(val ports: ApplicationAdapters) {
 
     val serverPlayback: ServerPlaybackWorkflow by lazy {
         ServerPlaybackWorkflow(
+            wallClock = clock,
             serverRepositoryRef = lazy { serverRepository },
         )
     }
@@ -1090,6 +1220,8 @@ class ApplicationGraph(val ports: ApplicationAdapters) {
 
     val serverWatched: ServerWatchedWorkflow by lazy {
         ServerWatchedWorkflow(
+            wallClock = clock,
+            nuvioToastControllerRef = lazy { nuvioToastController },
             serverMatcherRef = lazy { serverMatcher },
             serverCatalogRef = lazy { serverCatalog },
             serverRepositoryRef = lazy { serverRepository },
@@ -1113,6 +1245,7 @@ class ApplicationGraph(val ports: ApplicationAdapters) {
 
     val simklApi: SimklApiWorkflow by lazy {
         SimklApiWorkflow(
+            wallClock = clock,
             simklAuthRepositoryRef = lazy { simklAuthRepository },
             addonHttp = addonHttp,
         )
@@ -1120,6 +1253,7 @@ class ApplicationGraph(val ports: ApplicationAdapters) {
 
     val simklAuthRepository: SimklAuthRepositoryWorkflow by lazy {
         SimklAuthRepositoryWorkflow(
+            wallClock = clock,
             trackingProviders = trackingProviders,
             simklApiRef = lazy { simklApi },
             simklAuthStorageRef = lazy { simklAuthStorage },
@@ -1179,6 +1313,7 @@ class ApplicationGraph(val ports: ApplicationAdapters) {
 
     val simklRelatedRepository: SimklRelatedRepositoryWorkflow by lazy {
         SimklRelatedRepositoryWorkflow(
+            wallClock = clock,
             simklApiRef = lazy { simklApi },
             simklIdResolverRef = lazy { simklIdResolver },
             traktSettingsRepositoryRef = lazy { traktSettingsRepository },
@@ -1187,6 +1322,7 @@ class ApplicationGraph(val ports: ApplicationAdapters) {
 
     val simklSyncRepository: SimklSyncRepositoryWorkflow by lazy {
         SimklSyncRepositoryWorkflow(
+            wallClock = clock,
             simklApiRef = lazy { simklApi },
             simklWatchDiagnosticsRef = lazy { simklWatchDiagnostics },
             trackingSettingsRepositoryRef = lazy { trackingSettingsRepository },
@@ -1251,12 +1387,14 @@ class ApplicationGraph(val ports: ApplicationAdapters) {
 
     val streamLinkCacheRepository: StreamLinkCacheRepositoryWorkflow by lazy {
         StreamLinkCacheRepositoryWorkflow(
+            wallClock = clock,
             streamLinkCacheStorage = stores.streamLinkCacheStore,
         )
     }
 
     val streamsRepository: StreamsRepositoryWorkflow by lazy {
         StreamsRepositoryWorkflow(
+            streamBadgePresentationRef = lazy { streamBadgePresentation },
             localDebridAvailabilityServiceRef = lazy { localDebridAvailabilityService },
             messages = ports.messages,
             streamSearchSessionsRef = lazy { streamSearchSessions },
@@ -1299,6 +1437,7 @@ class ApplicationGraph(val ports: ApplicationAdapters) {
 
     val syncManager: SyncManagerWorkflow by lazy {
         SyncManagerWorkflow(
+            wallClock = clock,
             trackingProviders = trackingProviders,
             addonRepositoryRef = lazy { addonRepository },
             authRepository = ports.session,
@@ -1407,6 +1546,7 @@ class ApplicationGraph(val ports: ApplicationAdapters) {
 
     val traktAuthRepository: TraktAuthRepositoryWorkflow by lazy {
         TraktAuthRepositoryWorkflow(
+            wallClock = clock,
             messages = ports.messages,
             trackingProviders = trackingProviders,
             watchedSnapshots = watchedSnapshots,
@@ -1418,6 +1558,7 @@ class ApplicationGraph(val ports: ApplicationAdapters) {
 
     val traktCommentsRepository: TraktCommentsRepositoryWorkflow by lazy {
         TraktCommentsRepositoryWorkflow(
+            wallClock = clock,
             traktAuthRepositoryRef = lazy { traktAuthRepository },
             messages = ports.messages,
             addonHttp = addonHttp,
@@ -1440,6 +1581,7 @@ class ApplicationGraph(val ports: ApplicationAdapters) {
 
     val traktLibraryRepository: TraktLibraryRepositoryWorkflow by lazy {
         TraktLibraryRepositoryWorkflow(
+            wallClock = clock,
             traktAuthRepositoryRef = lazy { traktAuthRepository },
             traktLibraryStorage = stores.traktLibraryStore,
             messages = ports.messages,
@@ -1449,6 +1591,7 @@ class ApplicationGraph(val ports: ApplicationAdapters) {
 
     val traktProgressRepository: TraktProgressRepositoryWorkflow by lazy {
         TraktProgressRepositoryWorkflow(
+            wallClock = clock,
             watchedSnapshots = watchedSnapshots,
             continueWatchingPreferencesRepositoryRef = lazy { continueWatchingPreferencesRepository },
             metaDetailsRepositoryRef = lazy { metaDetailsRepository },
@@ -1470,6 +1613,7 @@ class ApplicationGraph(val ports: ApplicationAdapters) {
 
     val traktRelatedRepository: TraktRelatedRepositoryWorkflow by lazy {
         TraktRelatedRepositoryWorkflow(
+            wallClock = clock,
             tmdbServiceRef = lazy { tmdbService },
             traktAuthRepositoryRef = lazy { traktAuthRepository },
             addonHttp = addonHttp,
@@ -1478,6 +1622,7 @@ class ApplicationGraph(val ports: ApplicationAdapters) {
 
     val traktScrobbleRepository: TraktScrobbleRepositoryWorkflow by lazy {
         TraktScrobbleRepositoryWorkflow(
+            wallClock = clock,
             trackingProviders = trackingProviders,
             profileRepositoryRef = lazy { profileRepository },
             traktAuthRepositoryRef = lazy { traktAuthRepository },
@@ -1545,6 +1690,7 @@ class ApplicationGraph(val ports: ApplicationAdapters) {
 
     val watchProgressRepository: WatchProgressRepositoryWorkflow by lazy {
         WatchProgressRepositoryWorkflow(
+            wallClock = clock,
             trackingProviders = trackingProviders,
             registerProviders = ::registerTrackingProviders,
             addonRepositoryRef = lazy { addonRepository },
@@ -1576,6 +1722,7 @@ class ApplicationGraph(val ports: ApplicationAdapters) {
 
     val watchedRepository: WatchedRepositoryWorkflow by lazy {
         WatchedRepositoryWorkflow(
+            wallClock = clock,
             trackingProviders = trackingProviders,
             registerProviders = ::registerTrackingProviders,
             addonEventDispatcherRef = lazy { addonEventDispatcher },
@@ -1592,6 +1739,7 @@ class ApplicationGraph(val ports: ApplicationAdapters) {
 
     val watchingActions: WatchingActionsWorkflow by lazy {
         WatchingActionsWorkflow(
+            wallClock = clock,
             metaDetailsRepositoryRef = lazy { metaDetailsRepository },
             watchProgressRepositoryRef = lazy { watchProgressRepository },
             watchedRepositoryRef = lazy { watchedRepository },

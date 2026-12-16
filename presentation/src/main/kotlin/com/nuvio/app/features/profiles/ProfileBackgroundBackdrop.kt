@@ -77,6 +77,7 @@ fun ProfileBackgroundBackdrop(
         ) { model ->
             if (model != null) {
                 AsyncImage(
+                    imageLoader = com.nuvio.app.LocalImageLoader.current,
                     model = model,
                     contentDescription = null,
                     modifier = Modifier.fillMaxSize(),

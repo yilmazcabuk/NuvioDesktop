@@ -1,12 +1,11 @@
 package com.nuvio.app.features.simkl
 
-import com.nuvio.app.features.tracking.TrackingProviders
-
 import co.touchlab.kermit.Logger
 import com.nuvio.app.features.tracking.TrackingAuthProvider
 import com.nuvio.app.features.tracking.TrackingCapability
 import com.nuvio.app.features.tracking.TrackingProviderDescriptor
 import com.nuvio.app.features.tracking.TrackingProviderId
+import com.nuvio.app.features.tracking.TrackingProviders
 import com.nuvio.app.features.tracking.TrackingRefreshIntent
 import com.nuvio.app.isDesktop
 import io.ktor.http.encodeURLParameter
@@ -29,6 +28,7 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
 class SimklAuthRepositoryWorkflow(
+    private val wallClock: java.time.Clock,
     private val trackingProviders: TrackingProviders,
     simklApiRef: Lazy<SimklApiWorkflow>,
     simklAuthStorageRef: Lazy<SimklAuthStorageWorkflow>,
@@ -123,7 +123,7 @@ class SimklAuthRepositoryWorkflow(
         simklAuthStorage.saveCodeVerifier(material.verifier)
         storedState = storedState.copy(
             pendingAuthorizationState = material.state,
-            pendingAuthorizationStartedAtEpochMs = SimklPlatformClock.nowEpochMs(),
+            pendingAuthorizationStartedAtEpochMs = wallClock.millis(),
         )
         persistMetadata()
         publish(error = null)
@@ -138,7 +138,7 @@ class SimklAuthRepositoryWorkflow(
             if (verificationUrl == null) return null
             if (isSimklPinAuthorizationExpired(
                     expiresAtEpochMs = storedState.pendingPinExpiresAtEpochMs,
-                    nowEpochMs = SimklPlatformClock.nowEpochMs(),
+                    nowEpochMs = wallClock.millis(),
                 )
             ) {
                 pinPollingJob?.cancel()
@@ -159,7 +159,7 @@ class SimklAuthRepositoryWorkflow(
         }
         if (isSimklAuthorizationExpired(
                 startedAtEpochMs = storedState.pendingAuthorizationStartedAtEpochMs,
-                nowEpochMs = SimklPlatformClock.nowEpochMs(),
+                nowEpochMs = wallClock.millis(),
             )
         ) {
             clearPendingAuthorization()
@@ -220,7 +220,7 @@ class SimklAuthRepositoryWorkflow(
         ensureLoaded()
         val token = accessToken?.takeIf(String::isNotBlank) ?: return null
         val expiresAt = storedState.tokenExpiresAtEpochMs
-        if (expiresAt != null && SimklPlatformClock.nowEpochMs() >= expiresAt - TOKEN_EXPIRY_SKEW_MS) {
+        if (expiresAt != null && wallClock.millis() >= expiresAt - TOKEN_EXPIRY_SKEW_MS) {
             invalidateCredentials(SimklAuthError.AUTHORIZATION_EXPIRED)
             return null
         }
@@ -256,7 +256,7 @@ class SimklAuthRepositoryWorkflow(
             ?.takeUnless {
                 isSimklPinAuthorizationExpired(
                     expiresAtEpochMs = storedState.pendingPinExpiresAtEpochMs,
-                    nowEpochMs = SimklPlatformClock.nowEpochMs(),
+                    nowEpochMs = wallClock.millis(),
                 )
             }
         if (existingVerificationUrl != null) {
@@ -295,7 +295,7 @@ class SimklAuthRepositoryWorkflow(
         }
         if (profileGeneration != generation) return
 
-        val now = SimklPlatformClock.nowEpochMs()
+        val now = wallClock.millis()
         val pending = response
             ?.let { runCatching { json.decodeFromString<SimklPinResponse>(it.body) }.getOrNull() }
             ?.toPendingAuthorization(now)
@@ -324,7 +324,7 @@ class SimklAuthRepositoryWorkflow(
         if (!isDesktop || !storedState.hasPendingPinAuthorization) return
         if (isSimklPinAuthorizationExpired(
                 expiresAtEpochMs = storedState.pendingPinExpiresAtEpochMs,
-                nowEpochMs = SimklPlatformClock.nowEpochMs(),
+                nowEpochMs = wallClock.millis(),
             )
         ) {
             expirePinAuthorization()
@@ -346,7 +346,7 @@ class SimklAuthRepositoryWorkflow(
         while (isCurrentPinAuthorization(userCode, generation)) {
             if (isSimklPinAuthorizationExpired(
                     expiresAtEpochMs = storedState.pendingPinExpiresAtEpochMs,
-                    nowEpochMs = SimklPlatformClock.nowEpochMs(),
+                    nowEpochMs = wallClock.millis(),
                 )
             ) {
                 expirePinAuthorization()
@@ -357,7 +357,7 @@ class SimklAuthRepositoryWorkflow(
             if (!isCurrentPinAuthorization(userCode, generation)) return
             if (isSimklPinAuthorizationExpired(
                     expiresAtEpochMs = storedState.pendingPinExpiresAtEpochMs,
-                    nowEpochMs = SimklPlatformClock.nowEpochMs(),
+                    nowEpochMs = wallClock.millis(),
                 )
             ) {
                 expirePinAuthorization()
@@ -447,7 +447,7 @@ class SimklAuthRepositoryWorkflow(
             val verifier = simklAuthStorage.loadCodeVerifier()
             val isExpired = isSimklAuthorizationExpired(
                 startedAtEpochMs = storedState.pendingAuthorizationStartedAtEpochMs,
-                nowEpochMs = SimklPlatformClock.nowEpochMs(),
+                nowEpochMs = wallClock.millis(),
             )
             if (expectedState.isNullOrBlank() || verifier.isNullOrBlank() || isExpired) {
                 clearPendingAuthorization()
@@ -503,7 +503,7 @@ class SimklAuthRepositoryWorkflow(
             storedState = storedState.copy(
                 tokenExpiresAtEpochMs = token.expiresIn
                     ?.takeIf { seconds -> seconds > 0L }
-                    ?.let { seconds -> SimklPlatformClock.nowEpochMs() + seconds * 1_000L },
+                    ?.let { seconds -> wallClock.millis() + seconds * 1_000L },
             )
             persistMetadata()
             publish(isLoading = false, error = null)
@@ -556,7 +556,7 @@ class SimklAuthRepositoryWorkflow(
             ?: SimklStoredAuthState()
         accessToken = simklAuthStorage.loadAccessToken()?.takeIf(String::isNotBlank)
         if (accessToken != null && storedState.tokenExpiresAtEpochMs?.let { expiresAt ->
-                SimklPlatformClock.nowEpochMs() >= expiresAt - TOKEN_EXPIRY_SKEW_MS
+                wallClock.millis() >= expiresAt - TOKEN_EXPIRY_SKEW_MS
             } == true
         ) {
             accessToken = null
@@ -572,11 +572,11 @@ class SimklAuthRepositoryWorkflow(
         val hasExpiredAuthorization = when {
             storedState.hasPendingPinAuthorization -> isSimklPinAuthorizationExpired(
                 expiresAtEpochMs = storedState.pendingPinExpiresAtEpochMs,
-                nowEpochMs = SimklPlatformClock.nowEpochMs(),
+                nowEpochMs = wallClock.millis(),
             )
             !storedState.pendingAuthorizationState.isNullOrBlank() -> isSimklAuthorizationExpired(
                 startedAtEpochMs = storedState.pendingAuthorizationStartedAtEpochMs,
-                nowEpochMs = SimklPlatformClock.nowEpochMs(),
+                nowEpochMs = wallClock.millis(),
             )
             else -> false
         }

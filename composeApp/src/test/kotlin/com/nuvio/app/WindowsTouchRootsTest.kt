@@ -2,6 +2,7 @@ package com.nuvio.app
 
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -11,7 +12,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.SheetState
 import androidx.compose.material3.Text
@@ -41,23 +41,25 @@ import com.nuvio.app.core.ui.Menu
 import com.nuvio.app.core.ui.MenuItem
 import com.nuvio.app.core.ui.NuvioModalBottomSheet
 import com.nuvio.app.core.ui.NuvioTheme
-import com.nuvio.app.core.ui.platformTouchScroll
 import com.nuvio.app.core.ui.PlatformTouchScrollState
-import com.nuvio.app.features.player.desktop.DesktopHostOs
+import com.nuvio.app.core.ui.platformTouchScroll
 import com.nuvio.app.features.player.clickableIncludingFlingStop
+import com.nuvio.app.features.player.desktop.DesktopHostOs
 import java.awt.Canvas
 import java.awt.Point
 import java.awt.event.InputEvent
 import java.awt.event.MouseEvent
-import org.junit.Assume.assumeTrue
-import org.junit.Before
-import org.junit.Rule
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import org.junit.Assume.assumeTrue
+import org.junit.Before
+import org.junit.Rule
 
 @OptIn(InternalTestApi::class, InternalComposeUiApi::class, ExperimentalTestApi::class, ExperimentalComposeUiApi::class)
 class WindowsTouchRootsTest {
+    private val testApp by lazy { com.nuvio.app.WindowsAdapters() }
+
     @get:Rule
     val compose = createComposeRule()
 
@@ -112,7 +114,7 @@ class WindowsTouchRootsTest {
         val popup = ScrollState(0)
         show {
             Popup(properties = PopupProperties(focusable = true)) {
-                Box(Modifier.platformTouchScroll()) { list(popup, "popup") }
+                Box(Modifier.platformTouchScroll(testApp.desktopServices.platformTouchScrollState)) { list(popup, "popup") }
             }
         }
         compose.runOnIdle { popup.dispatchRawDelta(popup.maxValue.toFloat()) }
@@ -129,7 +131,7 @@ class WindowsTouchRootsTest {
         val popup = ScrollState(0)
         show {
             Popup(properties = PopupProperties(focusable = true)) {
-                Box(Modifier.platformTouchScroll()) {
+                Box(Modifier.platformTouchScroll(testApp.desktopServices.platformTouchScrollState)) {
                     Row(Modifier.size(280.dp, 160.dp).horizontalScroll(popup).testTag("popup")) {
                         repeat(20) { Box(Modifier.size(100.dp).clickable { clicks++ }) }
                     }
@@ -194,7 +196,7 @@ class WindowsTouchRootsTest {
                     list(dialog, "dialog")
                     if (popupOpen.value) {
                         Popup(properties = PopupProperties(focusable = true)) {
-                            Box(Modifier.platformTouchScroll()) { list(popup, "popup") }
+                            Box(Modifier.platformTouchScroll(testApp.desktopServices.platformTouchScrollState)) { list(popup, "popup") }
                         }
                     }
                 }
@@ -225,7 +227,7 @@ class WindowsTouchRootsTest {
             if (popupOpen.value) {
                 Popup(properties = PopupProperties(focusable = true)) {
                     Box(
-                        Modifier.platformTouchScroll().onPointerEvent(PointerEventType.Scroll) { event ->
+                        Modifier.platformTouchScroll(testApp.desktopServices.platformTouchScrollState).onPointerEvent(PointerEventType.Scroll) { event ->
                             event.changes.forEach { it.consume() }
                             popupOpen.value = false
                         },
@@ -243,7 +245,7 @@ class WindowsTouchRootsTest {
         compose.waitForIdle()
         compose.runOnIdle {
             assertTrue(!popupOpen.value)
-            assertTrue(PlatformTouchScrollState.isDragging, "Closing a root must retain ownership until release")
+            assertTrue(testApp.desktopServices.platformTouchScrollState.isDragging, "Closing a root must retain ownership until release")
         }
         pointer(PointerEventType.Move, to)
         pointer(PointerEventType.Release, to)
@@ -335,9 +337,9 @@ class WindowsTouchRootsTest {
     }
 
     private fun show(overlay: @Composable () -> Unit) {
-        compose.setWindowContent() {
+        compose.setWindowContent(testApp) {
             NuvioTheme {
-                Box(Modifier.fillMaxSize().platformTouchScroll()) {
+                Box(Modifier.fillMaxSize().platformTouchScroll(testApp.desktopServices.platformTouchScrollState)) {
                     list(background, "background", Modifier.fillMaxSize())
                     overlay()
                 }

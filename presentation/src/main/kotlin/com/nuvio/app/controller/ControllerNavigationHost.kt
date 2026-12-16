@@ -38,6 +38,7 @@ fun ControllerNavigationHost(
     onSearch: (() -> Boolean)? = null,
     onOpenNavigation: (() -> Boolean)? = null,
 ) {
+    val screenDesktop = com.nuvio.app.LocalDesktop.current
     val routeIdentity = when (currentRoute) {
         is DetailRoute -> "DetailRoute:${currentRoute.type}:${currentRoute.id}"
         is CatalogRoute -> "CatalogRoute:${currentRoute.launchId}"
@@ -49,7 +50,7 @@ fun ControllerNavigationHost(
     }
 
     LaunchedEffect(currentRoute, selectedTab) {
-        ControllerFocusEngine.isHomeTabActive =
+        screenDesktop.controllerFocusEngine.isHomeTabActive =
             currentRoute is TabsRoute && selectedTab == AppScreenTab.Home
         val deferToCompose = when (currentRoute) {
             // Screens instrumented with controllerFocusable are driven by the spatial engine.
@@ -58,15 +59,15 @@ fun ControllerNavigationHost(
             null -> false
             else -> true
         }
-        ControllerFocusEngine.deferNavigationToCompose = deferToCompose
-        ControllerFocusEngine.onRouteOrTabChanged("$routeIdentity:$selectedTab")
+        screenDesktop.controllerFocusEngine.deferNavigationToCompose = deferToCompose
+        screenDesktop.controllerFocusEngine.onRouteOrTabChanged("$routeIdentity:$selectedTab")
         if (deferToCompose) {
             // Compose owns focus on these routes; drop any spatial selection so the engine ring
             // does not stay frozen on a node while Compose focus moves (details rails looked
             // like they could not move left/right).
-            ControllerFocusEngine.clearFocus()
+            screenDesktop.controllerFocusEngine.clearFocus()
         }
-        ControllerManager.updateScreenContext(
+        screenDesktop.controllerManager.updateScreenContext(
             when {
                 currentRoute is PlayerRoute -> ControllerScreenContext(
                     screenType = ControllerScreenType.Player,

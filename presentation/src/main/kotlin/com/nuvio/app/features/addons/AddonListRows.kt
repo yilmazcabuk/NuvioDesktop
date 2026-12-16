@@ -1,8 +1,8 @@
 package com.nuvio.app.features.addons
 
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.features.usenet.BuiltInUsenetOrder
@@ -87,7 +87,12 @@ private fun currentAddonListRows(addonRepository: AddonRepositoryWorkflow, usene
     buildAddonListRows(addonRepository.uiState.value.addons, currentUsenetSources(usenetRepository))
 
 /** Moves an addon, or built-in Usenet when [url] is null, in the list that shows both. */
-private fun moveAddonListRowStep(addonRepository: AddonRepositoryWorkflow, usenetRepository: UsenetRepositoryWorkflow, url: String?, direction: Int): Boolean {
+private fun moveAddonListRowStep(
+    addonRepository: AddonRepositoryWorkflow,
+    usenetRepository: UsenetRepositoryWorkflow,
+    url: String?,
+    direction: Int,
+): Boolean {
     val addonUrls = addonRepository.uiState.value.addons.map { it.manifestUrl }
     val usenetSources = currentUsenetSources(usenetRepository)
     val usenetIndex = usenetSources?.let { BuiltInUsenetOrder.index(addonUrls, it.addonsAbove) }

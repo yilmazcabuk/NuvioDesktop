@@ -3,7 +3,6 @@ package com.nuvio.app.features.membership
 import co.touchlab.kermit.Logger
 import com.nuvio.app.core.auth.AccountSession
 import com.nuvio.app.core.auth.AuthState
-import com.nuvio.app.core.time.EpisodeReleaseDatePlatform
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -22,6 +21,7 @@ private const val VerificationIntervalMs = 15L * 60L * 1_000L
 private val RetryDelaysMs = listOf(1_000L, 2_000L, 4_000L)
 
 class MemberAccessRepositoryWorkflow(
+    private val wallClock: java.time.Clock,
     private val authRepository: AccountSession,
     private val memberAccessRemoteDataSource: MemberAccessSource,
     private val memberAssetStorage: MemberAssetStore,
@@ -66,7 +66,7 @@ class MemberAccessRepositoryWorkflow(
         ensureStarted()
         val auth = authRepository.state.value as? AuthState.Authenticated ?: return
         if (auth.isAnonymous) return
-        val now = EpisodeReleaseDatePlatform.nowEpochMs()
+        val now = wallClock.millis()
         if (verifiedUserId != auth.userId || now - verifiedAtMs >= VerificationIntervalMs) refresh()
     }
 
@@ -103,7 +103,7 @@ class MemberAccessRepositoryWorkflow(
         _verifiedAccess.value = effective
         warmMemberAssets(effective)
         verifiedUserId = account.userId
-        verifiedAtMs = EpisodeReleaseDatePlatform.nowEpochMs()
+        verifiedAtMs = wallClock.millis()
     }
 
     private suspend fun fetchWithRetry(): MemberAccess? {

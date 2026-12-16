@@ -4,7 +4,6 @@ import com.nuvio.app.features.streams.StreamBehaviorHints
 import com.nuvio.app.features.streams.StreamClientResolve
 import com.nuvio.app.features.streams.StreamDebridCacheState
 import com.nuvio.app.features.streams.StreamItem
-import com.nuvio.app.features.streams.epochMs
 import com.nuvio.app.text.MessageKey
 import com.nuvio.app.text.Messages
 import kotlinx.coroutines.CancellationException
@@ -19,6 +18,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 class DirectDebridPlaybackResolverWorkflow(
+    private val wallClock: java.time.Clock,
     private val localDebridServiceRef: Lazy<LocalDebridServiceWorkflow>,
     private val premiumizeApiClientRef: Lazy<PremiumizeApiClientWorkflow>,
     private val torboxApiClientRef: Lazy<TorboxApiClientWorkflow>,
@@ -28,7 +28,12 @@ class DirectDebridPlaybackResolverWorkflow(
     private val debridProviderApis by debridProviderApisRef
     private val debridSettingsRepository by debridSettingsRepositoryRef
 
-    private val localAddonStreamResolver = LocalDebridAddonStreamResolver(lazy { debridSettingsRepository }, lazy { localDebridServiceRef.value }, lazy { premiumizeApiClientRef.value }, lazy { torboxApiClientRef.value })
+    private val localAddonStreamResolver = LocalDebridAddonStreamResolver(
+        lazy { debridSettingsRepository },
+        lazy { localDebridServiceRef.value },
+        lazy { premiumizeApiClientRef.value },
+        lazy { torboxApiClientRef.value },
+    )
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val mutex = Mutex()
     private val resolvedCache = mutableMapOf<String, CachedDirectDebridResolve>()
@@ -86,7 +91,7 @@ class DirectDebridPlaybackResolverWorkflow(
                 mutex.withLock {
                     resolvedCache[cacheKey] = CachedDirectDebridResolve(
                         result = result,
-                        cachedAtMs = epochMs(),
+                        cachedAtMs = wallClock.millis(),
                     )
                 }
             }
@@ -114,7 +119,7 @@ class DirectDebridPlaybackResolverWorkflow(
 
     private fun getCachedResultLocked(cacheKey: String): DirectDebridResolveResult.Success? {
         val cached = resolvedCache[cacheKey] ?: return null
-        val age = epochMs() - cached.cachedAtMs
+        val age = wallClock.millis() - cached.cachedAtMs
         return if (age in 0..DEBRID_RESOLVE_CACHE_TTL_MS) {
             cached.result
         } else {

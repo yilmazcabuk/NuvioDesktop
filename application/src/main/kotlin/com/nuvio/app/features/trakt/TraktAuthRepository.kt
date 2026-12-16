@@ -35,6 +35,7 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
 class TraktAuthRepositoryWorkflow(
+    private val wallClock: java.time.Clock,
     private val messages: Messages,
     private val trackingProviders: TrackingProviders,
     private val watchedSnapshots: TraktWatchedShowSnapshotStore,
@@ -144,7 +145,7 @@ class TraktAuthRepositoryWorkflow(
         val oauthState = generateOauthState()
         authState = authState.copy(
             pendingAuthorizationState = oauthState,
-            pendingAuthorizationStartedAtMillis = TraktPlatformClock.nowEpochMs(),
+            pendingAuthorizationStartedAtMillis = wallClock.millis(),
         )
         persist(profileId)
         publish(
@@ -316,7 +317,7 @@ class TraktAuthRepositoryWorkflow(
             return
         }
 
-        val now = TraktPlatformClock.nowEpochMs()
+        val now = wallClock.millis()
         val expiresInSeconds = parsed.expiresIn?.coerceAtLeast(1) ?: 600
         authState = authState.copy(
             pendingAuthorizationState = null,
@@ -810,7 +811,7 @@ class TraktAuthRepositoryWorkflow(
     }
 
     private fun generateOauthState(): String {
-        val nowPart = TraktPlatformClock.nowEpochMs().toString(16)
+        val nowPart = wallClock.millis().toString(16)
         val randomPart = Random.nextLong().toULong().toString(16)
         return "$nowPart$randomPart"
     }
@@ -819,13 +820,13 @@ class TraktAuthRepositoryWorkflow(
         val createdAt = state.createdAt ?: return true
         val expiresIn = state.expiresIn ?: return true
         val expiresAtSeconds = createdAt + expiresIn
-        val nowSeconds = TraktPlatformClock.nowEpochMs() / 1_000L
+        val nowSeconds = wallClock.millis() / 1_000L
         return nowSeconds >= (expiresAtSeconds - 60)
     }
 
     private fun isDeviceAuthorizationExpired(state: TraktAuthState): Boolean {
         val expiresAt = state.pendingDeviceExpiresAtMillis ?: return false
-        return TraktPlatformClock.nowEpochMs() >= expiresAt
+        return wallClock.millis() >= expiresAt
     }
 
     private suspend inline fun <reified T> postTraktJson(

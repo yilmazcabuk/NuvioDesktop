@@ -32,7 +32,7 @@ internal fun PlayerScreenRuntime.resolveDebridForPlayer(
         when (resolved) {
             is DirectDebridPlayableResult.Success -> onResolved(resolved.stream)
             else -> {
-                resolved.toastMessage(services.messages)?.let { NuvioToastController.show(it) }
+                resolved.toastMessage(services.messages)?.let { services.nuvioToastController.show(it) }
                 if (resolved == DirectDebridPlayableResult.Stale) {
                     onStale()
                 }
@@ -51,7 +51,7 @@ internal fun PlayerScreenRuntime.prepareServerForPlayer(
         runCatching { services.serverPlayback.prepare(stream) }
             .onFailure { if (it is CancellationException) throw it }
             .onSuccess { onPrepared(it) }
-            .onFailure { NuvioToastController.show(it.serverPlaybackMessage(services.messages)) }
+            .onFailure { services.nuvioToastController.show(it.serverPlaybackMessage(services.messages)) }
     }
     return true
 }
@@ -72,12 +72,12 @@ internal fun PlayerScreenRuntime.prepareUsenetForPlayer(
         val prepared = try {
             val session = services.usenetPlayback.fallbackSession(stream, shown)
             services.usenetPlayback.prepareWithFallback(session, stream, season, episode) { message ->
-                NuvioToastController.show(message)
+                services.nuvioToastController.show(message)
             }.also { usenetFallbackSession = session }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
-            NuvioToastController.show(services.usenetPlayback.failureMessage(error))
+            services.nuvioToastController.show(services.usenetPlayback.failureMessage(error))
             return@launch
         }
         onPrepared(prepared)
@@ -93,7 +93,7 @@ internal fun PlayerScreenRuntime.resolveYouTubeForPlayer(
     scope.launch {
         val resolved = services.youtubeResolver.resolve(stream)
         if (resolved == null) {
-            NuvioToastController.show(getString(Res.string.youtube_resolution_failed))
+            services.nuvioToastController.show(getString(Res.string.youtube_resolution_failed))
             return@launch
         }
         onResolved(resolved)
@@ -407,7 +407,12 @@ internal fun PlayerScreenRuntime.switchToEpisodeStream(
     autoSelection: PlayerSourceFallbackTried? = null,
 ) {
     if (
-        prepareUsenetForPlayer(stream, episode.season, episode.episode, services.playerStreamsRepository.episodeStreamsState.value.allStreams) { prepared ->
+        prepareUsenetForPlayer(
+            stream,
+            episode.season,
+            episode.episode,
+            services.playerStreamsRepository.episodeStreamsState.value.allStreams,
+        ) { prepared ->
             switchToEpisodeStream(prepared, episode, saveForReuse = false, isAutoPlay = isAutoPlay, autoSelection = autoSelection)
         }
     ) return
@@ -560,6 +565,7 @@ internal fun PlayerScreenRuntime.playNextEpisode(automatic: Boolean = false) {
     nextEpisodeAutoPlayAutomatic = automatic
 
     scope.launchPlayerNextEpisodeAutoPlay(
+        services.nuvioToastController,
         services.addonRepository,
         services.debridSettingsRepository,
         services.directDebridPlaybackResolver,

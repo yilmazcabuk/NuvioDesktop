@@ -1,9 +1,6 @@
 package com.nuvio.app.features.mdblist
 
-import com.nuvio.app.TestRemoteServices
-
 import com.nuvio.app.WindowsAdapters
-
 import io.ktor.utils.io.errors.IOException
 import kotlin.coroutines.ContinuationInterceptor
 import kotlinx.coroutines.CoroutineDispatcher
@@ -60,7 +57,7 @@ internal class MdbListTestSyncRemote : MdbListSyncRemote {
 }
 
 internal class MdbListSyncTestHarness(coroutineScope: CoroutineScope) {
-    val testApp by lazy { WindowsAdapters(::TestRemoteServices) }
+    val testApp by lazy { WindowsAdapters() }
     val http = MdbListTestHarness().apply {
         now = mdbListTimestamp(MDBLIST_TEST_TIME)
         connected(expiresIn = 30L * 24 * 60 * 60 * 1_000)

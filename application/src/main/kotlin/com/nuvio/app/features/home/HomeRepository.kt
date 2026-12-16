@@ -19,7 +19,6 @@ import com.nuvio.app.features.collection.catalogRouteKey
 import com.nuvio.app.features.collection.findCollectionCatalog
 import com.nuvio.app.features.servers.ServerCatalogWorkflow
 import com.nuvio.app.features.trakt.TraktPublicListSourceResolverWorkflow
-import com.nuvio.app.features.watchprogress.CurrentDateProvider
 import com.nuvio.app.isDesktop
 import com.nuvio.app.text.Messages
 import kotlin.math.absoluteValue
@@ -41,6 +40,7 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 
 class HomeRepositoryWorkflow(
+    private val wallClock: java.time.Clock,
     private val addonHttp: AddonHttp,
     private val messages: Messages,
     addonRepositoryRef: Lazy<AddonRepositoryWorkflow>,
@@ -276,7 +276,7 @@ class HomeRepositoryWorkflow(
     ) {
         val snapshot = homeCatalogSettingsRepository.snapshot()
         val preferences = snapshot.preferences
-        val todayIsoDate = if (snapshot.hideUnreleasedContent) CurrentDateProvider.todayIsoDate() else null
+        val todayIsoDate = if (snapshot.hideUnreleasedContent) java.time.LocalDate.now(wallClock).toString() else null
         customPosterUrlRepository.ensureLoaded()
         val posterPattern = customPosterUrlRepository.patternForScreen(com.nuvio.app.core.poster.CustomPosterScreen.HOME)
         fun HomeCatalogSection.withReleaseFilter(): HomeCatalogSection =
@@ -602,7 +602,7 @@ class HomeRepositoryWorkflow(
         }
         val items = page.items
         return if (homeCatalogSettingsRepository.snapshot().hideUnreleasedContent) {
-            items.filterReleasedItems(CurrentDateProvider.todayIsoDate())
+            items.filterReleasedItems(java.time.LocalDate.now(wallClock).toString())
         } else {
             items
         }

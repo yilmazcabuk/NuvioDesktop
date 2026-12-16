@@ -51,10 +51,11 @@ fun DialogSurface(
     properties: DialogProperties = DialogProperties(),
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val screenDesktop = com.nuvio.app.LocalDesktop.current
     val tokens = MaterialTheme.nuvio
     BasicAlertDialog(
         onDismissRequest = onDismissRequest,
-        modifier = Modifier.platformTouchScroll(),
+        modifier = Modifier.platformTouchScroll(screenDesktop.platformTouchScrollState),
         properties = properties,
     ) {
         Surface(

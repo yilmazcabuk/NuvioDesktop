@@ -1,6 +1,5 @@
 package com.nuvio.app.features.watching.domain
 
-import com.nuvio.app.TestRemoteServices
 import com.nuvio.app.WindowsAdapters
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -10,7 +9,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class SeriesContinuityTest {
-    private val testApp by lazy { WindowsAdapters(::TestRemoteServices) }
+    private val testApp by lazy { WindowsAdapters() }
 
     private val show = WatchingContentRef(type = "series", id = "show")
     private val episodes = listOf(

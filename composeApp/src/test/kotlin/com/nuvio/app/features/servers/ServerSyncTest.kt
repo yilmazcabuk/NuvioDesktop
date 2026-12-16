@@ -1,6 +1,5 @@
 package com.nuvio.app.features.servers
 
-import com.nuvio.app.TestRemoteServices
 import com.nuvio.app.WindowsAdapters
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -12,7 +11,7 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 
 class ServerSyncTest {
-    private val testApp by lazy { WindowsAdapters(::TestRemoteServices) }
+    private val testApp by lazy { WindowsAdapters() }
 
     @AfterTest
     fun tearDown() = testApp.removeFakeServer()

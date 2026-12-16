@@ -1,6 +1,5 @@
 package com.nuvio.app.features.servers
 
-import com.nuvio.app.TestRemoteServices
 import com.nuvio.app.WindowsAdapters
 import com.nuvio.app.features.addons.AddonManifest
 import com.nuvio.app.features.addons.AddonResource
@@ -16,7 +15,7 @@ import kotlin.test.assertTrue
 import kotlinx.coroutines.test.runTest
 
 class ServerCatalogTest {
-    private val testApp by lazy { WindowsAdapters(::TestRemoteServices) }
+    private val testApp by lazy { WindowsAdapters() }
 
     @AfterTest
     fun tearDown() = testApp.removeFakeServer()

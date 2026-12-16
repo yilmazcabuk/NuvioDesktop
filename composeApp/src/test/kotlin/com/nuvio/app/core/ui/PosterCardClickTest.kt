@@ -1,7 +1,5 @@
 package com.nuvio.app.core.ui
 
-import com.nuvio.app.setWindowContent
-
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
@@ -17,15 +15,18 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
-import org.junit.After
-import org.junit.Rule
+import com.nuvio.app.setWindowContent
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import org.junit.After
+import org.junit.Rule
 
 class PosterCardClickTest {
+    private val testApp by lazy { com.nuvio.app.WindowsAdapters() }
+
     @get:Rule
     val compose = createComposeRule()
 
@@ -36,8 +37,8 @@ class PosterCardClickTest {
 
     @After
     fun clearAnchor() {
-        PosterZoomAnchorHolder.consume()
-        PosterZoomOverlayCoordinator.hide()
+        testApp.desktopServices.posterZoomAnchorHolder.consume()
+        testApp.desktopServices.posterZoomOverlayCoordinator.hide()
     }
 
     @Test
@@ -94,13 +95,13 @@ class PosterCardClickTest {
     }
 
     private fun setContent(hoverScaleEnabled: Boolean? = null) {
-        compose.setWindowContent() {
+        compose.setWindowContent(testApp) {
             CompositionLocalProvider(LocalPosterClickAnchor provides { clickAnchor = it }) {
                 val modifier = Modifier.size(100.dp, 150.dp).background(Color.Blue).testTag("poster")
                 val onClick: () -> Unit = { clicks++ }
                 val onLongClick = {
                     actions++
-                    actionAnchor = PosterZoomAnchorHolder.consume()
+                    actionAnchor = testApp.desktopServices.posterZoomAnchorHolder.consume()
                 }
                 Box(
                     if (hoverScaleEnabled == null) {

@@ -33,6 +33,7 @@ internal interface AutoSyncMpvAudioFallback {
  * timestamps are rewritten.
  */
 internal class AutoSyncMpvCoordinator(
+    private val autoSyncSyncedSubtitleRef: Lazy<AutoSyncSyncedSubtitle>,
     private val autoSyncPreferencesRepositoryRef: Lazy<AutoSyncPreferencesRepositoryWorkflow>,
     private val automaticSubtitleSyncRef: Lazy<AutomaticSubtitleSyncWorkflow>,
     private val embeddedSubtitleTimelineLoaderRef: Lazy<EmbeddedSubtitleTimelineLoaderWorkflow>,
@@ -60,7 +61,7 @@ internal class AutoSyncMpvCoordinator(
         controller: PlayerEngineController,
         replaceExternalSubtitle: (replacedUrl: String, path: String) -> Unit,
     ): PlayerEngineController =
-        AutoSyncMpvEngineController(controller, this, replaceExternalSubtitle)
+        AutoSyncMpvEngineController(lazy { autoSyncSyncedSubtitleRef.value }, controller, this, replaceExternalSubtitle)
 
     fun setContent(contentType: String?, videoId: String?) {
         this.contentType = contentType
@@ -90,7 +91,7 @@ internal class AutoSyncMpvCoordinator(
         audioFallback?.release()
         audioFallback = null
         appliedListener = null
-        AutoSyncSyncedSubtitle.clear()
+        autoSyncSyncedSubtitleRef.value.clear()
     }
 
     private fun ensureAudioFallback(): AutoSyncMpvAudioFallback? {
@@ -111,7 +112,7 @@ internal class AutoSyncMpvCoordinator(
     ) {
         cancel()
         val token = operationToken
-        AutoSyncSyncedSubtitle.clear()
+        autoSyncSyncedSubtitleRef.value.clear()
         base.setSubtitleUri(url)
         autoSyncPreferencesRepositoryRef.value.ensureLoaded()
         if (decideAutoSyncStart(autoSyncPreferencesRepositoryRef.value.preferredSubtitleAutoSyncOnStart.value) ==
@@ -128,7 +129,7 @@ internal class AutoSyncMpvCoordinator(
 
         val fallback = ensureAudioFallback()
         fallback?.arm()
-        val statusRun = AutoSyncSyncedSubtitle.start(url)
+        val statusRun = autoSyncSyncedSubtitleRef.value.start(url)
 
         job = scope.launch {
             var audioTookOver = false
@@ -162,7 +163,7 @@ internal class AutoSyncMpvCoordinator(
                     audioTookOver = outcome != AutoSyncAnalysisOutcome.SUBTITLE_UNAVAILABLE &&
                         fallback?.takeOver(url) == true
                     if (!audioTookOver) {
-                        AutoSyncSyncedSubtitle.mark(url, outcome.toFailureState())
+                        autoSyncSyncedSubtitleRef.value.mark(url, outcome.toFailureState())
                     }
                     return@launch
                 }
@@ -176,14 +177,14 @@ internal class AutoSyncMpvCoordinator(
                     currentCoroutineContext().ensureActive()
                     if (token != operationToken) return@launch
                     if (path == null) {
-                        AutoSyncSyncedSubtitle.mark(url, AutoSyncState.FAILED)
+                        autoSyncSyncedSubtitleRef.value.mark(url, AutoSyncState.FAILED)
                         return@launch
                     }
                     replaceExternalSubtitle(url, path)
                 }
                 base.setSubtitleDelayMs(0)
                 appliedListener?.invoke(chosenUrl, 0)
-                AutoSyncSyncedSubtitle.mark(
+                autoSyncSyncedSubtitleRef.value.mark(
                     chosenUrl,
                     if (withinTolerance) AutoSyncState.NOT_NEEDED else AutoSyncState.SYNCED,
                 )
@@ -191,7 +192,7 @@ internal class AutoSyncMpvCoordinator(
                 throw cancel
             } catch (_: Exception) {
                 if (token == operationToken) {
-                    AutoSyncSyncedSubtitle.mark(url, AutoSyncState.FAILED)
+                    autoSyncSyncedSubtitleRef.value.mark(url, AutoSyncState.FAILED)
                 }
             } finally {
                 if (!audioTookOver && currentCoroutineContext().isActive) {
@@ -199,7 +200,7 @@ internal class AutoSyncMpvCoordinator(
                 }
             }
         }.also { activeJob ->
-            activeJob.invokeOnCompletion { AutoSyncSyncedSubtitle.end(statusRun) }
+            activeJob.invokeOnCompletion { autoSyncSyncedSubtitleRef.value.end(statusRun) }
         }
     }
 
@@ -244,6 +245,7 @@ internal class AutoSyncMpvCoordinator(
  * Open so a platform can keep extra interfaces of its controller (iOS system controls).
  */
 internal open class AutoSyncMpvEngineController(
+    private val autoSyncSyncedSubtitleRef: Lazy<AutoSyncSyncedSubtitle>,
     private val base: PlayerEngineController,
     private val coordinator: AutoSyncMpvCoordinator,
     private val replaceExternalSubtitle: (replacedUrl: String, path: String) -> Unit,
@@ -261,7 +263,7 @@ internal open class AutoSyncMpvEngineController(
 
     override fun setSubtitleUri(url: String) {
         coordinator.cancel()
-        AutoSyncSyncedSubtitle.clear()
+        autoSyncSyncedSubtitleRef.value.clear()
         base.setSubtitleUri(url)
     }
 
@@ -276,25 +278,25 @@ internal open class AutoSyncMpvEngineController(
 
     override fun selectSubtitleTrack(index: Int) {
         coordinator.cancel()
-        AutoSyncSyncedSubtitle.clear()
+        autoSyncSyncedSubtitleRef.value.clear()
         base.selectSubtitleTrack(index)
     }
 
     override fun clearExternalSubtitle() {
         coordinator.cancel()
-        AutoSyncSyncedSubtitle.clear()
+        autoSyncSyncedSubtitleRef.value.clear()
         base.clearExternalSubtitle()
     }
 
     override fun clearExternalSubtitleAndSelect(trackIndex: Int) {
         coordinator.cancel()
-        AutoSyncSyncedSubtitle.clear()
+        autoSyncSyncedSubtitleRef.value.clear()
         base.clearExternalSubtitleAndSelect(trackIndex)
     }
 
     override fun cancelForManualSubtitleDelay() {
         // The same subtitle stays on with the user's delay, so the audio-synced copy gives way to the original.
         coordinator.cancel(restoreAudioSyncOriginal = true)
-        AutoSyncSyncedSubtitle.clear()
+        autoSyncSyncedSubtitleRef.value.clear()
     }
 }

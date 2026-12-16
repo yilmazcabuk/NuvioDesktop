@@ -271,6 +271,7 @@ private fun MonthCell(cell: CalendarMonthCell, selected: Boolean, wideArtwork: B
     ) {
         if (artwork != null) {
             AsyncImage(
+                imageLoader = com.nuvio.app.LocalImageLoader.current,
                 model = artwork,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,

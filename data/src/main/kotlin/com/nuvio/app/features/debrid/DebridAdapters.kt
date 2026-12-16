@@ -4,7 +4,11 @@ import com.nuvio.app.features.streams.StreamClientResolve
 import com.nuvio.app.features.streams.StreamItem
 import kotlinx.coroutines.CancellationException
 
-fun debridAdapters(premiumizeApiClient: PremiumizeApiClientWorkflow, realDebridApiClient: RealDebridApiClientWorkflow, torboxApiClient: TorboxApiClientWorkflow): List<DebridProviderApi> = listOf(
+fun debridAdapters(
+    premiumizeApiClient: PremiumizeApiClientWorkflow,
+    realDebridApiClient: RealDebridApiClientWorkflow,
+    torboxApiClient: TorboxApiClientWorkflow,
+): List<DebridProviderApi> = listOf(
     TorboxDebridProviderApi(lazy { torboxApiClient }),
     PremiumizeDebridProviderApi(lazy { premiumizeApiClient }),
     RealDebridProviderApi(lazy { realDebridApiClient }),

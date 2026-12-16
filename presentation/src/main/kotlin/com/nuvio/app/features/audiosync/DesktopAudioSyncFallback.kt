@@ -4,6 +4,7 @@ import co.touchlab.kermit.Logger
 import com.nuvio.app.features.autosync.AutoSyncMpvAudioFallback
 import com.nuvio.app.features.autosync.AutoSyncMpvPlatform
 import com.nuvio.app.features.autosync.AutoSyncPreferencesRepositoryWorkflow
+import com.nuvio.app.features.autosync.AutoSyncSyncedSubtitle
 import com.nuvio.app.features.autosync.AutomaticSubtitleSyncWorkflow
 import com.nuvio.app.features.player.desktop.NativePlayerController
 import kotlinx.coroutines.CoroutineScope
@@ -12,6 +13,9 @@ private val audioSyncLog = Logger.withTag("NuvioAudioSync")
 private val audioSyncUrl = Regex("""https?://[^\s]+""")
 
 internal fun createDesktopAudioSyncFallback(
+    audioSyncSettings: AudioSyncSettings,
+    autoSyncSyncedSubtitle: AutoSyncSyncedSubtitle,
+    subtitleSyncStatus: SubtitleSyncStatus,
     initializeAudioSync: () -> Unit,
     autoSyncPreferencesRepository: AutoSyncPreferencesRepositoryWorkflow,
     automaticSubtitleSync: AutomaticSubtitleSyncWorkflow,
@@ -26,7 +30,7 @@ internal fun createDesktopAudioSyncFallback(
     getSubtitleHeaders: (String) -> Map<String, String>,
 ): AutoSyncMpvAudioFallback? {
     initializeAudioSync()
-    if (!AudioSyncSettings.fallbackEnabled.value) return null
+    if (!audioSyncSettings.fallbackEnabled.value) return null
     val host = object : MpvSpotAudioSyncHost {
         override fun positionMs(): Long = controller.snapshot().positionMs
 
@@ -49,6 +53,9 @@ internal fun createDesktopAudioSyncFallback(
             subtitleFiles.writeSubtitleFile(fileName, stalePrefix, content)
     }
     return MpvSpotAudioSyncFallback(
+        lazy { audioSyncSettings },
+        lazy { autoSyncSyncedSubtitle },
+        lazy { subtitleSyncStatus },
         lazy { autoSyncPreferencesRepository },
         lazy { automaticSubtitleSync },
         lazy { sileroVadBundle },

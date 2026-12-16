@@ -1,7 +1,5 @@
 package com.nuvio.app.features.settings
 
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -15,9 +13,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -63,11 +63,12 @@ import nuvio.composeapp.generated.resources.servers_status_unreachable
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 
-internal object MediaServerSelection {
+internal class MediaServerSelection {
     var connectionId by mutableStateOf<String?>(null)
 }
 
 internal fun LazyListScope.mediaServerSettingsContent(
+    mediaServerSelection: MediaServerSelection,
     serverRepository: ServerRepositoryWorkflow,
     isTablet: Boolean,
     onBack: () -> Unit,
@@ -77,7 +78,7 @@ internal fun LazyListScope.mediaServerSettingsContent(
             serverRepository.ensureLoaded()
             serverRepository.uiState
         }.collectAsStateWithLifecycle()
-        val connection = uiState.connections.firstOrNull { it.id == MediaServerSelection.connectionId }
+        val connection = uiState.connections.firstOrNull { it.id == mediaServerSelection.connectionId }
         if (connection == null) {
             LaunchedEffect(Unit) { onBack() }
         } else {
@@ -96,6 +97,7 @@ private fun MediaServerSettingsBody(
     failure: ServerFailure?,
     isTablet: Boolean,
 ) {
+    val screenDesktop = com.nuvio.app.LocalDesktop.current
     val graph = com.nuvio.app.LocalGraph.current
     val tokens = MaterialTheme.nuvio
     val scope = rememberCoroutineScope()
@@ -225,7 +227,7 @@ private fun MediaServerSettingsBody(
                     scope.launch {
                         runCatching { graph.serverRepository.refreshLibraries(connection.id) }
                             .onFailure { if (it is CancellationException) throw it }
-                            .onFailure { NuvioToastController.show(getString(it.serverFailure().message().resource)) }
+                            .onFailure { graph.nuvioToastController.show(getString(it.serverFailure().message().resource)) }
                         refreshing = false
                     }
                 },
@@ -278,7 +280,7 @@ private fun MediaServerSettingsBody(
             request = request,
             onConnected = { connected ->
                 signIn = null
-                MediaServerSelection.connectionId = connected.id
+                screenDesktop.mediaServerSelection.connectionId = connected.id
             },
             onDismiss = { signIn = null },
         )

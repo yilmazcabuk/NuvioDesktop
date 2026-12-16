@@ -2,6 +2,7 @@ package com.nuvio.app.core.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,13 +12,12 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SheetState
@@ -62,6 +62,7 @@ fun NuvioDropdownChip(
     focusId: String? = null,
     fillWidth: Boolean = false,
 ) {
+    val screenDesktop = com.nuvio.app.LocalDesktop.current
     val tokens = MaterialTheme.nuvio
     var isSheetVisible by remember { mutableStateOf(false) }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -77,6 +78,7 @@ fun NuvioDropdownChip(
                         Modifier
                             .clickable { isSheetVisible = true }
                             .controllerFocusable(
+                                screenDesktop.controllerFocusEngine,
                                 id = focusId ?: "dropdown_chip_$title",
                                 zone = ControllerFocusZone.Content,
                                 groupKey = "discover_filters",
@@ -112,13 +114,14 @@ fun NuvioDropdownChip(
             DropdownMenu(
                 expanded = isSheetVisible,
                 onDismissRequest = { isSheetVisible = false },
-                modifier = Modifier.platformTouchScroll().widthIn(min = 180.dp, max = 360.dp),
+                modifier = Modifier.platformTouchScroll(screenDesktop.platformTouchScrollState).widthIn(min = 180.dp, max = 360.dp),
                 containerColor = tokens.colors.surfacePopover,
                 shape = tokens.shapes.compactCard,
             ) {
                 options.forEachIndexed { index, option ->
                     DropdownMenuItem(
                         modifier = Modifier.controllerFocusable(
+                            screenDesktop.controllerFocusEngine,
                             id = "dropdown_item_$index",
                             zone = ControllerFocusZone.Overlay,
                             groupKey = "dropdown_items",
@@ -163,10 +166,10 @@ fun NuvioDropdownChip(
                     },
                 )
                 LaunchedEffect(isSheetVisible, options) {
-                    if (!ControllerManager.isNavigationActive.value) return@LaunchedEffect
+                    if (!screenDesktop.controllerManager.isNavigationActive.value) return@LaunchedEffect
                     delay(120)
                     val selectedIndex = options.indexOfFirst { it.key == selectedKey }.coerceAtLeast(0)
-                    ControllerFocusEngine.requestFocus("dropdown_item_$selectedIndex", triggerScroll = false)
+                    screenDesktop.controllerFocusEngine.requestFocus("dropdown_item_$selectedIndex", triggerScroll = false)
                 }
             }
         }

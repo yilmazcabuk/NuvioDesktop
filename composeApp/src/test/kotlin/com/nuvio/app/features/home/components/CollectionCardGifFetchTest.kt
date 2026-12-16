@@ -1,6 +1,5 @@
 package com.nuvio.app.features.home.components
 
-import com.nuvio.app.TestRemoteServices
 import com.nuvio.app.WindowsAdapters
 import com.nuvio.app.core.storage.DesktopStorage
 import com.sun.net.httpserver.HttpServer
@@ -26,7 +25,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.runBlocking
 
 class CollectionCardGifFetchTest {
-    private val testApp by lazy { WindowsAdapters(::TestRemoteServices) }
+    private val testApp by lazy { WindowsAdapters() }
 
     @Test
     fun temporaryHttpFailureDoesNotPreventTheNextLoad() = runBlocking {

@@ -64,6 +64,8 @@ internal typealias NativePlayerCreate = (
 ) -> Long
 
 internal class NativePlayerController(
+    private val desktopAppFullscreenRef: Lazy<DesktopAppFullscreen>,
+    private val webviewImagesRef: Lazy<WebviewImages>,
     private val desktopPlayerPictureInPictureRef: Lazy<DesktopPlayerPictureInPicture>,
     private val nativePlayerBridgeRef: Lazy<NativePlayerBridge>,
     private val playerSettingsRepositoryRef: Lazy<PlayerSettingsRepositoryWorkflow>,
@@ -73,7 +75,20 @@ internal class NativePlayerController(
     private val host: NativePlayerHost,
     private val nativeCreate: NativePlayerCreate = { hostViewPtr, source, headers, lavfOptions, playWhenReady, positionMs, fraction, controlsUrl, decoder, rtx, rtxHdr, sink ->
         nativePlayerBridgeRef.value.ensureLoaded()
-        nativePlayerBridgeRef.value.create(hostViewPtr, source, headers, lavfOptions, playWhenReady, positionMs, fraction, controlsUrl, decoder, rtx, rtxHdr, sink)
+        nativePlayerBridgeRef.value.create(
+            hostViewPtr,
+            source,
+            headers,
+            lavfOptions,
+            playWhenReady,
+            positionMs,
+            fraction,
+            controlsUrl,
+            decoder,
+            rtx,
+            rtxHdr,
+            sink,
+        )
     },
     private val nativeDispose: (Long) -> Unit = nativePlayerBridgeRef.value::dispose,
     private val nativeSeekTo: (Long, Long) -> Unit = nativePlayerBridgeRef.value::seekTo,
@@ -544,7 +559,7 @@ internal class NativePlayerController(
         )
         currentVolumeLevel = stateWithVolume.volumeLevel ?: currentVolumeLevel
         controlsState = stateWithVolume
-        val isFullscreen = isDesktopAppFullscreen(SwingUtilities.getWindowAncestor(host))
+        val isFullscreen = isDesktopAppFullscreen(desktopAppFullscreenRef.value, SwingUtilities.getWindowAncestor(host))
         val structureKey = NativeControlsStructureKey(
             state = stateWithVolume.nativeControlsStructureKey(),
             isFullscreen = isFullscreen,
@@ -558,7 +573,7 @@ internal class NativePlayerController(
                 "speed=${stateWithVolume.playbackSpeedLabel} audioLabel=${stateWithVolume.audioLabel} " +
                 "subsLabel=${stateWithVolume.subtitlesLabel} fullscreen=$isFullscreen"
         }
-        nativePlayerBridgeRef.value.updateControls(current, stateWithVolume.toControlsJson(desktopPlayerPictureInPictureRef.value, isFullscreen, ::refreshControlsForImage))
+        nativePlayerBridgeRef.value.updateControls(current, stateWithVolume.toControlsJson(webviewImagesRef.value, desktopPlayerPictureInPictureRef.value, isFullscreen, ::refreshControlsForImage))
     }
 
     private fun refreshControlsForImage() {
@@ -665,12 +680,12 @@ internal class NativePlayerController(
                 }
             }
             "toggleFullscreen" -> {
-                if (onEvent(type, value))
+                if (onEvent(type, value)) 
                     return
                 if (desktopPlayerPictureInPictureRef.value.isEnabled) {
                     desktopPlayerPictureInPictureRef.value.toggle()
                 } else {
-                    toggleDesktopAppFullscreen(SwingUtilities.getWindowAncestor(host))
+                    toggleDesktopAppFullscreen(desktopAppFullscreenRef.value, SwingUtilities.getWindowAncestor(host))
                     onDesktopFullscreenChanged()
                 }
             }
@@ -1505,7 +1520,7 @@ private data class NativeControlsStructureKey(
     val isInPip: Boolean,
 )
 
-private fun PlayerControlsState.toControlsJson(desktopPlayerPictureInPicture: DesktopPlayerPictureInPicture, isFullscreen: Boolean, onImageReady: () -> Unit): String =
+private fun PlayerControlsState.toControlsJson(webviewImages: WebviewImages, desktopPlayerPictureInPicture: DesktopPlayerPictureInPicture, isFullscreen: Boolean, onImageReady: () -> Unit): String =
     buildString {
         append('{')
         appendJsonField("title", title)
@@ -1968,14 +1983,14 @@ private fun PlayerControlsState.toControlsJson(desktopPlayerPictureInPicture: De
             append("]}")
         }
         append(",\"party\":")
-        append(partyJson.encodeToString(PlayerControlPartyState.serializer(), party.withWebviewImages(onImageReady)))
+        append(partyJson.encodeToString(PlayerControlPartyState.serializer(), party.withWebviewImages(webviewImages, onImageReady)))
         append('}')
     }
 
 private val partyJson = Json { encodeDefaults = true }
 
-private fun PlayerControlPartyState.withWebviewImages(onImageReady: () -> Unit): PlayerControlPartyState =
-    copy(profile = profile.copy(imageUrl = if (active) "" else WebviewImages.resolve(profile.imageUrl, onImageReady)))
+private fun PlayerControlPartyState.withWebviewImages(webviewImages: WebviewImages, onImageReady: () -> Unit): PlayerControlPartyState =
+    copy(profile = profile.copy(imageUrl = if (active) "" else webviewImages.resolve(profile.imageUrl, onImageReady)))
 
 private fun PlayerControlsState.nativeControlsStructureKey(): PlayerControlsState =
     copy(

@@ -1,7 +1,5 @@
 package com.nuvio.app.features.details
 
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.ExperimentalSharedTransitionApi
@@ -44,11 +42,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -151,8 +151,6 @@ import com.nuvio.app.features.watched.releasedEpisodesForSeason
 import com.nuvio.app.features.watched.releasedPlayableEpisodes
 import com.nuvio.app.features.watched.watchedItemKey
 import com.nuvio.app.features.watching.application.WatchingStateWorkflow
-import com.nuvio.app.features.watchprogress.CurrentDateProvider
-import com.nuvio.app.features.watchprogress.WatchProgressClock
 import com.nuvio.app.features.watchprogress.WatchProgressEntry
 import com.nuvio.app.features.watchprogress.buildPlaybackVideoId
 import com.nuvio.app.isDesktop
@@ -200,6 +198,7 @@ fun MetaDetailsScreen(
     modifier: Modifier = Modifier,
     episodeFocus: DetailEpisodeFocus? = null,
 ) {
+    val screenDesktop = com.nuvio.app.LocalDesktop.current
     val graph = com.nuvio.app.LocalGraph.current
     val playbackAvailability = rememberPlaybackAvailability()
     val shuffleProfile by remember {
@@ -207,7 +206,7 @@ fun MetaDetailsScreen(
         graph.episodeShuffleRepository.uiState
     }.collectAsStateWithLifecycle()
     val shuffleProfileId = graph.profileRepository.activeProfileId
-    var shuffleVisit by remember(type, id, shuffleProfileId) { mutableStateOf(WatchProgressClock.nowEpochMs()) }
+    var shuffleVisit by remember(type, id, shuffleProfileId) { mutableStateOf(graph.clock.millis()) }
     var shuffleWasInactive by remember(type, id, shuffleProfileId) { mutableStateOf(false) }
     var showShuffle by remember(type, id, shuffleProfileId) { mutableStateOf(false) }
     ScreenActivityEffect(type, id, shuffleProfileId) { active ->
@@ -520,7 +519,7 @@ fun MetaDetailsScreen(
             displayedMeta != null -> {
                 val meta = displayedMeta
                 val metaPreview = remember(meta) { meta.toMetaPreview() }
-                val todayIsoDate = CurrentDateProvider.todayIsoDate()
+                val todayIsoDate = java.time.LocalDate.now(graph.clock).toString()
                 val isSaved = remember(
                     libraryUiState.items,
                     libraryUiState.sections,
@@ -580,19 +579,19 @@ fun MetaDetailsScreen(
                                             itemTitle = item.name,
                                             confirmations = result.requiredRemovalConfirmations,
                                             retry = toggleMembership,
-                                            onApplied = { showTrackingMembershipRewriteFeedback(graph.trackingProviders, it) },
+                                            onApplied = { showTrackingMembershipRewriteFeedback(graph.nuvioToastController, graph.trackingProviders, it) },
                                             onFailure = { error ->
-                                                NuvioToastController.show(
+                                                graph.nuvioToastController.show(
                                                     error.message ?: trackingListsUpdateFailedMessage,
                                                 )
                                             },
                                         )
                                     } else {
-                                        showTrackingMembershipRewriteFeedback(graph.trackingProviders, result)
+                                        showTrackingMembershipRewriteFeedback(graph.nuvioToastController, graph.trackingProviders, result)
                                     }
                                 },
                                 onFailure = { error ->
-                                    NuvioToastController.show(
+                                    graph.nuvioToastController.show(
                                         error.message ?: trackingListsUpdateFailedMessage,
                                     )
                                 },
@@ -766,7 +765,7 @@ fun MetaDetailsScreen(
                 var heroTrailerPlaybackSource by remember(meta.id, heroTrailerCandidate?.id) { mutableStateOf<TrailerPlaybackSource?>(null) }
                 var heroTrailerReady by remember(meta.id, heroTrailerCandidate?.id) { mutableStateOf(false) }
                 var heroTrailerFinished by remember(meta.id, heroTrailerCandidate?.id) { mutableStateOf(false) }
-                val heroTrailerMuted by HeroTrailerAudioState.muted.collectAsStateWithLifecycle()
+                val heroTrailerMuted by graph.heroTrailerAudioState.muted.collectAsStateWithLifecycle()
                 LaunchedEffect(
                     heroTrailerPlaybackEnabled,
                     heroTrailerCandidate?.id,
@@ -1367,7 +1366,7 @@ fun MetaDetailsScreen(
                                             heroTrailerReady = heroTrailerReady,
                                             heroTrailerMuted = heroTrailerMuted,
                                             onHeroTrailerMuteToggle = {
-                                                HeroTrailerAudioState.toggleMuted()
+                                                graph.heroTrailerAudioState.toggleMuted()
                                             },
                                             onPlayClick = onPrimaryPlayClick,
                                             onPlayLongClick = if (showManualPlayOption) onPrimaryPlayLongClick else null,
@@ -1462,7 +1461,7 @@ fun MetaDetailsScreen(
                                         blurUnwatchedEpisodes = metaScreenSettingsUiState.blurUnwatchedEpisodes,
                                         onEpisodeClick = onEpisodePlayClick,
                                         onEpisodeLongPress = { video ->
-                                            selectedEpisodeZoomAnchor = PosterZoomAnchorHolder.consume()
+                                            selectedEpisodeZoomAnchor = screenDesktop.posterZoomAnchorHolder.consume()
                                             selectedEpisodeForActions = video
                                         },
                                         onSeasonLongPress = { season -> selectedSeasonForActions = season },
@@ -1487,7 +1486,7 @@ fun MetaDetailsScreen(
                                                 heroTrailerSourceUrl = heroTrailerSourceUrl,
                                                 heroTrailerReady = heroTrailerReady,
                                                 heroTrailerMuted = heroTrailerMuted,
-                                                onHeroTrailerMuteToggle = HeroTrailerAudioState::toggleMuted,
+                                                onHeroTrailerMuteToggle = graph.heroTrailerAudioState::toggleMuted,
                                                 onHeightChanged = { heroHeightPx.intValue = it },
                                                 actions = if (isSectionEnabled(MetaScreenSectionKey.ACTIONS)) {
                                                     {
@@ -1531,7 +1530,7 @@ fun MetaDetailsScreen(
                                                 dominantBackdropImageBitmap = imageBitmap
                                             },
                                             onHeroTrailerMuteToggle = {
-                                                HeroTrailerAudioState.toggleMuted()
+                                                graph.heroTrailerAudioState.toggleMuted()
                                             },
                                             onHeroTrailerReady = {
                                                 if (!heroTrailerFinished) {
@@ -1931,7 +1930,7 @@ fun MetaDetailsScreen(
                                         )
                                     }
                                     val completeMembershipUpdate: suspend (TrackingMembershipApplyResult) -> Unit = { result ->
-                                        showTrackingMembershipRewriteFeedback(graph.trackingProviders, result)
+                                        showTrackingMembershipRewriteFeedback(graph.nuvioToastController, graph.trackingProviders, result)
                                         showLibraryListPicker = false
                                     }
                                     executeTrackingMembershipOperation(
@@ -2040,7 +2039,7 @@ fun MetaDetailsScreen(
         val selectedEpisode = selectedEpisodeForActions
         val zoomAnchor = selectedEpisodeZoomAnchor
         if (meta != null && selectedEpisode != null && zoomAnchor != null) {
-            val todayIsoDate = CurrentDateProvider.todayIsoDate()
+            val todayIsoDate = java.time.LocalDate.now(graph.clock).toString()
             val isSelectedEpisodeWatched = remember(meta, selectedEpisode, watchedUiState.watchedKeys, progressByVideoId) {
                 isEpisodeWatchedForActions(
                     graph.watchingState,

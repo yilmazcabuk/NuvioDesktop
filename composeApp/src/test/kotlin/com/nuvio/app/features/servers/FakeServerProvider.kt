@@ -1,7 +1,6 @@
 package com.nuvio.app.features.servers
 
 import com.nuvio.app.WindowsAdapters
-
 import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.details.MetaVideo
 import com.nuvio.app.features.home.MetaPreview

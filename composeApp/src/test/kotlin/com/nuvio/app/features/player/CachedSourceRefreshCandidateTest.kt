@@ -1,6 +1,5 @@
 package com.nuvio.app.features.player
 
-import com.nuvio.app.TestRemoteServices
 import com.nuvio.app.WindowsAdapters
 import com.nuvio.app.features.streams.StreamBehaviorHints
 import com.nuvio.app.features.streams.StreamItem
@@ -9,7 +8,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 class CachedSourceRefreshCandidateTest {
-    private val testApp by lazy { WindowsAdapters(::TestRemoteServices) }
+    private val testApp by lazy { WindowsAdapters() }
 
     private val failedUrl = "https://cdn.example.com/dld/old?token=expired"
 

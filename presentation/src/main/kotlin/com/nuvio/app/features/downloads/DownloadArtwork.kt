@@ -72,6 +72,7 @@ internal fun DownloadThumbnail(
             )
         } else {
             AsyncImage(
+                imageLoader = com.nuvio.app.LocalImageLoader.current,
                 model = imageUrl,
                 contentDescription = null,
                 modifier = Modifier.matchParentSize(),

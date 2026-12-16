@@ -51,6 +51,7 @@ data class TraktLibraryUiState(
 )
 
 class TraktLibraryRepositoryWorkflow(
+    private val wallClock: java.time.Clock,
     traktAuthRepositoryRef: Lazy<TraktAuthRepositoryWorkflow>,
     private val traktLibraryStorage: TraktLibraryStore,
     private val messages: Messages,
@@ -135,7 +136,7 @@ class TraktLibraryRepositoryWorkflow(
                 listTabs = tabs,
                 errorMessage = null,
             )
-            lastListTabsRefreshAtMs = TraktPlatformClock.nowEpochMs()
+            lastListTabsRefreshAtMs = wallClock.millis()
         }
     }
 
@@ -158,7 +159,7 @@ class TraktLibraryRepositoryWorkflow(
 
     private suspend fun refreshOnce(force: Boolean) {
         refreshMutex.withLock {
-            val now = TraktPlatformClock.nowEpochMs()
+            val now = wallClock.millis()
             val current = _uiState.value
             val cacheWindowMs = if (force) FORCE_REFRESH_DEDUP_MS else SNAPSHOT_CACHE_TTL_MS
             if (
@@ -313,7 +314,7 @@ class TraktLibraryRepositoryWorkflow(
         val base = existing ?: item
         val savedAt = base.savedAtEpochMs.takeIf { it > 0L }
             ?: item.savedAtEpochMs.takeIf { it > 0L }
-            ?: TraktPlatformClock.nowEpochMs()
+            ?: wallClock.millis()
 
         return base.copy(savedAtEpochMs = savedAt)
     }
@@ -368,7 +369,7 @@ class TraktLibraryRepositoryWorkflow(
         headers: Map<String, String>,
         onPartialState: ((TraktLibraryUiState) -> Unit)? = null,
     ): TraktLibraryUiState = withContext(Dispatchers.Default) {
-        val now = TraktPlatformClock.nowEpochMs()
+        val now = wallClock.millis()
         val cachedTabs = _uiState.value.listTabs
         val allTabs = if (
             cachedTabs.isNotEmpty() &&
@@ -787,7 +788,7 @@ class TraktLibraryRepositoryWorkflow(
         val savedAt = item.listedAt
             ?.takeIf { it.isNotBlank() }
             ?.let(TraktPlatformClock::parseIsoDateTimeToEpochMs)
-            ?: TraktPlatformClock.nowEpochMs()
+            ?: wallClock.millis()
 
         return LibraryItem(
             id = id,

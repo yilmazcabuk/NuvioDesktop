@@ -1,6 +1,5 @@
 package com.nuvio.app.features.settings
 
-import androidx.compose.runtime.setValue
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.stopScroll
 import androidx.compose.foundation.layout.Box
@@ -35,6 +34,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
@@ -161,6 +161,7 @@ fun SettingsScreen(
     onCollectionsClick: () -> Unit = {},
     onWatchPartyClick: () -> Unit = {},
 ) {
+    val screenDesktop = com.nuvio.app.LocalDesktop.current
     val graph = com.nuvio.app.LocalGraph.current
     BoxWithConstraints(
         modifier = modifier.fillMaxSize(),
@@ -301,12 +302,12 @@ fun SettingsScreen(
         // after opening a page (previously there was no ring and Return did nothing).
         val focusManager = LocalFocusManager.current
         LaunchedEffect(page) {
-            if (ControllerFocusEngine.hasInteractiveContent) return@LaunchedEffect
-            if (!ControllerManager.isNavigationActive.value) return@LaunchedEffect
+            if (screenDesktop.controllerFocusEngine.hasInteractiveContent) return@LaunchedEffect
+            if (!screenDesktop.controllerManager.isNavigationActive.value) return@LaunchedEffect
             delay(200)
             // Seed the new page's content even if the sidebar still holds focus, so Return works.
             focusManager.clearFocus(force = true)
-            if (!ContentEntry.request()) focusManager.moveFocus(FocusDirection.Next)
+            if (!screenDesktop.contentEntry.request()) focusManager.moveFocus(FocusDirection.Next)
         }
 
         fun openPage(targetPage: SettingsPage) {
@@ -593,6 +594,7 @@ private fun MobileSettingsScreen(
     onCollectionsClick: () -> Unit = {},
     onWatchPartyClick: () -> Unit = {},
 ) {
+    val screenDesktop = com.nuvio.app.LocalDesktop.current
     val graph = com.nuvio.app.LocalGraph.current
     val saveableStateHolder = rememberSaveableStateHolder()
     saveableStateHolder.SaveableStateProvider(page.name) {
@@ -839,17 +841,19 @@ private fun MobileSettingsScreen(
                     onDiagnosticsClick = { onPageChange(SettingsPage.UsenetDiagnostics) },
                     onStatsClick = { onPageChange(SettingsPage.UsenetStats) },
                 )
-                SettingsPage.UsenetSorting -> usenetSortingContent(graph.usenetRepository, isTablet = false)
+                SettingsPage.UsenetSorting -> usenetSortingContent(graph.nuvioToastController, graph.usenetRepository, isTablet = false)
                 SettingsPage.UsenetDiagnostics -> usenetDiagnosticsContent(graph.usenetPlayback, isTablet = false)
                 SettingsPage.UsenetStats -> usenetStatsContent(graph.usenetRepository, isTablet = false)
                 SettingsPage.Addons -> addonsSettingsContent(addonListRows)
                 SettingsPage.MediaServers -> mediaServersSettingsContent(
+                    screenDesktop.mediaServerSelection,
                     graph.serverProviders,
                     graph.serverRepository,
                     isTablet = false,
                     onServerClick = { onPageChange(SettingsPage.MediaServer) },
                 )
                 SettingsPage.MediaServer -> mediaServerSettingsContent(
+                    screenDesktop.mediaServerSelection,
                     graph.serverRepository,
                     isTablet = false,
                     onBack = onNavigateBack,
@@ -874,6 +878,7 @@ private fun MobileSettingsScreen(
                     catalogErrorMessage = homescreenCatalogErrorMessage,
                 )
                 SettingsPage.MetaScreen -> metaScreenSettingsContent(
+                    graph.nuvioToastController,
                     graph.episodeShuffleRepository,
                     graph.metaScreenSettingsRepository,
                     isTablet = false,
@@ -1006,6 +1011,7 @@ private fun TabletSettingsScreen(
     onCollectionsClick: () -> Unit = {},
     onWatchPartyClick: () -> Unit = {},
 ) {
+    val screenDesktop = com.nuvio.app.LocalDesktop.current
     val graph = com.nuvio.app.LocalGraph.current
     var selectedCategory by rememberSaveable { mutableStateOf(SettingsCategory.Look.name) }
     val activeCategory = settingsCategoryForName(selectedCategory)
@@ -1071,7 +1077,7 @@ private fun TabletSettingsScreen(
                                 if (category == SettingsCategory.entries.last()) {
                                     down = FocusRequester.Cancel
                                 }
-                                right = ContentEntry.requester
+                                right = screenDesktop.contentEntry.requester
                             }
                             .then(
                                 if (category == activeCategory) {
@@ -1137,7 +1143,7 @@ private fun TabletSettingsScreen(
                 }
             }
             val watchPartyRowClick = watchPartyRow(onWatchPartyClick)
-            Box(modifier = Modifier.fillMaxSize().nuvioContentEntry()) {
+            Box(modifier = Modifier.fillMaxSize().nuvioContentEntry(screenDesktop.contentEntry, screenDesktop.firstPosterEntry)) {
                 NuvioReorderableLazyColumn(
                     state = listState,
                     onReorder = { from, to -> moveSettingsListRow(graph.addonRepository, graph.homeCatalogSettingsRepository, graph.usenetRepository, from, to) },
@@ -1330,17 +1336,19 @@ private fun TabletSettingsScreen(
                             onDiagnosticsClick = { openInlinePage(SettingsPage.UsenetDiagnostics) },
                             onStatsClick = { openInlinePage(SettingsPage.UsenetStats) },
                         )
-                        SettingsPage.UsenetSorting -> usenetSortingContent(graph.usenetRepository, isTablet = true)
+                        SettingsPage.UsenetSorting -> usenetSortingContent(graph.nuvioToastController, graph.usenetRepository, isTablet = true)
                         SettingsPage.UsenetDiagnostics -> usenetDiagnosticsContent(graph.usenetPlayback, isTablet = true)
                         SettingsPage.UsenetStats -> usenetStatsContent(graph.usenetRepository, isTablet = true)
                         SettingsPage.Addons -> addonsSettingsContent(addonListRows)
                         SettingsPage.MediaServers -> mediaServersSettingsContent(
+                            screenDesktop.mediaServerSelection,
                             graph.serverProviders,
                             graph.serverRepository,
                             isTablet = true,
                             onServerClick = { openInlinePage(SettingsPage.MediaServer) },
                         )
                         SettingsPage.MediaServer -> mediaServerSettingsContent(
+                            screenDesktop.mediaServerSelection,
                             graph.serverRepository,
                             isTablet = true,
                             onBack = onNavigateBack,
@@ -1365,6 +1373,7 @@ private fun TabletSettingsScreen(
                             catalogErrorMessage = homescreenCatalogErrorMessage,
                         )
                         SettingsPage.MetaScreen -> metaScreenSettingsContent(
+                            graph.nuvioToastController,
                             graph.episodeShuffleRepository,
                             graph.metaScreenSettingsRepository,
                             isTablet = true,

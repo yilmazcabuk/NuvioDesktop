@@ -1,6 +1,5 @@
 package com.nuvio.app.features.details
 
-import com.nuvio.app.TestRemoteServices
 import com.nuvio.app.WindowsAdapters
 import com.nuvio.app.features.watched.WatchedItem
 import com.nuvio.app.features.watched.releasedMainSeasonEpisodes
@@ -14,7 +13,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
 class SeriesPlaybackResolverTest {
-    private val testApp by lazy { WindowsAdapters(::TestRemoteServices) }
+    private val testApp by lazy { WindowsAdapters() }
 
     @Test
     fun seriesPrimaryAction_restarts_at_first_episode_when_series_is_marked_watched() {

@@ -1,7 +1,5 @@
 package com.nuvio.app
 
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.core.MutableTransitionState
@@ -18,78 +16,38 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.nuvio.app.controller.ControllerFocusEngine
-import com.nuvio.app.controller.ControllerManager
 import com.nuvio.app.controller.ControllerScreenContext
 import com.nuvio.app.controller.ControllerScreenType
 import com.nuvio.app.core.auth.AuthState
 import com.nuvio.app.core.network.NetworkCondition
-import com.nuvio.app.core.sync.ProfileSettingsSyncWorkflow
 import com.nuvio.app.core.ui.LocalVerticalBarPadding
 import com.nuvio.app.core.ui.NuvioTokens
 import com.nuvio.app.core.ui.PlatformBackHandler
 import com.nuvio.app.core.ui.nuvio
-import com.nuvio.app.features.addons.AddonRepositoryWorkflow
-import com.nuvio.app.features.addons.enabledAddons
 import com.nuvio.app.features.auth.AuthScreen
-import com.nuvio.app.features.collection.CollectionRepositoryWorkflow
-import com.nuvio.app.features.collection.CollectionSyncServiceWorkflow
-import com.nuvio.app.features.downloads.DownloadsRepositoryWorkflow
-import com.nuvio.app.features.home.HomeCatalogSettingsRepositoryWorkflow
-import com.nuvio.app.features.library.LibraryRepositoryWorkflow
-import com.nuvio.app.features.notifications.EpisodeReleaseNotificationsRepositoryWorkflow
-import com.nuvio.app.features.p2p.P2pSettingsRepositoryWorkflow
-import com.nuvio.app.features.player.PlayerSettingsRepositoryWorkflow
 import com.nuvio.app.features.profiles.NuvioProfile
 import com.nuvio.app.features.profiles.ProfileEditScreen
-import com.nuvio.app.features.profiles.ProfileRepositoryWorkflow
 import com.nuvio.app.features.profiles.ProfileSelectionScreen
 import com.nuvio.app.features.profiles.RememberedStartup
 import com.nuvio.app.features.profiles.rememberedStartup
 import com.nuvio.app.features.settings.rememberPreloadedWordmark
 import com.nuvio.app.features.settings.wordmarkResource
-import com.nuvio.app.features.trakt.TraktAuthRepositoryWorkflow
-import com.nuvio.app.features.trakt.TraktSettingsRepositoryWorkflow
-import com.nuvio.app.features.watched.WatchedRepositoryWorkflow
-import com.nuvio.app.features.watchprogress.ContinueWatchingEnrichmentCacheWorkflow
-import com.nuvio.app.features.watchprogress.ContinueWatchingPreferencesRepositoryWorkflow
-import com.nuvio.app.features.watchprogress.WatchProgressRepositoryWorkflow
 import com.nuvio.app.navigation.AppRoute
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-
-internal suspend fun warmProfileBoundRepositories(addonRepository: AddonRepositoryWorkflow, collectionRepository: CollectionRepositoryWorkflow, collectionSyncService: CollectionSyncServiceWorkflow, continueWatchingEnrichmentCache: ContinueWatchingEnrichmentCacheWorkflow, continueWatchingPreferencesRepository: ContinueWatchingPreferencesRepositoryWorkflow, downloadsRepository: DownloadsRepositoryWorkflow, episodeReleaseNotificationsRepository: EpisodeReleaseNotificationsRepositoryWorkflow, homeCatalogSettingsRepository: HomeCatalogSettingsRepositoryWorkflow, libraryRepository: LibraryRepositoryWorkflow, p2pSettingsRepository: P2pSettingsRepositoryWorkflow, playerSettingsRepository: PlayerSettingsRepositoryWorkflow, profileRepository: ProfileRepositoryWorkflow, profileSettingsSync: ProfileSettingsSyncWorkflow, traktAuthRepository: TraktAuthRepositoryWorkflow, traktSettingsRepository: TraktSettingsRepositoryWorkflow, watchProgressRepository: WatchProgressRepositoryWorkflow, watchedRepository: WatchedRepositoryWorkflow) {
-    withContext(Dispatchers.Default) {
-        addonRepository.initialize()
-        collectionRepository.initialize()
-        val enabledAddons = addonRepository.uiState.value.addons.enabledAddons()
-        continueWatchingPreferencesRepository.ensureLoaded()
-        downloadsRepository.ensureLoaded()
-        episodeReleaseNotificationsRepository.ensureLoaded()
-        homeCatalogSettingsRepository.syncCatalogs(enabledAddons)
-        libraryRepository.ensureLoaded()
-        p2pSettingsRepository.ensureLoaded()
-        playerSettingsRepository.ensureLoaded()
-        traktAuthRepository.ensureLoaded()
-        traktSettingsRepository.ensureLoaded()
-        watchedRepository.ensureLoaded()
-        watchProgressRepository.ensureLoaded()
-        continueWatchingEnrichmentCache.warm(profileRepository.activeProfileId)
-        collectionSyncService.startObserving()
-        profileSettingsSync.startObserving()
-    }
-}
 
 private enum class AppGateScreen {
     Loading,
@@ -116,6 +74,7 @@ internal fun AppGate(
     onMainContentVisibleChanged: ((Boolean) -> Unit)?,
     appGateController: AppGateController?,
 ) {
+    val screenDesktop = com.nuvio.app.LocalDesktop.current
     val graph = com.nuvio.app.LocalGraph.current
     val wordmark = rememberPreloadedWordmark(launchWordmarkIcon)
     val launchIcon = LocalLaunchIcon.current
@@ -214,7 +173,7 @@ internal fun AppGate(
         switchingProfile = profile
         try {
             graph.profileRepository.switchToProfile(profile.profileIndex)
-            warmProfileBoundRepositories(graph.addonRepository, graph.collectionRepository, graph.collectionSyncService, graph.continueWatchingEnrichmentCache, graph.continueWatchingPreferencesRepository, graph.downloadsRepository, graph.episodeReleaseNotificationsRepository, graph.homeCatalogSettingsRepository, graph.libraryRepository, graph.p2pSettingsRepository, graph.playerSettingsRepository, graph.profileRepository, graph.profileSettingsSync, graph.traktAuthRepository, graph.traktSettingsRepository, graph.watchProgressRepository, graph.watchedRepository)
+            graph.profileStartup.warm()
             if (sync) {
                 withContext(Dispatchers.Default) {
                     graph.syncManager.pullAllForProfile(profile.profileIndex)
@@ -565,10 +524,10 @@ internal fun AppGate(
                 // The picker is a Compose-owned screen: keep the spatial engine out of it so its
                 // selection never activates items on the main content hidden underneath the gate.
                 DisposableEffect(Unit) {
-                    ControllerFocusEngine.deferNavigationToCompose = true
-                    ControllerFocusEngine.clearFocus()
-                    val previousContext = ControllerManager.screenContext.value
-                    ControllerManager.updateScreenContext(
+                    screenDesktop.controllerFocusEngine.deferNavigationToCompose = true
+                    screenDesktop.controllerFocusEngine.clearFocus()
+                    val previousContext = screenDesktop.controllerManager.screenContext.value
+                    screenDesktop.controllerManager.updateScreenContext(
                         ControllerScreenContext(
                             screenType = ControllerScreenType.ProfileSelection,
                             canNavigateBack = !autoSkipProfileSelection,
@@ -577,8 +536,8 @@ internal fun AppGate(
                         ),
                     )
                     onDispose {
-                        ControllerFocusEngine.deferNavigationToCompose = false
-                        ControllerManager.updateScreenContext(previousContext)
+                        screenDesktop.controllerFocusEngine.deferNavigationToCompose = false
+                        screenDesktop.controllerManager.updateScreenContext(previousContext)
                     }
                 }
             }

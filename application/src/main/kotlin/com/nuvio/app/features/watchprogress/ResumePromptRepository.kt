@@ -12,6 +12,7 @@ import com.nuvio.app.features.watching.application.WatchingStateWorkflow
 import com.nuvio.app.text.Messages
 
 class ResumePromptRepositoryWorkflow(
+    private val wallClock: java.time.Clock,
     private val messages: Messages,
     private val watchingStateRef: Lazy<WatchingStateWorkflow>,
     episodeShuffleRepositoryRef: Lazy<EpisodeShuffleRepositoryWorkflow>,
@@ -74,7 +75,7 @@ class ResumePromptRepositoryWorkflow(
         } else meta.nextReleasedEpisodeAfter(
             seasonNumber = entry.seasonNumber,
             episodeNumber = entry.episodeNumber,
-            todayIsoDate = CurrentDateProvider.todayIsoDate(),
+            todayIsoDate = java.time.LocalDate.now(wallClock).toString(),
         )
         if (nextEpisode == null) return null
 

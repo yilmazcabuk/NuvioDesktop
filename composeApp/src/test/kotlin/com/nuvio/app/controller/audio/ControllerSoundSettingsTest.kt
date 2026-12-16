@@ -1,6 +1,5 @@
 package com.nuvio.app.controller.audio
 
-import com.nuvio.app.TestRemoteServices
 import com.nuvio.app.WindowsAdapters
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -9,7 +8,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class ControllerSoundSettingsTest {
-    private val testApp by lazy { WindowsAdapters(::TestRemoteServices) }
+    private val testApp by lazy { WindowsAdapters() }
 
     private var previousValue: Boolean = true
 

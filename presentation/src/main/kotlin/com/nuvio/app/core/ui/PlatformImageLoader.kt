@@ -12,8 +12,6 @@ import okio.FileSystem
 private const val ImageMemoryCacheBytes = 256L * 1024 * 1024
 private const val ImageDiskCacheBytes = 512L * 1024 * 1024
 
-internal val platformProvidesImageLoader: Boolean = false
-
 internal fun ImageLoader.Builder.configurePlatformImageLoader(): ImageLoader.Builder {
     // Disable multi-frame alpha crossfades on desktop so scrolling through poster rows does not
     // continuously composite dozens of transitioning image layers on top of scroll frames.

@@ -1,5 +1,6 @@
 package com.nuvio.app.core.sync
 
+import com.nuvio.app.core.network.SupabaseProvider
 import com.nuvio.app.features.addons.AddonRow
 import com.nuvio.app.features.calendar.CalendarRemoteSeries
 import com.nuvio.app.features.collection.SupabaseCollectionBlob
@@ -11,13 +12,12 @@ import com.nuvio.app.features.profiles.MemberAvatarCatalogItem
 import com.nuvio.app.features.profiles.NuvioProfile
 import com.nuvio.app.features.profiles.PinVerifyResult
 import com.nuvio.app.features.profiles.ProfileLockState
-import kotlinx.serialization.json.JsonObject
-import com.nuvio.app.core.network.SupabaseProvider
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Order
 import io.github.jan.supabase.postgrest.rpc
 import io.github.jan.supabase.storage.storage
 import kotlin.time.Duration.Companion.days
+import kotlinx.serialization.json.JsonObject
 
 class SupabaseAccountSync(
     private val supabaseProviderRef: Lazy<SupabaseProvider>,

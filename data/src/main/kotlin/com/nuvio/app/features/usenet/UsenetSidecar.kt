@@ -79,6 +79,7 @@ interface UsenetEngineHost {
  * Provider secrets only cross an authenticated loopback control request.
  */
 class UsenetSidecar(
+    private val usenetStartupReportsRef: Lazy<UsenetStartupReports>,
     private val host: UsenetEngineHost,
     private val settings: () -> UsenetConfiguration,
     private val unplayable: UnplayableReleases,
@@ -480,7 +481,7 @@ class UsenetSidecar(
                 }
             }
             runCatching {
-                UsenetStartupReports.save(
+                usenetStartupReportsRef.value.save(
                     buildJsonObject {
                         put("fastMkvStartup", trace.fast)
                         put("fastNzbFetch", trace.fastNzb)

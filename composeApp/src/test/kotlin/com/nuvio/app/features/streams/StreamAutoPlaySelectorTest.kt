@@ -1,6 +1,5 @@
 package com.nuvio.app.features.streams
 
-import com.nuvio.app.TestRemoteServices
 import com.nuvio.app.WindowsAdapters
 import com.nuvio.app.features.usenet.BUILT_IN_USENET_GROUP_ID
 import com.nuvio.app.features.usenet.BUILT_IN_USENET_GROUP_NAME
@@ -11,7 +10,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class StreamAutoPlaySelectorTest {
-    private val testApp by lazy { WindowsAdapters(::TestRemoteServices) }
+    private val testApp by lazy { WindowsAdapters() }
 
     @Test
     fun `allowed addons can include built-in Usenet like an addon`() {

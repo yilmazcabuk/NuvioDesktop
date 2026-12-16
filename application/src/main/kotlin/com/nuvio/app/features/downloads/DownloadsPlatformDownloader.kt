@@ -18,7 +18,7 @@ interface DownloadsTaskHandle {
     fun cancel()
 }
 
-object DownloadTorrentStatsStore {
+class DownloadTorrentStatsStore {
     private val _stats = MutableStateFlow<Map<String, P2pDownloadStreamStats>>(emptyMap())
     val stats: StateFlow<Map<String, P2pDownloadStreamStats>> = _stats.asStateFlow()
 

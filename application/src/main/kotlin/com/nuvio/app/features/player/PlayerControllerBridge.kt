@@ -24,7 +24,7 @@ enum class PlayerCommand {
     Sources,
 }
 
-object PlayerControllerBridge {
+class PlayerControllerBridge {
     @Volatile
     private var scope: CoroutineScope? = null
 

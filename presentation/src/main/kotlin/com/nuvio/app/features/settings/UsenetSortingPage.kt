@@ -1,7 +1,5 @@
 package com.nuvio.app.features.settings
 
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -24,8 +22,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -163,7 +163,11 @@ private sealed interface SortingChoice {
  * The custom sorting editor: NuvioTV's phone editor as a settings page. Edits stay a draft until
  * Save, which validates the profile and makes it the active sorting of this profile's results.
  */
-internal fun LazyListScope.usenetSortingContent(usenetRepository: UsenetRepositoryWorkflow, isTablet: Boolean) {
+internal fun LazyListScope.usenetSortingContent(
+    nuvioToastController: NuvioToastController,
+    usenetRepository: UsenetRepositoryWorkflow,
+    isTablet: Boolean,
+) {
     item {
         val uiState by remember {
             usenetRepository.ensureLoaded()
@@ -212,7 +216,7 @@ internal fun LazyListScope.usenetSortingContent(usenetRepository: UsenetReposito
             }.onSuccess {
                 dirty = false
                 error = null
-                NuvioToastController.show(savedText)
+                nuvioToastController.show(savedText)
             }.onFailure { error = it.message ?: invalidText }
         }
 
@@ -433,7 +437,7 @@ internal fun LazyListScope.usenetSortingContent(usenetRepository: UsenetReposito
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         TextButton(onClick = {
                             clipboard.setText(AnnotatedString(StreamRankingEditing.exportJson(draft)))
-                            NuvioToastController.show(copiedText)
+                            nuvioToastController.show(copiedText)
                         }) { Text(stringResource(Res.string.usenet_ranking_export)) }
                         TextButton(onClick = {
                             val text = clipboard.getText()?.text
@@ -444,7 +448,7 @@ internal fun LazyListScope.usenetSortingContent(usenetRepository: UsenetReposito
                                     .onSuccess { imported ->
                                         edit { imported }
                                         expandedRule = null
-                                        NuvioToastController.show(importedText)
+                                        nuvioToastController.show(importedText)
                                     }
                                     .onFailure { error = it.message ?: invalidText }
                             }

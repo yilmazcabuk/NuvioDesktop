@@ -111,7 +111,7 @@ private fun PlayerScreenRuntime.restartServerStream(
     serverTrackSwitchJob = scope.launch {
         val playback = restart(url)
         if (playback == null) {
-            NuvioToastController.show(getString(failureMessage))
+            services.nuvioToastController.show(getString(failureMessage))
             return@launch
         }
         if (activeSourceUrl != url) {

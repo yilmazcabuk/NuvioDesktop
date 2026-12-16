@@ -1,6 +1,5 @@
 package com.nuvio.app.features.settings
 
-import com.nuvio.app.TestRemoteServices
 import com.nuvio.app.WindowsAdapters
 import com.nuvio.app.features.simkl.SimklConnectionMode
 import com.nuvio.app.features.trakt.MoreLikeThisSourcePreference
@@ -11,7 +10,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class TrackingSettingsPresentationTest {
-    private val testApp by lazy { WindowsAdapters(::TestRemoteServices) }
+    private val testApp by lazy { WindowsAdapters() }
 
     @Test
     fun `provider connection modes map to matching card modes`() {

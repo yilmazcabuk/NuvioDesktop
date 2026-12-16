@@ -1,7 +1,5 @@
 package com.nuvio.app.features.home
 
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.foundation.MutatePriority
 import androidx.compose.foundation.gestures.stopScroll
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -13,10 +11,12 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
@@ -86,7 +86,6 @@ import com.nuvio.app.features.watchprogress.ContinueWatchingEnrichmentCacheWorkf
 import com.nuvio.app.features.watchprogress.ContinueWatchingItem
 import com.nuvio.app.features.watchprogress.ContinueWatchingPreferencesUiState
 import com.nuvio.app.features.watchprogress.ContinueWatchingSortMode
-import com.nuvio.app.features.watchprogress.CurrentDateProvider
 import com.nuvio.app.features.watchprogress.WatchProgressClock
 import com.nuvio.app.features.watchprogress.WatchProgressEntry
 import com.nuvio.app.features.watchprogress.WatchProgressRepositoryWorkflow
@@ -247,7 +246,7 @@ fun HomeScreen(
     ) {
         graph.watchProgressRepository.activeProviderContinueWatchingCutoffEpochMs(
             daysCap = trackingSettingsUiState.continueWatchingDaysCap,
-            nowEpochMs = WatchProgressClock.nowEpochMs(),
+            nowEpochMs = graph.clock.millis(),
         )
     }
 
@@ -286,7 +285,7 @@ fun HomeScreen(
             watchedItems = nextUpWatchedItems,
             providerOwnsCompletedHistory = progressProviderOwnsCompletedHistory,
             preferFurthestEpisode = continueWatchingPreferences.upNextFromFurthestEpisode,
-            nowEpochMs = WatchProgressClock.nowEpochMs(),
+            nowEpochMs = graph.clock.millis(),
             shouldUseProgressSeed = graph.watchProgressRepository::shouldUseAsNextUpSeed,
             isContentHidden = { contentId ->
                 contentId in watchProgressUiState.hiddenContentIds ||
@@ -424,7 +423,7 @@ fun HomeScreen(
         watchedUiState.isLoaded,
         watchProgressUiState.hiddenContentIds,
     ) {
-        val nowEpochMs = WatchProgressClock.nowEpochMs()
+        val nowEpochMs = graph.clock.millis()
         cachedNextUpReleases.mapNotNull { cachedRelease ->
             val cached = cachedRelease.item
             if (
@@ -525,10 +524,10 @@ fun HomeScreen(
     }
 
     val libraryPremiereSeries by graph.calendarRepository.premieres.collectAsStateWithLifecycle(initialValue = emptyList())
-    var libraryPremiereClockMs by remember { mutableLongStateOf(WatchProgressClock.nowEpochMs()) }
+    var libraryPremiereClockMs by remember { mutableLongStateOf(graph.clock.millis()) }
     LaunchedEffect(libraryPremiereSeries) {
         while (true) {
-            val nowMs = WatchProgressClock.nowEpochMs()
+            val nowMs = graph.clock.millis()
             libraryPremiereClockMs = nowMs
             val nextMs = nextLibraryPremiereChangeMs(libraryPremiereSeries, nowMs) ?: break
             delay((nextMs - nowMs + PREMIERE_RECHECK_MARGIN_MS).coerceAtMost(PREMIERE_RECHECK_MAX_WAIT_MS))
@@ -581,7 +580,7 @@ fun HomeScreen(
             nextUpItemsBySeries = effectivNextUpItems.withLibraryPremieres(libraryPremiereItems),
             nextUpSuppressedSeriesIds = nextUpSuppressedSeriesIds,
             sortMode = continueWatchingPreferences.sortMode,
-            todayIsoDate = CurrentDateProvider.todayIsoDate(),
+            todayIsoDate = java.time.LocalDate.now(graph.clock).toString(),
             cloudLibraryUiState = cloudLibraryUiState,
         ).withoutShownPremieres().let { items ->
             items.withCustomPosterUrls(cwPosterPattern)
@@ -682,7 +681,7 @@ fun HomeScreen(
                     cacheGeneration = cwCacheGeneration,
                     nextUpItemsBySeries = emptyMap(),
                     visibleContinueWatchingEntries = visibleContinueWatchingEntries,
-                    todayIsoDate = CurrentDateProvider.todayIsoDate(),
+                    todayIsoDate = java.time.LocalDate.now(graph.clock).toString(),
                     seedLastWatchedMap = emptyMap(),
                 )
             }
@@ -729,13 +728,13 @@ fun HomeScreen(
                     cacheGeneration = cwCacheGeneration,
                     nextUpItemsBySeries = cachedResults,
                     visibleContinueWatchingEntries = visibleContinueWatchingEntries,
-                    todayIsoDate = CurrentDateProvider.todayIsoDate(),
+                    todayIsoDate = java.time.LocalDate.now(graph.clock).toString(),
                     seedLastWatchedMap = seedLastWatchedMap,
                 )
                 return@withContext
             }
 
-            val todayIsoDate = CurrentDateProvider.todayIsoDate()
+            val todayIsoDate = java.time.LocalDate.now(graph.clock).toString()
             val semaphore = Semaphore(NEXT_UP_RESOLUTION_CONCURRENCY)
             val freshResults = mutableMapOf<String, Pair<Long, ContinueWatchingItem>>()
             val processedFreshContentIds = mutableSetOf<String>()
@@ -947,7 +946,7 @@ fun HomeScreen(
         watchProgressUiState.entries,
     ) { active ->
         if (!active) return@ScreenActivityEffect
-        val inputs = Triple(watchedUiState, watchProgressUiState.entries, CurrentDateProvider.todayIsoDate())
+        val inputs = Triple(watchedUiState, watchProgressUiState.entries, java.time.LocalDate.now(graph.clock).toString())
         if (resolvedBadgeInputs.value == inputs) return@ScreenActivityEffect
         if (
             resolveWatchedBadgesBulk(
@@ -1004,6 +1003,7 @@ fun HomeScreen(
         val posterCardStyle = rememberPosterCardStyleUiState()
         if (isDesktop && sectionsMap.isNotEmpty()) {
             val platformContext = coil3.compose.LocalPlatformContext.current
+            val posterLoader = com.nuvio.app.LocalImageLoader.current
             val isLandscapeMode = posterCardStyle.catalogLandscapeModeEnabled
             val alwaysShowLandscapeClearlogo = posterCardStyle.alwaysShowLandscapeClearlogo
             val animatedPrefetch = posterCardStyle.animatedArtworkMode != com.nuvio.app.core.ui.AnimatedArtworkMode.Off
@@ -1045,6 +1045,7 @@ fun HomeScreen(
                         for (rowIndex in startRow until endRow) {
                             val section = orderedHomeRows[rowIndex].second ?: continue
                             prefetchDesktopPosterItems(
+                                imageLoader = posterLoader,
                                 platformContext = platformContext,
                                 items = section.items,
                                 startIndex = 0,

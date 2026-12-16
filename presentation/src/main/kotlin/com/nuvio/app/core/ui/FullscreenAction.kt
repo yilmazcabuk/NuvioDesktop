@@ -36,6 +36,7 @@ internal fun FullscreenActionButton(
 ) {
     if (!isFullscreenActionSupported) return
 
+    val fullscreen = com.nuvio.app.LocalDesktop.current.desktopAppFullscreen
     val isActive = isFullscreenActionActive()
     val label = stringResource(
         if (isActive) {
@@ -54,7 +55,7 @@ internal fun FullscreenActionButton(
             .clickable(
                 enabled = enabled,
                 role = Role.Button,
-                onClick = ::toggleFullscreenAction,
+                onClick = { toggleFullscreenAction(fullscreen) },
             )
             .semantics {
                 contentDescription = label

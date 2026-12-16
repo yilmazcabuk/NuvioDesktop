@@ -18,12 +18,13 @@ import com.nuvio.app.core.ui.PlatformTouchScrollState
  */
 @Composable
 internal fun Modifier.clickableIncludingFlingStop(onClick: () -> Unit): Modifier {
+    val screenDesktop = com.nuvio.app.LocalDesktop.current
     val latestOnClick by rememberUpdatedState(onClick)
     return clickable(onClick = latestOnClick)
         .pointerInput(Unit) {
             awaitEachGesture {
                 val down = awaitFirstDown(requireUnconsumed = false)
-                if (!down.isConsumed || PlatformTouchScrollState.isDragging) return@awaitEachGesture
+                if (!down.isConsumed || screenDesktop.platformTouchScrollState.isDragging) return@awaitEachGesture
 
                 val slop = viewConfiguration.touchSlop
                 val origin = down.position

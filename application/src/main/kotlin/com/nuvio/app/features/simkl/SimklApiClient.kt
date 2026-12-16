@@ -66,7 +66,7 @@ class SimklApiClient(
     private val engine: SimklHttpEngine,
     private val accessToken: () -> String?,
     private val onUnauthorized: () -> Unit,
-    private val nowEpochMs: () -> Long = SimklPlatformClock::nowEpochMs,
+    private val nowEpochMs: () -> Long = System::currentTimeMillis,
     private val sleep: suspend (Long) -> Unit = { delayMs -> delay(delayMs) },
     private val retryJitterMs: () -> Long = { Random.nextLong(RETRY_JITTER_BOUND_MS + 1L) },
 ) {
@@ -231,6 +231,7 @@ fun simklSyncResponseLogMessage(
 }
 
 class SimklApiWorkflow(
+    private val wallClock: java.time.Clock,
     simklAuthRepositoryRef: Lazy<SimklAuthRepositoryWorkflow>,
     private val addonHttp: AddonHttp,
 ) {
@@ -238,6 +239,7 @@ class SimklApiWorkflow(
 
     val client: SimklApiClient by lazy {
         SimklApiClient(
+            nowEpochMs = wallClock::millis,
             engine = SimklHttpEngine { method, url, headers, body ->
                 addonHttp.httpRequestRaw(
                     method = method,

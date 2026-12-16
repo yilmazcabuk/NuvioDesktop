@@ -1,7 +1,6 @@
 package com.nuvio.app.features.player
 
 import androidx.compose.ui.Modifier
-import com.nuvio.app.TestRemoteServices
 import com.nuvio.app.WindowsAdapters
 import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.details.MetaDetailsUiState
@@ -13,7 +12,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class OriginalAudioPreferenceTest {
-    private val testApp by lazy { WindowsAdapters(::TestRemoteServices) }
+    private val testApp by lazy { WindowsAdapters() }
 
     @Test
     fun tmdbDetailsAvailableBeforePlaybackSelectOriginalAudio() {

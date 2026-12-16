@@ -1,7 +1,5 @@
 package com.nuvio.app
 
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.CompositionLocalProvider
@@ -9,8 +7,10 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
@@ -21,6 +21,7 @@ import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import com.nuvio.app.core.build.AppVersionConfig.PACKAGE_NAME
+import com.nuvio.app.core.deeplink.AppDeepLinkRepository
 import com.nuvio.app.core.deeplink.handleAppUrl
 import com.nuvio.app.core.ui.NuvioTheme
 import com.nuvio.app.core.ui.ProvideDesktopWindowInsets
@@ -58,8 +59,8 @@ fun launchWindowsApplication(args: Array<String>, graph: ApplicationGraph, image
     desktopServices.sentryInitializer.start()
     desktopServices.desktopJnaBootstrap.configure()
     configureDesktopQuickJsLibrary(graph.ports.cache)
-    installDesktopOpenUriHandler(graph.infuseCallbacks, graph::registerTrackingProviders, graph.trackingProviders)
-    handleDesktopLaunchArgs(graph.infuseCallbacks, graph::registerTrackingProviders, graph.trackingProviders, args)
+    installDesktopOpenUriHandler(graph.appDeepLinkRepository, graph.infuseCallbacks, graph::registerTrackingProviders, graph.trackingProviders)
+    handleDesktopLaunchArgs(graph.appDeepLinkRepository, graph.infuseCallbacks, graph::registerTrackingProviders, graph.trackingProviders, args)
     preloadNativePlayerBridgeAsync(desktopServices.nativePlayerBridge)
     // Load cached profile data synchronously so the profile color is available
     // on the very first Compose frame.
@@ -151,6 +152,7 @@ fun launchWindowsApplication(args: Array<String>, graph: ApplicationGraph, image
             }
             DisposableEffect(window, windowState) {
                 val unregisterFullscreenToggle = registerDesktopAppFullscreenToggle(
+                    desktopServices.desktopAppFullscreen,
                     handler = { targetWindow ->
                         if (targetWindow == null || targetWindow === window) {
                             fullscreenController.toggle(window, windowState)
@@ -164,7 +166,7 @@ fun launchWindowsApplication(args: Array<String>, graph: ApplicationGraph, image
                             fullscreenController.isFullscreen(window)
                     },
                 )
-                val uninstallFullscreenShortcuts = installDesktopAppFullscreenShortcuts(window)
+                val uninstallFullscreenShortcuts = installDesktopAppFullscreenShortcuts(desktopServices.desktopAppFullscreen, window)
                 val untrackMaximizedBounds = window.trackMaximizedBoundsForCurrentScreen()
                 onDispose {
                     fullscreenController.dispose(window)
@@ -174,51 +176,53 @@ fun launchWindowsApplication(args: Array<String>, graph: ApplicationGraph, image
                 }
             }
 
-            if (smokePlayerUrl == null) {
-                ClickableHandCursor(window)
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .platformTouchScroll(),
-                ) {
-                    val fullscreen = fullscreenController.isFullscreen(window)
-                    val search = remember(window) { TitleBarSearch() }.takeIf { captionHwnd != null }
-                    ProvideDesktopWindowInsets(
-                        isFullscreen = fullscreen,
-                        windowsTitleBar = captionHwnd != null,
+            WindowDependencies(graph, images, desktopServices) {
+                if (smokePlayerUrl == null) {
+                    ClickableHandCursor(window)
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .platformTouchScroll(desktopServices.platformTouchScrollState),
                     ) {
-                        CompositionLocalProvider(
-                            LocalTitleBarSearch provides search,
-                            LocalLaunchIcon provides appIconState.selected,
-                            LocalAppIconPreview provides ::windowsIconPreview,
+                        val fullscreen = fullscreenController.isFullscreen(window)
+                        val search = remember(window) { TitleBarSearch() }.takeIf { captionHwnd != null }
+                        ProvideDesktopWindowInsets(
+                            isFullscreen = fullscreen,
+                            windowsTitleBar = captionHwnd != null,
                         ) {
-                            WindowsCaptionBackdrop(enabled = captionHwnd != null && !fullscreen) {
-                                MiddleClickAutoscroll { App(graph, images, desktopServices) }
+                            CompositionLocalProvider(
+                                LocalTitleBarSearch provides search,
+                                LocalLaunchIcon provides appIconState.selected,
+                                LocalAppIconPreview provides ::windowsIconPreview,
+                            ) {
+                                WindowsCaptionBackdrop(enabled = captionHwnd != null && !fullscreen) {
+                                    MiddleClickAutoscroll { App() }
+                                }
                             }
                         }
+                        captionHwnd?.let { hwnd ->
+                            if (!fullscreen) WindowsTitleBar(hwnd, windowState, search, closeApplication)
+                        }
                     }
-                    captionHwnd?.let { hwnd ->
-                        if (!fullscreen) WindowsTitleBar(hwnd, windowState, search, closeApplication)
+                } else {
+                    // The player surface reads LocalNuvioPlatformDensity, which only
+                    // NuvioTheme provides — the bare smoke harness must supply it too.
+                    NuvioTheme {
+                        PlatformPlayerSurface(
+                            sourceUrl = smokePlayerUrl,
+                            modifier = Modifier.fillMaxSize(),
+                            onControllerReady = {},
+                            onSnapshot = {},
+                            onError = {},
+                        )
                     }
-                }
-            } else {
-                // The player surface reads LocalNuvioPlatformDensity, which only
-                // NuvioTheme provides — the bare smoke harness must supply it too.
-                NuvioTheme {
-                    PlatformPlayerSurface(
-                        sourceUrl = smokePlayerUrl,
-                        modifier = Modifier.fillMaxSize(),
-                        onControllerReady = {},
-                        onSnapshot = {},
-                        onError = {},
-                    )
                 }
             }
         }
     }
 }
 
-private fun installDesktopOpenUriHandler(infuseCallbacks: InfusePlaybackCallbacks, registerProviders: () -> Unit, trackingProviders: TrackingProviders) {
+private fun installDesktopOpenUriHandler(appDeepLinkRepository: AppDeepLinkRepository, infuseCallbacks: InfusePlaybackCallbacks, registerProviders: () -> Unit, trackingProviders: TrackingProviders) {
     if (!Desktop.isDesktopSupported()) return
     val desktop = runCatching { Desktop.getDesktop() }.getOrNull() ?: return
     if (!desktop.isSupported(Desktop.Action.APP_OPEN_URI)) return
@@ -229,16 +233,16 @@ private fun installDesktopOpenUriHandler(infuseCallbacks: InfusePlaybackCallback
                 ?.toString()
                 ?.trim()
                 ?.takeIf(::isDesktopAppUrl)
-                ?.let({ handleAppUrl(infuseCallbacks, registerProviders, trackingProviders, it) })
+                ?.let({ handleAppUrl(appDeepLinkRepository, infuseCallbacks, registerProviders, trackingProviders, it) })
         }
     }
 }
 
-private fun handleDesktopLaunchArgs(infuseCallbacks: InfusePlaybackCallbacks, registerProviders: () -> Unit, trackingProviders: TrackingProviders, args: Array<String>) {
+private fun handleDesktopLaunchArgs(appDeepLinkRepository: AppDeepLinkRepository, infuseCallbacks: InfusePlaybackCallbacks, registerProviders: () -> Unit, trackingProviders: TrackingProviders, args: Array<String>) {
     args.asSequence()
         .map(String::trim)
         .filter(::isDesktopAppUrl)
-        .forEach({ handleAppUrl(infuseCallbacks, registerProviders, trackingProviders, it) })
+        .forEach({ handleAppUrl(appDeepLinkRepository, infuseCallbacks, registerProviders, trackingProviders, it) })
 }
 
 private fun isDesktopAppUrl(value: String): Boolean =

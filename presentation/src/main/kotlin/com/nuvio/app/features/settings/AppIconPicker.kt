@@ -46,22 +46,22 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.nuvio.app.core.ui.SolarIcons
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.core.ui.NuvioLoadingIndicator
 import com.nuvio.app.core.ui.NuvioModalBottomSheet
 import com.nuvio.app.core.ui.NuvioStatusModal
+import com.nuvio.app.core.ui.SolarIcons
+import com.nuvio.app.core.ui.SurfaceEdge
 import com.nuvio.app.core.ui.dismissNuvioBottomSheet
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.core.ui.platformTouchScroll
-import com.nuvio.app.core.ui.SurfaceEdge
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.action_cancel
 import nuvio.composeapp.generated.resources.action_ok
+import nuvio.composeapp.generated.resources.settings_appearance_app_icon_change_failed
 import nuvio.composeapp.generated.resources.settings_appearance_app_icon_confirmation_message
 import nuvio.composeapp.generated.resources.settings_appearance_app_icon_confirmation_title
-import nuvio.composeapp.generated.resources.settings_appearance_app_icon_change_failed
 import nuvio.composeapp.generated.resources.settings_appearance_app_icon_sheet_title
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
@@ -154,8 +154,9 @@ private fun AppIconPickerDialog(
     onSelected: (AppIconOption) -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val screenDesktop = com.nuvio.app.LocalDesktop.current
     val tokens = MaterialTheme.nuvio
-    BasicAlertDialog(onDismissRequest = onDismiss, modifier = Modifier.platformTouchScroll()) {
+    BasicAlertDialog(onDismissRequest = onDismiss, modifier = Modifier.platformTouchScroll(screenDesktop.platformTouchScrollState)) {
         Surface(
             modifier = Modifier
                 .fillMaxWidth()

@@ -67,8 +67,21 @@ class ExternalPlayerPlatform(
         ExternalPlayerIntentResult.NotConfigured -> ExternalPlayerOpenResult.NotConfigured
         ExternalPlayerIntentResult.Failed -> ExternalPlayerOpenResult.Failed
         is ExternalPlayerIntentResult.Success -> {
-            val process = launchExternalPlayer(addonEventDispatcherRef.value, profileRepositoryRef.value, trackingScrobbleCoordinatorRef.value, watchProgressRepositoryRef.value, intent.intent) { result ->
-                result?.let { recordExternalPlaybackProgress(addonEventDispatcherRef.value, profileRepositoryRef.value, trackingScrobbleCoordinatorRef.value, watchProgressRepositoryRef.value, it, null) }
+            val process = launchExternalPlayer(
+                addonEventDispatcherRef.value,
+                profileRepositoryRef.value,
+                trackingScrobbleCoordinatorRef.value,
+                watchProgressRepositoryRef.value,
+                intent.intent,
+            ) { result ->
+                result?.let { recordExternalPlaybackProgress(
+                    addonEventDispatcherRef.value,
+                    profileRepositoryRef.value,
+                    trackingScrobbleCoordinatorRef.value,
+                    watchProgressRepositoryRef.value,
+                    it,
+                    null,
+                ) }
             }
             if (process != null) ExternalPlayerOpenResult.Opened else ExternalPlayerOpenResult.Failed
         }

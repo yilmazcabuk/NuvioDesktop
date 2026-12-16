@@ -10,7 +10,7 @@ import kotlin.test.assertEquals
 import kotlinx.coroutines.test.runTest
 
 class OpenPreviewNavigationTest {
-    private val testApp by lazy { WindowsAdapters(::TestRemoteServices) }
+    private val testApp by lazy { WindowsAdapters() }
 
     private val ironMan = DetailRoute(type = "movie", id = "tt0371746", title = "Iron Man")
 
@@ -19,7 +19,7 @@ class OpenPreviewNavigationTest {
         val backStack = NavBackStack<NavKey>(ironMan)
         val navigator = NuvioNavigator(backStack)
 
-        navigator.openPreview(testApp.graph.serverCatalog, MetaPreview(id = "tt0371746", type = "movie", name = "Iron Man"))
+        navigator.openPreview(testApp.desktopServices.catalogLaunchStore, testApp.graph.serverCatalog, MetaPreview(id = "tt0371746", type = "movie", name = "Iron Man"))
 
         assertEquals(listOf<NavKey>(ironMan), backStack.toList())
     }
@@ -30,7 +30,7 @@ class OpenPreviewNavigationTest {
         val backStack = NavBackStack<NavKey>(previous, ironMan)
         val navigator = NuvioNavigator(backStack)
 
-        navigator.openPreview(testApp.graph.serverCatalog, MetaPreview(id = "tt0371746", type = "movie", name = "Iron Man"))
+        navigator.openPreview(testApp.desktopServices.catalogLaunchStore, testApp.graph.serverCatalog, MetaPreview(id = "tt0371746", type = "movie", name = "Iron Man"))
         navigator.popBackStack(expectedRoute = ironMan)
 
         assertEquals(listOf<NavKey>(previous), backStack.toList())
@@ -44,6 +44,7 @@ class OpenPreviewNavigationTest {
         val navigator = NuvioNavigator(backStack)
 
         navigator.openMeta(
+            testApp.desktopServices.catalogLaunchStore,
             testApp.graph.serverCatalog,
             testApp.graph.tmdbService,
             MetaPreview(id = "tmdb:1726", type = "movie", name = "Iron Man"),
@@ -61,6 +62,7 @@ class OpenPreviewNavigationTest {
         val navigator = NuvioNavigator(backStack)
 
         navigator.openMeta(
+            testApp.desktopServices.catalogLaunchStore,
             testApp.graph.serverCatalog,
             testApp.graph.tmdbService,
             MetaPreview(id = "tmdb:1726", type = "movie", name = "Iron Man"),
@@ -76,6 +78,7 @@ class OpenPreviewNavigationTest {
         val navigator = NuvioNavigator(backStack)
 
         navigator.openMeta(
+            testApp.desktopServices.catalogLaunchStore,
             testApp.graph.serverCatalog,
             testApp.graph.tmdbService,
             MetaPreview(id = "tmdb:10138", type = "movie", name = "Iron Man 2"),
@@ -93,7 +96,7 @@ class OpenPreviewNavigationTest {
         val backStack = NavBackStack<NavKey>(ironMan)
         val navigator = NuvioNavigator(backStack)
 
-        navigator.openPreview(testApp.graph.serverCatalog, MetaPreview(id = "tt1228705", type = "movie", name = "Iron Man 2"))
+        navigator.openPreview(testApp.desktopServices.catalogLaunchStore, testApp.graph.serverCatalog, MetaPreview(id = "tt1228705", type = "movie", name = "Iron Man 2"))
 
         assertEquals(
             listOf<NavKey>(ironMan, DetailRoute(type = "movie", id = "tt1228705", title = "Iron Man 2")),

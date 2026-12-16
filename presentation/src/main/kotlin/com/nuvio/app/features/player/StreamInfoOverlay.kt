@@ -60,6 +60,7 @@ internal fun StreamInfoOverlay(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (!addonLogo.isNullOrBlank()) {
                         AsyncImage(
+                            imageLoader = com.nuvio.app.LocalImageLoader.current,
                             model = addonLogo,
                             contentDescription = addonName,
                             contentScale = ContentScale.Fit,

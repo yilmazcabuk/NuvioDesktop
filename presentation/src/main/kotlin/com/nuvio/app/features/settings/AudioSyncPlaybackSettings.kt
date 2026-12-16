@@ -1,13 +1,13 @@
 package com.nuvio.app.features.settings
 
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -51,7 +51,7 @@ internal fun AudioSyncPlaybackSettingsRows(
         graph.autoSyncPreferencesRepository.ensureLoaded()
         graph.autoSyncPreferencesRepository.preferredSubtitleAutoSyncOnStart
     }.collectAsStateWithLifecycle()
-    val fallbackOn by AudioSyncSettings.fallbackEnabled.collectAsStateWithLifecycle()
+    val fallbackOn by graph.audioSyncSettings.fallbackEnabled.collectAsStateWithLifecycle()
     var showSamplingDialog by remember { mutableStateOf(false) }
 
     SettingsSwitchRow(
@@ -60,11 +60,11 @@ internal fun AudioSyncPlaybackSettingsRows(
         checked = fallbackOn,
         enabled = enabled && autoSyncOn,
         isTablet = isTablet,
-        onCheckedChange = AudioSyncSettings::setFallbackEnabled,
+        onCheckedChange = graph.audioSyncSettings::setFallbackEnabled,
     )
     if (autoSyncOn && fallbackOn) {
-        val model by SubtitleSyncStatus.speechModel.collectAsStateWithLifecycle()
-        val storedSampling by AudioSyncSettings.samplingMode.collectAsStateWithLifecycle()
+        val model by graph.subtitleSyncStatus.speechModel.collectAsStateWithLifecycle()
+        val storedSampling by graph.audioSyncSettings.samplingMode.collectAsStateWithLifecycle()
         val sampling = if (storedSampling == AudioSamplingMode.OFF) AudioSamplingMode.LOW else storedSampling
         SettingsGroupDivider(isTablet = isTablet)
         SettingsNavigationRow(
@@ -92,8 +92,8 @@ internal fun AudioSyncPlaybackSettingsRows(
                 )
             },
             onClick = {
-                if (model.downloaded) SubtitleSyncStatus.modelActions?.delete()
-                else SubtitleSyncStatus.modelActions?.download()
+                if (model.downloaded) graph.subtitleSyncStatus.modelActions?.delete()
+                else graph.subtitleSyncStatus.modelActions?.download()
             },
         )
         SettingsGroupDivider(isTablet = isTablet)
@@ -111,7 +111,7 @@ internal fun AudioSyncPlaybackSettingsRows(
             AudioSamplingModeDialog(
                 selectedMode = sampling,
                 onModeSelected = { mode ->
-                    AudioSyncSettings.setSamplingMode(mode)
+                    graph.audioSyncSettings.setSamplingMode(mode)
                     showSamplingDialog = false
                 },
                 onDismiss = { showSamplingDialog = false },

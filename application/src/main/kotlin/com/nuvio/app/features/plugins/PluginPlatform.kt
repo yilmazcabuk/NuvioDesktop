@@ -26,5 +26,3 @@ fun currentPluginPlatformTags(): Set<String> {
         osTag?.let(::add)
     }
 }
-
-fun currentEpochMillis(): Long = System.currentTimeMillis()

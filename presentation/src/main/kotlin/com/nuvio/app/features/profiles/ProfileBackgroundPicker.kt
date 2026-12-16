@@ -86,6 +86,7 @@ internal fun ProfileBackgroundPicker(
             ) {
                 val context = LocalPlatformContext.current
                 AsyncImage(
+                    imageLoader = com.nuvio.app.LocalImageLoader.current,
                     model = ImageRequest.Builder(context)
                         .data(imageUrl)
                         .memoryCacheKey("custom-profile-background-$imageUrl")
@@ -106,6 +107,7 @@ internal fun ProfileBackgroundPicker(
                 onClick = { onSelectionChange(background.id, null) },
             ) {
                 AsyncImage(
+                    imageLoader = com.nuvio.app.LocalImageLoader.current,
                     model = background.landscapeImageBytes,
                     contentDescription = background.displayName,
                     modifier = Modifier.fillMaxSize(),

@@ -21,6 +21,7 @@ private val INLINE_SPOILER_TAG_REGEX = Regex("\\[/?spoiler\\]", RegexOption.IGNO
 private val commentsJson = Json { ignoreUnknownKeys = true }
 
 class TraktCommentsRepositoryWorkflow(
+    private val wallClock: java.time.Clock,
     traktAuthRepositoryRef: Lazy<TraktAuthRepositoryWorkflow>,
     private val messages: Messages,
     private val addonHttp: AddonHttp,
@@ -57,7 +58,7 @@ class TraktCommentsRepositoryWorkflow(
                 val cached = cache[cacheKey]
                 if (
                     cached != null &&
-                    currentTimeMillis() - cached.updatedAtMs <= COMMENTS_CACHE_TTL_MS &&
+                    wallClock.millis() - cached.updatedAtMs <= COMMENTS_CACHE_TTL_MS &&
                     cached.pages.containsKey(page)
                 ) {
                     return TraktCommentsPage(
@@ -115,7 +116,7 @@ class TraktCommentsRepositoryWorkflow(
                 pages = (cached?.pages.orEmpty()) + (page to selected),
                 pageCount = pageCount,
                 itemCount = itemCount,
-                updatedAtMs = currentTimeMillis(),
+                updatedAtMs = wallClock.millis(),
             )
         }
 
@@ -249,5 +250,3 @@ private fun toReviewModel(messages: Messages, dto: TraktCommentDto): TraktCommen
         updatedAt = dto.updatedAt,
     )
 }
-
-private fun currentTimeMillis(): Long = TraktPlatformClock.nowEpochMs()

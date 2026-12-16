@@ -26,6 +26,7 @@ import kotlinx.coroutines.launch
  * bundled WAV files are unavailable (e.g. an unpackaged run), small PCM variants are synthesised.
  */
 class DesktopControllerSound(
+    private val controllerSoundPlayerRef: Lazy<ControllerSoundPlayer>,
     private val controllerSoundSettingsRef: Lazy<ControllerSoundSettingsWorkflow>,
 ) : ControllerSoundPlayer.Backend {
     private val scope = CoroutineScope(Dispatchers.IO.limitedParallelism(1))
@@ -45,12 +46,12 @@ class DesktopControllerSound(
 
     fun install() {
         controllerSoundSettingsRef.value.ensureLoaded()
-        ControllerSoundPlayer.backend = this
+        controllerSoundPlayerRef.value.backend = this
         scope.launch { initClips() }
     }
 
     fun uninstall() {
-        if (ControllerSoundPlayer.backend === this) ControllerSoundPlayer.backend = null
+        if (controllerSoundPlayerRef.value.backend === this) controllerSoundPlayerRef.value.backend = null
     }
 
     private fun initClips() {

@@ -71,7 +71,7 @@ fun traktWatchedRetryDelayMs(attempt: Int, retryAfterSeconds: String?): Long =
         ?.coerceAtMost(TRAKT_WATCHED_MAX_RETRY_DELAY_MS)
         ?: (1_000L shl attempt.coerceIn(0, 5)).coerceAtMost(TRAKT_WATCHED_MAX_RETRY_DELAY_MS)
 
-internal fun watchedSnapshotStore(http: AddonHttp): TraktWatchedShowSnapshotStore {
+internal fun watchedSnapshotStore(http: AddonHttp, clock: java.time.Clock): TraktWatchedShowSnapshotStore {
     val engine = TraktWatchedHttpEngine { url, headers, maxResponseBodyBytes ->
         http.httpRequestRaw(
             method = "GET",
@@ -81,12 +81,12 @@ internal fun watchedSnapshotStore(http: AddonHttp): TraktWatchedShowSnapshotStor
             maxResponseBodyBytes = maxResponseBodyBytes,
         )
     }
-    return TraktWatchedShowSnapshotStore(TraktWatchedPageClient(engine))
+    return TraktWatchedShowSnapshotStore(TraktWatchedPageClient(engine), clock::millis)
 }
 
 class TraktWatchedShowSnapshotStore(
     private val pageClient: TraktWatchedPageClient,
-    private val nowEpochMs: () -> Long = TraktPlatformClock::nowEpochMs,
+    private val nowEpochMs: () -> Long = System::currentTimeMillis,
     private val cacheTtlMs: Long = WATCHED_SHOW_SNAPSHOT_CACHE_TTL_MS,
 ) {
     private val json = Json {

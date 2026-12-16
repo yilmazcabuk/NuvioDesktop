@@ -1,6 +1,5 @@
 package com.nuvio.app.features.p2p
 
-import com.nuvio.app.TestRemoteServices
 import com.nuvio.app.WindowsAdapters
 import com.nuvio.app.features.player.desktop.DesktopHostOs
 import com.nuvio.engine.NuvioEngineRuntime
@@ -21,7 +20,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 
 class DesktopEngineTest {
-    private val testApp by lazy { WindowsAdapters(::TestRemoteServices) }
+    private val testApp by lazy { WindowsAdapters() }
 
     @Test
     fun appOwnedRoutesDisableAutomaticInactivityExpiry() {

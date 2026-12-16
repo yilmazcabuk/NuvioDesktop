@@ -1,7 +1,5 @@
 package com.nuvio.app.core.ui
 
-import com.nuvio.app.setWindowContent
-
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
@@ -21,19 +19,22 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.rightClick
 import androidx.compose.ui.unit.dp
+import com.nuvio.app.setWindowContent
 import dev.chrisbanes.haze.HazeState
-import org.junit.Rule
 import kotlin.test.Test
 import kotlin.test.assertTrue
+import org.junit.Rule
 
 class PosterZoomActionOverlayTest {
+    private val testApp by lazy { com.nuvio.app.WindowsAdapters() }
+
     @get:Rule
     val compose = createComposeRule()
 
     @Test
     fun wideRowCardIsLiftedWithoutStretching() {
         var anchor by mutableStateOf<PosterZoomAnchor?>(null)
-        compose.setWindowContent() {
+        compose.setWindowContent(testApp) {
             Box(Modifier.size(900.dp, 600.dp).testTag("root")) {
                 Box(
                     modifier = Modifier
@@ -41,7 +42,7 @@ class PosterZoomActionOverlayTest {
                         .height(100.dp)
                         .posterCardClickable(
                             onClick = {},
-                            onLongClick = { anchor = PosterZoomAnchorHolder.consume() },
+                            onLongClick = { anchor = testApp.desktopServices.posterZoomAnchorHolder.consume() },
                             hoverScaleEnabled = false,
                         )
                         .testTag("card"),

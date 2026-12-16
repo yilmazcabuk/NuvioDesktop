@@ -129,11 +129,25 @@ private suspend fun resolveSkipSegmentsJson(
             when {
                 videoId.startsWith("mal:") -> {
                     val malId = videoId.removePrefix("mal:").substringBefore(':')
-                    skipIntroRepository.getSkipIntervalsForMal(malId, ep, requireSkipIntroEnabled = false, imdbId = imdbFromContent, imdbSeason = season, imdbEpisode = episode)
+                    skipIntroRepository.getSkipIntervalsForMal(
+                        malId,
+                        ep,
+                        requireSkipIntroEnabled = false,
+                        imdbId = imdbFromContent,
+                        imdbSeason = season,
+                        imdbEpisode = episode,
+                    )
                 }
                 videoId.startsWith("kitsu:") -> {
                     val kitsuId = videoId.removePrefix("kitsu:").substringBefore(':')
-                    skipIntroRepository.getSkipIntervalsForKitsu(kitsuId, ep, requireSkipIntroEnabled = false, imdbId = imdbFromContent, imdbSeason = season, imdbEpisode = episode)
+                    skipIntroRepository.getSkipIntervalsForKitsu(
+                        kitsuId,
+                        ep,
+                        requireSkipIntroEnabled = false,
+                        imdbId = imdbFromContent,
+                        imdbSeason = season,
+                        imdbEpisode = episode,
+                    )
                 }
                 else -> {
                     val imdbId = videoId.substringBefore(':').takeIf { it.startsWith("tt") } ?: return@withTimeoutOrNull null

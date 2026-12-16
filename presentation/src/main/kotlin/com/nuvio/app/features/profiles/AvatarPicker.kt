@@ -85,6 +85,7 @@ private fun AvatarChoiceItem(
         contentAlignment = Alignment.Center,
     ) {
         AsyncImage(
+            imageLoader = com.nuvio.app.LocalImageLoader.current,
             model = avatarImageUrl(screenGraph.serverConfigurationRepository, avatar),
             contentDescription = avatar.displayName,
             modifier = Modifier.fillMaxSize().clip(CircleShape),

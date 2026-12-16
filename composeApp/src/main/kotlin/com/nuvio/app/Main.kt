@@ -7,6 +7,6 @@ import com.nuvio.app.features.servers.silo.SiloArtworkInterceptor
 fun main(args: Array<String>) {
     val runtime = WindowsAdapters()
     val servers = lazy { runtime.graph.serverRepository }
-    val images = ImageServices(DesktopImageNetworkClient, listOf(PlexArtworkInterceptor(servers), SiloArtworkInterceptor(servers)))
+    val images = ImageServices(DesktopImageNetworkClient(), listOf(PlexArtworkInterceptor(servers), SiloArtworkInterceptor(servers)))
     launchWindowsApplication(args, runtime.graph, images, runtime.desktopServices)
 }

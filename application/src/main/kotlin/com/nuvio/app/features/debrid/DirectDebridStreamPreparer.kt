@@ -6,12 +6,12 @@ import com.nuvio.app.features.streams.AddonStreamGroup
 import com.nuvio.app.features.streams.StreamAutoPlayMode
 import com.nuvio.app.features.streams.StreamAutoPlaySelectorWorkflow
 import com.nuvio.app.features.streams.StreamItem
-import com.nuvio.app.features.streams.epochMs
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 class DirectDebridStreamPreparerWorkflow(
+    private val wallClock: java.time.Clock,
     debridSettingsRepositoryRef: Lazy<DebridSettingsRepositoryWorkflow>,
     directDebridPlaybackResolverRef: Lazy<DirectDebridPlaybackResolverWorkflow>,
     streamAutoPlaySelectorRef: Lazy<StreamAutoPlaySelectorWorkflow>,
@@ -150,7 +150,7 @@ class DirectDebridStreamPreparerWorkflow(
     }
 
     private suspend fun consumeBackgroundBudget(): Boolean {
-        val now = epochMs()
+        val now = wallClock.millis()
         return budgetMutex.withLock {
             minuteStarts.removeOlderThan(now - BACKGROUND_PREPARES_PER_MINUTE_WINDOW_MS)
             hourStarts.removeOlderThan(now - BACKGROUND_PREPARES_PER_HOUR_WINDOW_MS)

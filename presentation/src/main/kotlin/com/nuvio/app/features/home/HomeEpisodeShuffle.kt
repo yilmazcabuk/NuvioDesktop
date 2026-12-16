@@ -1,11 +1,11 @@
 package com.nuvio.app.features.home
 
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.core.ui.ScreenActivityEffect
 import com.nuvio.app.features.details.MetaDetails
@@ -17,7 +17,6 @@ import com.nuvio.app.features.shuffle.shuffleEpisodeProgress
 import com.nuvio.app.features.shuffle.watchedShuffleEpisodes
 import com.nuvio.app.features.watching.application.WatchingStateWorkflow
 import com.nuvio.app.features.watchprogress.ContinueWatchingItem
-import com.nuvio.app.features.watchprogress.WatchProgressClock
 import com.nuvio.app.features.watchprogress.WatchProgressEntry
 import com.nuvio.app.features.watchprogress.buildContinueWatchingEpisodeSubtitle
 import com.nuvio.app.features.watchprogress.toContinueWatchingItem
@@ -39,7 +38,7 @@ internal fun rememberShuffleHomeItems(
         graph.episodeShuffleRepository.ensureLoaded()
         graph.episodeShuffleRepository.uiState
     }.collectAsStateWithLifecycle()
-    var visit by remember(profileId) { mutableStateOf(WatchProgressClock.nowEpochMs()) }
+    var visit by remember(profileId) { mutableStateOf(graph.clock.millis()) }
     var wasInactive by remember(profileId) { mutableStateOf(false) }
     ScreenActivityEffect(profileId) { active ->
         if (active && wasInactive) visit += 1

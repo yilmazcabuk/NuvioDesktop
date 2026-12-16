@@ -23,6 +23,7 @@ import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.getString
 
 class AppUpdaterController internal constructor(
+    private val nuvioToastControllerRef: Lazy<NuvioToastController>,
     private val updateInstaller: UpdateInstaller,
     private val releaseFactory: (AppUpdateReleaseSource) -> ReleaseRepository,
     private val updatePreferences: UpdatePreferences,
@@ -67,7 +68,7 @@ class AppUpdaterController internal constructor(
         if (!AppFeaturePolicy.inAppUpdaterEnabled || !updateInstaller.isSupported) {
             if (showNoUpdateFeedback) {
                 scope.launch {
-                    NuvioToastController.show(getString(Res.string.updates_not_available))
+                    nuvioToastControllerRef.value.show(getString(Res.string.updates_not_available))
                 }
             }
             return
@@ -96,7 +97,7 @@ class AppUpdaterController internal constructor(
                     state.checked(update, updateInstaller.currentVersionName, ignoredTag, force)
                 }
                 if (showNoUpdateFeedback && !checked.isUpdateAvailable) {
-                    NuvioToastController.show(noUpdateMessage(channel))
+                    nuvioToastControllerRef.value.show(noUpdateMessage(channel))
                 }
             }.onFailure { error ->
                 val message = when (error) {
@@ -119,7 +120,7 @@ class AppUpdaterController internal constructor(
                 }
 
                 if (showNoUpdateFeedback) {
-                    NuvioToastController.show(message)
+                    nuvioToastControllerRef.value.show(message)
                 }
             }
         }
@@ -304,7 +305,13 @@ class AppUpdaterController internal constructor(
 fun rememberAppUpdaterController(): AppUpdaterController {
     val screenGraph = com.nuvio.app.LocalGraph.current
     val scope = rememberCoroutineScope()
-    return remember(scope) { AppUpdaterController(screenGraph.ports.installer, screenGraph.ports::releases, screenGraph.updatePreferences, scope) }
+    return remember(scope) { AppUpdaterController(
+        lazy { screenGraph.nuvioToastController },
+        screenGraph.ports.installer,
+        screenGraph.ports::releases,
+        screenGraph.updatePreferences,
+        scope,
+    ) }
 }
 
 internal fun formatFileSize(messages: Messages, sizeBytes: Long): String {

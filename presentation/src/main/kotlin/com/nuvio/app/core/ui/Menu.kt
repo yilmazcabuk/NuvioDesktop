@@ -37,11 +37,12 @@ fun Menu(
     offset: DpOffset = DpOffset(NuvioTokens.Space.none, NuvioTokens.Space.s6),
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val screenDesktop = com.nuvio.app.LocalDesktop.current
     val tokens = MaterialTheme.nuvio
     DropdownMenu(
         expanded = expanded,
         onDismissRequest = onDismissRequest,
-        modifier = modifier.platformTouchScroll().widthIn(min = MenuMinWidth),
+        modifier = modifier.platformTouchScroll(screenDesktop.platformTouchScrollState).widthIn(min = MenuMinWidth),
         offset = offset,
         shape = MenuShape,
         containerColor = tokens.colors.surfacePopover,

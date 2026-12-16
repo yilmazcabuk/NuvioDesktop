@@ -1,7 +1,5 @@
 package com.nuvio.app
 
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.core.tween
@@ -19,6 +17,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -26,6 +25,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -197,7 +197,17 @@ internal fun MainAppContent(
             posterTransitionEnabled && onNavigate == null
         val routeDisposalDecorator = remember {
             RouteDisposalNavEntryDecorator<NavKey> { key ->
-                if (key is AppRoute) disposeRoute(graph.catalogRepository, graph.collectionEditorRepository, graph.folderDetailRepository, graph.resumePromptRepository, graph.streamsRepository, key)
+                if (key is AppRoute) disposeRouteResources(
+                    screenDesktop.catalogLaunchStore,
+                    graph.playerLaunchStore,
+                    graph.streamLaunchStore,
+                    graph.catalogRepository,
+                    graph.collectionEditorRepository,
+                    graph.folderDetailRepository,
+                    graph.resumePromptRepository,
+                    graph.streamsRepository,
+                    key,
+                )
             }
         }
         val navController = remember(navBackStack, onNavigate, onGoBack, onReplace, posterNavigationEnabled) {
@@ -225,7 +235,7 @@ internal fun MainAppContent(
 
         LaunchedEffect(ownsAppRuntime) {
             if (!ownsAppRuntime) return@LaunchedEffect
-            warmProfileBoundRepositories(graph.addonRepository, graph.collectionRepository, graph.collectionSyncService, graph.continueWatchingEnrichmentCache, graph.continueWatchingPreferencesRepository, graph.downloadsRepository, graph.episodeReleaseNotificationsRepository, graph.homeCatalogSettingsRepository, graph.libraryRepository, graph.p2pSettingsRepository, graph.playerSettingsRepository, graph.profileRepository, graph.profileSettingsSync, graph.traktAuthRepository, graph.traktSettingsRepository, graph.watchProgressRepository, graph.watchedRepository)
+            graph.profileStartup.warm()
         }
         val currentRoute = navBackStack.lastOrNull() as? AppRoute
         var registeredPlayerSystemBack by remember {
@@ -280,7 +290,7 @@ internal fun MainAppContent(
         val openPosterActions: (PosterActionTarget) -> Unit = { target ->
             hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
             focusManager.clearFocus(force = true)
-            selectedPosterAnchor = PosterZoomAnchorHolder.consume()
+            selectedPosterAnchor = screenDesktop.posterZoomAnchorHolder.consume()
             coroutineScope.launch {
                 withFrameNanos { }
                 selectedPosterActionTarget = target
@@ -412,7 +422,7 @@ internal fun MainAppContent(
         val topRoute = navBackStack.lastOrNull()
         if (topRoute is PlayerRoute) return@LaunchedEffect
         val detailTitle = (topRoute as? DetailRoute)?.title
-        AppPresenceState.publish(
+        graph.appPresenceState.publish(
             if (!detailTitle.isNullOrBlank()) {
                 PresenceSnapshot.Details(detailTitle)
             } else {
@@ -465,11 +475,11 @@ internal fun MainAppContent(
 
         when (condition) {
             NetworkCondition.NoInternet -> {
-                NuvioToastController.show(getString(Res.string.network_no_internet_connection))
+                graph.nuvioToastController.show(getString(Res.string.network_no_internet_connection))
             }
 
             NetworkCondition.ServersUnreachable -> {
-                NuvioToastController.show(getString(Res.string.network_cannot_reach_servers))
+                graph.nuvioToastController.show(getString(Res.string.network_cannot_reach_servers))
             }
 
             NetworkCondition.Online -> {
@@ -478,7 +488,7 @@ internal fun MainAppContent(
                     previousConditionName == NetworkCondition.ServersUnreachable.name
                 ) {
                     graph.memberAccessRepository.refresh()
-                    NuvioToastController.show(getString(Res.string.network_back_online))
+                    graph.nuvioToastController.show(getString(Res.string.network_back_online))
                 }
             }
 
@@ -610,7 +620,14 @@ internal fun MainAppContent(
         if (result != null) {
             val fallbackSession = lastExternalPlayerLaunch?.externalPlaybackSession()
             coroutineScope.launch {
-                recordExternalPlaybackProgress(graph.addonEventDispatcher, graph.profileRepository, graph.trackingScrobbleCoordinator, graph.watchProgressRepository, result, fallbackSession)
+                recordExternalPlaybackProgress(
+                    graph.addonEventDispatcher,
+                    graph.profileRepository,
+                    graph.trackingScrobbleCoordinator,
+                    graph.watchProgressRepository,
+                    result,
+                    fallbackSession,
+                )
                 result.callbackId?.let(graph.infuseCallbacks::consume)
             }
         }
@@ -647,7 +664,7 @@ internal fun MainAppContent(
 
         LaunchedEffect(navController) {
             if (!ownsAppRuntime) return@LaunchedEffect
-            AppDeepLinkRepository.pendingDeepLink.collectLatest { deepLink ->
+            graph.appDeepLinkRepository.pendingDeepLink.collectLatest { deepLink ->
                 when (deepLink) {
                     is AppDeepLink.Meta -> {
                         activateTab(AppScreenTab.Home)
@@ -663,7 +680,7 @@ internal fun MainAppContent(
                         ) {
                             launchSingleTop = true
                         }
-                        AppDeepLinkRepository.markConsumed(deepLink)
+                        graph.appDeepLinkRepository.markConsumed(deepLink)
                     }
 
                     is AppDeepLink.AddonInstall -> {
@@ -671,11 +688,11 @@ internal fun MainAppContent(
                         navController.navigate(AddonsSettingsRoute(addonsSettingsTitle)) {
                             launchSingleTop = true
                         }
-                        NuvioToastController.show(getString(Res.string.addons_modal_checking_title))
+                        graph.nuvioToastController.show(getString(Res.string.addons_modal_checking_title))
                         graph.addonRepository.initialize()
                         when (val result = graph.addonRepository.addAddon(deepLink.manifestUrl)) {
                             is AddAddonResult.Success -> {
-                                NuvioToastController.show(
+                                graph.nuvioToastController.show(
                                     getString(Res.string.addons_modal_success_message, result.manifest.name),
                                 )
                             }
@@ -685,10 +702,10 @@ internal fun MainAppContent(
                             }
 
                             is AddAddonResult.Error -> {
-                                NuvioToastController.show(result.message)
+                                graph.nuvioToastController.show(result.message)
                             }
                         }
-                        AppDeepLinkRepository.markConsumed(deepLink)
+                        graph.appDeepLinkRepository.markConsumed(deepLink)
                     }
 
                     AppDeepLink.Downloads -> {
@@ -698,7 +715,7 @@ internal fun MainAppContent(
                                 launchSingleTop = true
                             }
                         }
-                        AppDeepLinkRepository.markConsumed(deepLink)
+                        graph.appDeepLinkRepository.markConsumed(deepLink)
                     }
 
                     is AppDeepLink.Party -> {
@@ -706,7 +723,7 @@ internal fun MainAppContent(
                         navController.navigate(PartyRoute(code = deepLink.code, title = watchPartyTitle)) {
                             launchSingleTop = true
                         }
-                        AppDeepLinkRepository.markConsumed(deepLink)
+                        graph.appDeepLinkRepository.markConsumed(deepLink)
                     }
 
                     null -> Unit
@@ -756,16 +773,16 @@ internal fun MainAppContent(
                 is ExternalPlayerIntentResult.Success -> {
                     val launched = launchExternalPlayer(intentResult)
                     if (!launched) {
-                        NuvioToastController.show(externalPlayerFailedText)
+                        graph.nuvioToastController.show(externalPlayerFailedText)
                     }
                     launched
                 }
                 ExternalPlayerIntentResult.NotConfigured -> {
-                    NuvioToastController.show(externalPlayerNotConfiguredText)
+                    graph.nuvioToastController.show(externalPlayerNotConfiguredText)
                     false
                 }
                 ExternalPlayerIntentResult.Failed -> {
-                    NuvioToastController.show(externalPlayerFailedText)
+                    graph.nuvioToastController.show(externalPlayerFailedText)
                     false
                 }
             }.also { launched ->
@@ -811,7 +828,7 @@ internal fun MainAppContent(
                 coroutineScope.launch { openExternalPlayback(playerLaunch) }
                 return
             }
-            val launchId = PlayerLaunchStore.put(playerLaunch)
+            val launchId = graph.playerLaunchStore.put(playerLaunch)
             navController.navigate(PlayerRoute(launchId = launchId, title = playerLaunch.title))
         }
 
@@ -820,7 +837,7 @@ internal fun MainAppContent(
                 uriHandler.openUri(url)
             }.isSuccess
             if (!opened) {
-                NuvioToastController.show(failedOpenBrowserText)
+                graph.nuvioToastController.show(failedOpenBrowserText)
             }
             return opened
         }
@@ -862,7 +879,7 @@ internal fun MainAppContent(
                         openExternalPlayback(playerLaunch)
                         true
                     } else {
-                        val launchId = PlayerLaunchStore.put(playerLaunch)
+                        val launchId = graph.playerLaunchStore.put(playerLaunch)
                         navController.navigate(PlayerRoute(launchId = launchId, title = playerLaunch.title))
                         true
                     }
@@ -933,18 +950,25 @@ internal fun MainAppContent(
                         coroutineScope.launch { openExternalPlayback(playerLaunch) }
                         return
                     }
-                    val launchId = PlayerLaunchStore.put(playerLaunch)
+                    val launchId = graph.playerLaunchStore.put(playerLaunch)
                     navController.navigate(PlayerRoute(launchId = launchId, title = playerLaunch.title))
                     return
                 }
             }
 
-            if (!PlaybackAvailability.current(graph.addonRepository, graph.downloadsRepository, graph.metaDetailsRepository, graph.pluginRepository, graph.serverStreams, graph.usenetRepository).canStream(type, videoId)) {
-                NuvioToastController.show(playbackUnavailableMessage)
+            if (!PlaybackAvailability.current(
+                graph.addonRepository,
+                graph.downloadsRepository,
+                graph.metaDetailsRepository,
+                graph.pluginRepository,
+                graph.serverStreams,
+                graph.usenetRepository,
+            ).canStream(type, videoId)) {
+                graph.nuvioToastController.show(playbackUnavailableMessage)
                 return
             }
 
-            val streamLaunchId = StreamLaunchStore.put(
+            val streamLaunchId = graph.streamLaunchStore.put(
                 StreamLaunch(
                     profileId = activePlaybackProfileId,
                     type = type,
@@ -1046,12 +1070,12 @@ internal fun MainAppContent(
         LaunchedEffect(Unit) {
             if (!ownsAppRuntime) return@LaunchedEffect
             graph.partyRepository.events.collect { event ->
-                NuvioToastController.show(event.message())
+                graph.nuvioToastController.show(event.message())
             }
         }
 
         val onCatalogClick: (HomeCatalogSection) -> Unit = { section ->
-            val launchId = CatalogLaunchStore.put(
+            val launchId = screenDesktop.catalogLaunchStore.put(
                 CatalogLaunch(
                     title = section.title,
                     subtitle = section.subtitle,
@@ -1078,7 +1102,7 @@ internal fun MainAppContent(
 
         val onLibrarySectionViewAllClick: (LibrarySection, LibrarySortOption) -> Unit = { section, sortOption ->
             val sectionTitle = resolveLibrarySectionTitle(section.type, section.displayTitle)
-            val launchId = CatalogLaunchStore.put(
+            val launchId = screenDesktop.catalogLaunchStore.put(
                 CatalogLaunch(
                     title = sectionTitle,
                     subtitle = librarySectionSubtitle,
@@ -1130,17 +1154,17 @@ internal fun MainAppContent(
                                 startFromBeginning = startFromBeginning,
                             )
                             if (!launched) {
-                                NuvioToastController.show(cloudLibraryPlayFailedText)
+                                graph.nuvioToastController.show(cloudLibraryPlayFailedText)
                             }
                         }
 
                         CloudLibraryPlaybackTargetLookupResult.Disabled -> {
-                            NuvioToastController.show(cloudLibraryPlayDisabledText)
+                            graph.nuvioToastController.show(cloudLibraryPlayDisabledText)
                         }
 
                         is CloudLibraryPlaybackTargetLookupResult.NotConnected -> {
                             val providerName = lookup.providerName?.takeIf { it.isNotBlank() }
-                            NuvioToastController.show(
+                            graph.nuvioToastController.show(
                                 providerName?.let { name ->
                                     getString(Res.string.cloud_library_play_provider_not_connected, name)
                                 }
@@ -1149,7 +1173,7 @@ internal fun MainAppContent(
                         }
 
                         CloudLibraryPlaybackTargetLookupResult.NotFound -> {
-                            NuvioToastController.show(cloudLibraryPlayFailedText)
+                            graph.nuvioToastController.show(cloudLibraryPlayFailedText)
                         }
                     }
                 }
@@ -1217,7 +1241,7 @@ internal fun MainAppContent(
 
         val onContinueWatchingLongPress: (ContinueWatchingItem) -> Unit = { item ->
             hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
-            val zoomAnchor = PosterZoomAnchorHolder.consume()
+            val zoomAnchor = screenDesktop.posterZoomAnchorHolder.consume()
             selectedContinueWatchingZoomAnchor = zoomAnchor
             selectedContinueWatchingForActions = item
         }
@@ -1337,7 +1361,7 @@ internal fun MainAppContent(
                         }
                     },
                     onOpenNavigation = {
-                        ControllerFocusEngine.setNavigationZoneExpanded(true)
+                        screenDesktop.controllerFocusEngine.setNavigationZoneExpanded(true)
                         val tabName = when (selectedTab) {
                             AppScreenTab.Home -> "home"
                             AppScreenTab.Search -> "search"
@@ -1346,8 +1370,8 @@ internal fun MainAppContent(
                         }
                         // The navigation rail can be a sidebar or the floating top bar depending on
                         // the Desktop Navigation setting; try the top bar first, then the sidebar.
-                        ControllerFocusEngine.requestFocus("top_nav_$tabName", triggerScroll = false) ||
-                            ControllerFocusEngine.requestFocus("sidebar_$tabName", triggerScroll = false)
+                        screenDesktop.controllerFocusEngine.requestFocus("top_nav_$tabName", triggerScroll = false) ||
+                            screenDesktop.controllerFocusEngine.requestFocus("sidebar_$tabName", triggerScroll = false)
                     },
                 )
 
@@ -1407,7 +1431,7 @@ internal fun MainAppContent(
                         actions = { isTabletLayout ->
                             AppTabActions(
                                 onCatalogClick = onCatalogClick,
-                                onPosterClick = { navController.openPreview(graph.serverCatalog, it) },
+                                onPosterClick = { navController.openPreview(screenDesktop.catalogLaunchStore, graph.serverCatalog, it) },
                                 onPosterLongClick = { meta ->
                                     openPosterActions(PosterActionTarget(preview = meta))
                                 },
@@ -1443,7 +1467,7 @@ internal fun MainAppContent(
                                                 resumeProgressFraction = resumeItem?.resumeProgressFraction,
                                             )
                                         ) {
-                                            NuvioToastController.show(cloudLibraryPlayFailedText)
+                                            graph.nuvioToastController.show(cloudLibraryPlayFailedText)
                                         }
                                     }
                                 },
@@ -1539,7 +1563,7 @@ internal fun MainAppContent(
                             coroutineScope.launch {
                                 try {
                                     graph.profileRepository.switchToProfile(profile.profileIndex)
-                                    warmProfileBoundRepositories(graph.addonRepository, graph.collectionRepository, graph.collectionSyncService, graph.continueWatchingEnrichmentCache, graph.continueWatchingPreferencesRepository, graph.downloadsRepository, graph.episodeReleaseNotificationsRepository, graph.homeCatalogSettingsRepository, graph.libraryRepository, graph.p2pSettingsRepository, graph.playerSettingsRepository, graph.profileRepository, graph.profileSettingsSync, graph.traktAuthRepository, graph.traktSettingsRepository, graph.watchProgressRepository, graph.watchedRepository)
+                                    graph.profileStartup.warm()
                                     withContext(Dispatchers.Default) {
                                         graph.syncManager.pullAllForProfile(profile.profileIndex)
                                     }
@@ -1861,7 +1885,7 @@ internal fun MainAppContent(
                                                                 retry = removeMembershipWithAnimation,
                                                                 onApplied = {},
                                                                 onFailure = { error ->
-                                                                    NuvioToastController.show(
+                                                                    graph.nuvioToastController.show(
                                                                         error.message
                                                                             ?: trackingListsUpdateFailedMessage,
                                                                     )
@@ -1870,7 +1894,7 @@ internal fun MainAppContent(
                                                         }
                                                     },
                                                     onFailure = { error ->
-                                                        NuvioToastController.show(
+                                                        graph.nuvioToastController.show(
                                                             error.message ?: trackingListsUpdateFailedMessage,
                                                         )
                                                     },
@@ -2067,7 +2091,7 @@ internal fun MainAppContent(
                             )
                         }
                         val completeMembershipUpdate: suspend (TrackingMembershipApplyResult) -> Unit = { result ->
-                            showTrackingMembershipRewriteFeedback(graph.trackingProviders, result)
+                            showTrackingMembershipRewriteFeedback(graph.nuvioToastController, graph.trackingProviders, result)
                             showLibraryListPicker = false
                             pickerItem = null
                             pickerError = null

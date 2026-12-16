@@ -5,7 +5,6 @@ import com.nuvio.app.core.deeplink.buildMetaDeepLinkUrl
 import com.nuvio.app.features.calendar.CalendarRepositoryWorkflow
 import com.nuvio.app.features.calendar.CalendarSeries
 import com.nuvio.app.features.profiles.ProfileRepositoryWorkflow
-import com.nuvio.app.features.watchprogress.CurrentDateProvider
 import com.nuvio.app.text.MessageKey
 import com.nuvio.app.text.Messages
 import kotlin.concurrent.Volatile
@@ -30,6 +29,7 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
 class EpisodeReleaseNotificationsRepositoryWorkflow(
+    private val wallClock: java.time.Clock,
     calendarRepositoryRef: Lazy<CalendarRepositoryWorkflow>,
     private val episodeReleaseNotificationsStorage: EpisodeReleaseNotificationsStore,
     profileRepositoryRef: Lazy<ProfileRepositoryWorkflow>,
@@ -262,7 +262,7 @@ class EpisodeReleaseNotificationsRepositoryWorkflow(
 
     private fun buildUpcomingRequests(series: List<CalendarSeries>): List<EpisodeReleaseNotificationRequest> {
         val profileId = profileRepository.activeProfileId
-        val todayIsoDate = CurrentDateProvider.todayIsoDate()
+        val todayIsoDate = java.time.LocalDate.now(wallClock).toString()
         return series.flatMap { show ->
             show.episodes.mapNotNull { episode ->
                 val releaseDate = releaseDateIso(episode.released)

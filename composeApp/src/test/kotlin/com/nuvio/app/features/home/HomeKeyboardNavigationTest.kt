@@ -1,7 +1,5 @@
 package com.nuvio.app.features.home
 
-import com.nuvio.app.setWindowContent
-
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
@@ -23,20 +21,23 @@ import com.nuvio.app.controller.RegisterControllerVerticalScroll
 import com.nuvio.app.controller.controllerFocusable
 import com.nuvio.app.core.ui.NuvioTheme
 import com.nuvio.app.navigation.TabsRoute
-import org.junit.Rule
+import com.nuvio.app.setWindowContent
 import kotlin.math.abs
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import org.junit.Rule
 
 class HomeKeyboardNavigationTest {
+    private val testApp by lazy { com.nuvio.app.WindowsAdapters() }
+
     @get:Rule val compose = createComposeRule()
 
     private val list = LazyListState()
 
     private fun showShelves(viewportHeight: Dp, initialRow: Int, spacing: Dp = 0.dp) {
-        compose.setWindowContent() {
+        compose.setWindowContent(testApp) {
             NuvioTheme {
                 ControllerNavigationHost(TabsRoute, AppScreenTab.Home, onBack = { false })
                 LazyColumn(
@@ -51,6 +52,7 @@ class HomeKeyboardNavigationTest {
                                 item {
                                     Spacer(
                                         Modifier.size(160.dp, 260.dp).controllerFocusable(
+                                            testApp.desktopServices.controllerFocusEngine,
                                             id = "poster_$index",
                                             groupKey = "shelf_$index",
                                             onSelect = {},
@@ -66,21 +68,21 @@ class HomeKeyboardNavigationTest {
         compose.waitForIdle()
         compose.mainClock.autoAdvance = false
         compose.runOnIdle {
-            assertTrue(ControllerFocusEngine.requestFocus("poster_$initialRow", triggerScroll = false))
+            assertTrue(testApp.desktopServices.controllerFocusEngine.requestFocus("poster_$initialRow", triggerScroll = false))
         }
     }
 
     private fun down() {
         compose.runOnIdle {
-            assertTrue(ControllerManager.dispatchKeyboardNavigation(ControllerDirection.Down))
+            assertTrue(testApp.desktopServices.controllerManager.dispatchKeyboardNavigation(ControllerDirection.Down))
         }
     }
 
     @AfterTest
     fun clearFocus() {
         compose.runOnIdle {
-            ControllerFocusEngine.clearFocus()
-            ControllerManager.forceDeactivateController()
+            testApp.desktopServices.controllerFocusEngine.clearFocus()
+            testApp.desktopServices.controllerManager.forceDeactivateController()
         }
     }
 
@@ -90,19 +92,19 @@ class HomeKeyboardNavigationTest {
         down()
         compose.mainClock.advanceTimeBy(112)
         compose.runOnIdle {
-            assertEquals("poster_2", ControllerFocusEngine.focusedNodeId.value)
+            assertEquals("poster_2", testApp.desktopServices.controllerFocusEngine.focusedNodeId.value)
             assertTrue(list.isScrollInProgress)
         }
         down()
         compose.mainClock.advanceTimeBy(32)
         val midway = compose.runOnIdle {
-            assertEquals("poster_3", ControllerFocusEngine.focusedNodeId.value)
+            assertEquals("poster_3", testApp.desktopServices.controllerFocusEngine.focusedNodeId.value)
             assertTrue(list.isScrollInProgress)
             list.layoutInfo.visibleItemsInfo.first { it.index == 3 }.offset
         }
         compose.mainClock.advanceTimeBy(320)
         compose.runOnIdle {
-            assertEquals("poster_3", ControllerFocusEngine.focusedNodeId.value)
+            assertEquals("poster_3", testApp.desktopServices.controllerFocusEngine.focusedNodeId.value)
             assertTrue(list.layoutInfo.visibleItemsInfo.first { it.index == 3 }.offset < midway)
         }
     }
@@ -114,13 +116,13 @@ class HomeKeyboardNavigationTest {
         down()
         compose.mainClock.advanceTimeBy(144)
         compose.runOnIdle {
-            assertEquals("poster_1", ControllerFocusEngine.focusedNodeId.value)
+            assertEquals("poster_1", testApp.desktopServices.controllerFocusEngine.focusedNodeId.value)
             assertTrue(list.isScrollInProgress)
         }
         down()
         compose.mainClock.advanceTimeBy(340)
         compose.runOnIdle {
-            assertEquals("poster_2", ControllerFocusEngine.focusedNodeId.value)
+            assertEquals("poster_2", testApp.desktopServices.controllerFocusEngine.focusedNodeId.value)
             val row = list.layoutInfo.visibleItemsInfo.first { it.index == 2 }
             val viewportCenter = list.layoutInfo.viewportSize.height / 2
             assertTrue(abs(row.offset + row.size / 2 - viewportCenter) < row.size / 10)

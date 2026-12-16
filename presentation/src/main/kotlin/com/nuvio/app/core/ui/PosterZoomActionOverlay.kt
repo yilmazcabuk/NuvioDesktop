@@ -92,7 +92,9 @@ data class PosterZoomAnchor(
  * its anchor synchronously inside the long-press callback; the host consumes it
  * in the same call stack, so the value can never go stale.
  */
-object PosterZoomAnchorHolder {
+class PosterZoomAnchorHolder(
+    private val posterZoomOverlayCoordinatorRef: Lazy<PosterZoomOverlayCoordinator>,
+) {
     private var pending: PosterZoomAnchor? = null
 
     fun stash(anchor: PosterZoomAnchor) {
@@ -102,12 +104,12 @@ object PosterZoomAnchorHolder {
     fun consume(): PosterZoomAnchor? = pending.also { anchor ->
         pending = null
         if (anchor != null) {
-            PosterZoomOverlayCoordinator.show()
+            posterZoomOverlayCoordinatorRef.value.show()
         }
     }
 }
 
-object PosterZoomOverlayCoordinator {
+class PosterZoomOverlayCoordinator {
     var isVisible by mutableStateOf(false)
         private set
 
@@ -181,6 +183,7 @@ fun NuvioPosterZoomActionOverlay(
     onDismissed: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val screenDesktop = com.nuvio.app.LocalDesktop.current
     val tokens = MaterialTheme.nuvio
     val previewShape = RoundedCornerShape(PosterZoomFinalCornerRadius)
     val hapticFeedback = LocalHapticFeedback.current
@@ -206,18 +209,18 @@ fun NuvioPosterZoomActionOverlay(
     var slotBounds by remember { mutableStateOf<Rect?>(null) }
 
     DisposableEffect(Unit) {
-        PosterZoomOverlayCoordinator.show()
+        screenDesktop.posterZoomOverlayCoordinator.show()
         onDispose {
-            PosterZoomOverlayCoordinator.hide()
+            screenDesktop.posterZoomOverlayCoordinator.hide()
         }
     }
 
     // The preview menu is a spatial overlay (Overlay zone) even when it opens on a Compose-driven
     // route (details). Let the engine drive it while it is visible, then restore the route mode.
     DisposableEffect(Unit) {
-        val previous = ControllerFocusEngine.deferNavigationToCompose
-        ControllerFocusEngine.deferNavigationToCompose = false
-        onDispose { ControllerFocusEngine.deferNavigationToCompose = previous }
+        val previous = screenDesktop.controllerFocusEngine.deferNavigationToCompose
+        screenDesktop.controllerFocusEngine.deferNavigationToCompose = false
+        onDispose { screenDesktop.controllerFocusEngine.deferNavigationToCompose = previous }
     }
 
     DisposableEffect(source) {
@@ -288,9 +291,9 @@ fun NuvioPosterZoomActionOverlay(
     // When the preview is opened with the controller/keyboard, select its first action so A
     // works immediately instead of leaving the ring behind on the poster.
     LaunchedEffect(Unit) {
-        if (!ControllerManager.isNavigationActive.value) return@LaunchedEffect
+        if (!screenDesktop.controllerManager.isNavigationActive.value) return@LaunchedEffect
         delay(140)
-        ControllerFocusEngine.requestFocus("poster_action_0", triggerScroll = false)
+        screenDesktop.controllerFocusEngine.requestFocus("poster_action_0", triggerScroll = false)
     }
 
     PlatformBackHandler(enabled = true) {
@@ -514,6 +517,7 @@ fun NuvioPosterZoomActionOverlay(
                     ) {
                         if (imageUrl != null) {
                             AsyncImage(
+                                imageLoader = com.nuvio.app.LocalImageLoader.current,
                                 model = imageUrl,
                                 contentDescription = title,
                                 modifier = Modifier
@@ -564,6 +568,7 @@ private fun PosterZoomMenuRow(
     onSelected: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val screenDesktop = com.nuvio.app.LocalDesktop.current
     val tokens = MaterialTheme.nuvio
     val contentColor = if (action.isDestructive) tokens.colors.danger else tokens.colors.textPrimary
     Row(
@@ -571,6 +576,7 @@ private fun PosterZoomMenuRow(
             .fillMaxWidth()
             .clickable(enabled = enabled, onClick = onSelected)
             .controllerFocusable(
+                screenDesktop.controllerFocusEngine,
                 id = "poster_action_$index",
                 zone = ControllerFocusZone.Overlay,
                 groupKey = "poster_actions",

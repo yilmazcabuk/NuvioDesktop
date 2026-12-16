@@ -1,6 +1,5 @@
 package com.nuvio.app.features.plugins
 
-import com.nuvio.app.TestRemoteServices
 import com.nuvio.app.WindowsAdapters
 import com.sun.net.httpserver.HttpServer
 import java.net.InetSocketAddress
@@ -17,7 +16,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.runBlocking
 
 class PluginRuntimeDesktopTest {
-    private val testApp by lazy { WindowsAdapters(::TestRemoteServices) }
+    private val testApp by lazy { WindowsAdapters() }
 
     @BeforeTest
     fun resumeSearch() = testApp.graph.ports.pluginExecutor.setSearchPaused(false)

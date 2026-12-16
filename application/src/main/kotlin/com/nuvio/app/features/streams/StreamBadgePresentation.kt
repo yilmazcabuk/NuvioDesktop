@@ -3,8 +3,8 @@ package com.nuvio.app.features.streams
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 
-object StreamBadgePresentation {
-    private const val MATCHED_CACHE_LIMIT = 1024
+class StreamBadgePresentation {
+    private val MATCHED_CACHE_LIMIT = 1024
 
     private val filterCacheLock = SynchronizedObject()
     private var cachedRules: StreamBadgeRules? = null

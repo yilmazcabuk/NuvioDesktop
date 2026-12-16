@@ -18,6 +18,7 @@ private suspend fun torrentLock(infoHash: String): Mutex = torrentLocksGuard.wit
 }
 
 suspend fun <T> transferFromTorrentStream(
+    downloadTorrentStatsStore: DownloadTorrentStatsStore,
     streamingEngine: StreamingEngine,
     item: DownloadItem,
     source: DownloadTorrentSource,
@@ -32,11 +33,11 @@ suspend fun <T> transferFromTorrentStream(
     )
     val lock = torrentLock(source.infoHash)
     if (!lock.tryLock()) {
-        DownloadTorrentStatsStore.setQueued(item.id, true)
+        downloadTorrentStatsStore.setQueued(item.id, true)
         try {
             lock.lock()
         } finally {
-            DownloadTorrentStatsStore.setQueued(item.id, false)
+            downloadTorrentStatsStore.setQueued(item.id, false)
         }
     }
     try {
@@ -48,7 +49,7 @@ suspend fun <T> transferFromTorrentStream(
                     val sampler = launch {
                         while (true) {
                             streamingEngine.downloadStreamStats(stream.id)?.let { stats ->
-                                DownloadTorrentStatsStore.update(item.id, stats)
+                                downloadTorrentStatsStore.update(item.id, stats)
                             }
                             delay(1_000L)
                         }
@@ -68,7 +69,7 @@ suspend fun <T> transferFromTorrentStream(
             }
         }
     } finally {
-        DownloadTorrentStatsStore.remove(item.id)
+        downloadTorrentStatsStore.remove(item.id)
         lock.unlock()
     }
 }

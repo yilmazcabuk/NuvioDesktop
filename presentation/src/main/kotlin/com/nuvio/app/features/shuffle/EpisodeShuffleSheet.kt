@@ -1,7 +1,5 @@
 package com.nuvio.app.features.shuffle
 
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,10 +21,12 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -150,7 +150,7 @@ internal fun EpisodeShuffleSheet(
                     contentAlignment = Alignment.Center,
                 ) {
                     if (!hidden && !preview.thumbnail.isNullOrBlank()) {
-                        AsyncImage(model = preview.thumbnail, contentDescription = null,
+                        AsyncImage(imageLoader = com.nuvio.app.LocalImageLoader.current,model = preview.thumbnail, contentDescription = null,
                             contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                     } else {
                         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -227,8 +227,8 @@ internal fun rememberShuffleSave(
             val changed = current.enabled != settings.enabled ||
                 (settings.enabled && current.includeWatched != settings.includeWatched)
             when {
-                !saved -> NuvioToastController.show(failed)
-                changed -> NuvioToastController.show(when {
+                !saved -> graph.nuvioToastController.show(failed)
+                changed -> graph.nuvioToastController.show(when {
                     !settings.enabled -> off
                     settings.includeWatched -> all
                     else -> unwatched

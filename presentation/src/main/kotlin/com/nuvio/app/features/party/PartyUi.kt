@@ -1,6 +1,5 @@
 package com.nuvio.app.features.party
 
-import androidx.compose.runtime.getValue
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
@@ -22,6 +21,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -133,6 +133,7 @@ internal fun PartyAvatar(
             )
             if (imageUrl != null) {
                 AsyncImage(
+                    imageLoader = com.nuvio.app.LocalImageLoader.current,
                     model = imageUrl,
                     contentDescription = null,
                     modifier = Modifier.fillMaxSize(),

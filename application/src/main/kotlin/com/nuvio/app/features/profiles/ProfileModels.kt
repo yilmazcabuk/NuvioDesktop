@@ -102,6 +102,10 @@ fun String.isValidAvatarUrl(): Boolean {
         (value.startsWith("https://") || value.startsWith("http://"))
 }
 
-fun profileAvatarImageUrl(serverConfigurationRepository: ServerConfigurationRepositoryWorkflow, profile: NuvioProfile, avatar: AvatarCatalogItem?): String? =
+fun profileAvatarImageUrl(
+    serverConfigurationRepository: ServerConfigurationRepositoryWorkflow,
+    profile: NuvioProfile,
+    avatar: AvatarCatalogItem?,
+): String? =
     normalizedAvatarUrl(profile.avatarUrl)
         ?: avatar?.let({ avatarImageUrl(serverConfigurationRepository, it) })

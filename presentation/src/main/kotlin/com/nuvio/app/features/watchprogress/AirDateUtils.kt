@@ -14,12 +14,13 @@ fun computeAirDateBadgeText(
     todayIsoDate: String,
     short: Boolean = false,
 ): String? {
+    val wallClock = com.nuvio.app.LocalGraph.current.clock
     if (releasedIso.isNullOrBlank() || todayIsoDate.isBlank()) {
         return null
     }
 
     val releaseEpoch = parseEpisodeReleaseEpochMs(releasedIso)
-    if (releaseEpoch != null && WatchProgressClock.nowEpochMs() >= releaseEpoch) {
+    if (releaseEpoch != null && wallClock.millis() >= releaseEpoch) {
         return null
     }
 
@@ -49,12 +50,13 @@ fun computePremiereBadgeText(
     releasedIso: String?,
     todayIsoDate: String,
 ): String? {
+    val wallClock = com.nuvio.app.LocalGraph.current.clock
     if (releasedIso.isNullOrBlank() || todayIsoDate.isBlank()) {
         return null
     }
 
     val releaseEpoch = parseEpisodeReleaseEpochMs(releasedIso)
-    if (releaseEpoch != null && WatchProgressClock.nowEpochMs() >= releaseEpoch) {
+    if (releaseEpoch != null && wallClock.millis() >= releaseEpoch) {
         return stringResource(Res.string.cw_premiere)
     }
 

@@ -95,6 +95,7 @@ internal fun OpeningOverlay(
         val titleFontSize = if (maxWidth < 600.dp) 30.sp else 42.sp
         if (artwork != null) {
             AsyncImage(
+                imageLoader = com.nuvio.app.LocalImageLoader.current,
                 model = artwork,
                 contentDescription = null,
                 modifier = Modifier.fillMaxSize(),
@@ -154,6 +155,7 @@ internal fun OpeningOverlay(
                                 .height(logoHeight),
                         ) {
                             AsyncImage(
+                                imageLoader = com.nuvio.app.LocalImageLoader.current,
                                 model = logoUrl,
                                 contentDescription = null,
                                 modifier = Modifier
@@ -170,6 +172,7 @@ internal fun OpeningOverlay(
                             )
                             if (progressActive) {
                                 AsyncImage(
+                                    imageLoader = com.nuvio.app.LocalImageLoader.current,
                                     model = logoUrl,
                                     contentDescription = null,
                                     modifier = Modifier

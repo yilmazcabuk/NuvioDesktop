@@ -1,6 +1,5 @@
 package com.nuvio.app.features.home.components
 
-import androidx.compose.runtime.getValue
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -23,6 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -68,7 +68,6 @@ import com.nuvio.app.features.shuffle.ShuffleBadge
 import com.nuvio.app.features.tracking.WatchProgressSource
 import com.nuvio.app.features.watchprogress.ContinueWatchingItem
 import com.nuvio.app.features.watchprogress.ContinueWatchingSectionStyle
-import com.nuvio.app.features.watchprogress.CurrentDateProvider
 import com.nuvio.app.features.watchprogress.WatchProgressCompletionPercentThreshold
 import com.nuvio.app.features.watchprogress.computeAirDateBadgeText
 import com.nuvio.app.features.watchprogress.computePremiereBadgeText
@@ -692,7 +691,7 @@ private fun ContinueWatchingCard(
             cornerRadiusDp = posterCardStyle.cornerRadiusDp,
         )
     }
-    val todayIsoDate = CurrentDateProvider.todayIsoDate()
+    val todayIsoDate = java.time.LocalDate.now(screenGraph.clock).toString()
     val airDateText = if (item.isPremiere) {
         computePremiereBadgeText(item.released, todayIsoDate)
     } else if (item.progressFraction <= 0f && item.seasonNumber != null && item.episodeNumber != null) {
@@ -975,7 +974,7 @@ private fun ContinueWatchingWideCard(
                     )
                     if (item.shufflePlayback) ShuffleBadge()
                     if (item.progressFraction <= 0f && item.seasonNumber != null && item.episodeNumber != null) {
-                        val todayIsoDate = CurrentDateProvider.todayIsoDate()
+                        val todayIsoDate = java.time.LocalDate.now(screenGraph.clock).toString()
                         val badgeText = when {
                             item.isPremiere -> {
                                 computePremiereBadgeText(item.released, todayIsoDate)
@@ -1051,6 +1050,7 @@ private fun ContinueWatchingPosterCard(
     onClick: (() -> Unit)?,
     onLongClick: (() -> Unit)?,
 ) {
+    val wallClock = com.nuvio.app.LocalGraph.current.clock
     val cornerRadius = rememberPosterCardStyleUiState().cornerRadiusDp.dp
     val imageUrl = item.continueWatchingPosterArtworkUrl(useEpisodeThumbnails)
     Column(
@@ -1107,7 +1107,7 @@ private fun ContinueWatchingPosterCard(
                         .align(Alignment.TopEnd)
                         .padding(8.dp),
                 ) {
-                    val todayIsoDate = CurrentDateProvider.todayIsoDate()
+                    val todayIsoDate = java.time.LocalDate.now(wallClock).toString()
                     val badgeText = when {
                         item.isPremiere -> {
                             computePremiereBadgeText(item.released, todayIsoDate)

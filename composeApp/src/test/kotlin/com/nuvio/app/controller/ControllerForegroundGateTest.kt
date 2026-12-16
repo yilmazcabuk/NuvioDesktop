@@ -1,6 +1,5 @@
 package com.nuvio.app.controller
 
-import com.nuvio.app.TestRemoteServices
 import com.nuvio.app.WindowsAdapters
 import com.nuvio.app.controller.DesktopControllerInput.AnalogScrollState
 import com.nuvio.app.controller.DesktopControllerInput.ForegroundGate
@@ -11,7 +10,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class ControllerForegroundGateTest {
-    private val testApp by lazy { WindowsAdapters(::TestRemoteServices) }
+    private val testApp by lazy { WindowsAdapters() }
 
     private val events = mutableListOf<ControllerEvent>()
     private val pad = PadState(dispatch = events::add)
@@ -40,16 +39,16 @@ class ControllerForegroundGateTest {
             testApp.graph.controllerInput.enabled = true
             poll(true, buttons = setOf(XboxButton.A), stickY = 0.9f)
             events.clear()
-            ControllerManager.notifyControllerInput()
+            testApp.desktopServices.controllerManager.notifyControllerInput()
             testApp.graph.controllerInput.enabled = false
-            assertTrue(gate.pauseIfDisabled(pads, analog))
-            assertFalse(ControllerManager.isControllerActive.value)
+            assertTrue(gate.pauseIfDisabled(testApp.desktopServices.controllerManager, pads, analog))
+            assertFalse(testApp.desktopServices.controllerManager.isControllerActive.value)
             assertTrue(ControllerEvent.ButtonReleased(XboxButton.A) in events)
             assertTrue(ControllerEvent.AnalogScroll(0f, 0f) in events)
             events.clear()
-            assertTrue(gate.pauseIfDisabled(pads, analog))
+            assertTrue(gate.pauseIfDisabled(testApp.desktopServices.controllerManager, pads, analog))
             testApp.graph.controllerInput.enabled = true
-            assertFalse(gate.pauseIfDisabled(pads, analog))
+            assertFalse(gate.pauseIfDisabled(testApp.desktopServices.controllerManager, pads, analog))
             poll(true, buttons = setOf(XboxButton.A), stickY = 0.9f)
             assertTrue(events.isEmpty())
             poll(true)
@@ -57,7 +56,7 @@ class ControllerForegroundGateTest {
             assertEquals(listOf<ControllerEvent>(ControllerEvent.ButtonPressed(XboxButton.A)), events)
         } finally {
             testApp.graph.controllerInput.enabled = original
-            ControllerManager.forceDeactivateController()
+            testApp.desktopServices.controllerManager.forceDeactivateController()
         }
     }
 

@@ -77,6 +77,7 @@ internal fun PlayerScreenRuntime.cancelNextEpisodeAutoPlay() {
 }
 
 internal fun CoroutineScope.launchPlayerNextEpisodeAutoPlay(
+    nuvioToastController: NuvioToastController,
     addonRepository: AddonRepositoryWorkflow,
     debridSettingsRepository: DebridSettingsRepositoryWorkflow,
     directDebridPlaybackResolver: DirectDebridPlaybackResolverWorkflow,
@@ -327,7 +328,7 @@ internal fun CoroutineScope.launchPlayerNextEpisodeAutoPlay(
             )
         }
         resolveRun?.failure?.let { result ->
-            result.toastMessage(messages)?.let { NuvioToastController.show(it) }
+            result.toastMessage(messages)?.let { nuvioToastController.show(it) }
             playerStreamsRepository.loadEpisodeStreams(
                 type = type,
                 parentMetaId = parentMetaId,

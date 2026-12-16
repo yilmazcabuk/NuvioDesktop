@@ -89,7 +89,7 @@ internal fun PlayerScreenRuntime.tryNextUsenetReleaseAfterError(message: String?
 
     usenetFallbackJob = scope.launch {
         val next = session.resolveNext { candidate, attempt ->
-            NuvioToastController.show(services.usenetPlayback.nextReleaseMessage(attempt, session.lastFailureReason))
+            services.nuvioToastController.show(services.usenetPlayback.nextReleaseMessage(attempt, session.lastFailureReason))
             services.usenetPlayback.prepare(candidate, season, episode)
         }
         // The user switched source or left meanwhile; that choice wins.

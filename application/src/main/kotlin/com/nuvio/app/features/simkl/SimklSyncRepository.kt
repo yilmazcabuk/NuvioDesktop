@@ -24,6 +24,7 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
 class SimklSyncRepositoryWorkflow(
+    private val wallClock: java.time.Clock,
     private val simklApiRef: Lazy<SimklApiWorkflow>,
     private val simklWatchDiagnosticsRef: Lazy<SimklWatchDiagnostics>,
     private val trackingSettingsRepositoryRef: Lazy<TrackingSettingsRepositoryWorkflow>,
@@ -50,7 +51,7 @@ class SimklSyncRepositoryWorkflow(
     private val engine = SimklSyncEngine(
         lazy { trackingSettingsRepositoryRef.value },
         remote = SimklApiSyncRemote(lazy { simklApiRef.value }),
-        nowEpochMs = SimklPlatformClock::nowEpochMs,
+        nowEpochMs = wallClock::millis,
     )
 
     private val _state = MutableStateFlow(SimklSyncUiState())
@@ -117,7 +118,7 @@ class SimklSyncRepositoryWorkflow(
             shouldRun = {
                 val current = _state.value
                 val authenticated = simklAuthRepository.isAuthenticated.value
-                val nowEpochMs = SimklPlatformClock.nowEpochMs()
+                val nowEpochMs = wallClock.millis()
                 val eligible = requestedGeneration == profileGeneration &&
                     authenticated &&
                     shouldRunSimklRefresh(
@@ -219,7 +220,7 @@ class SimklSyncRepositoryWorkflow(
             val snapshot = current.snapshot.applyScrobbleResult(
                 trackingSettingsRepositoryRef.value,
                 result = result,
-                committedAtEpochMs = SimklPlatformClock.nowEpochMs(),
+                committedAtEpochMs = wallClock.millis(),
             )
             if (snapshot == current.snapshot) return@withLock
             simklSyncStorage.savePayload(json.encodeToString(snapshot))
@@ -242,7 +243,7 @@ class SimklSyncRepositoryWorkflow(
             val snapshot = current.snapshot.applyMutationReceipt(
                 trackingSettingsRepositoryRef.value,
                 receipt = receipt,
-                committedAtEpochMs = SimklPlatformClock.nowEpochMs(),
+                committedAtEpochMs = wallClock.millis(),
             )
             if (snapshot == current.snapshot) return@withLock
             simklSyncStorage.savePayload(json.encodeToString(snapshot))
@@ -257,7 +258,7 @@ class SimklSyncRepositoryWorkflow(
         ensureLoaded()
         val generation = profileGeneration
         val profileId = profileRepository.activeProfileId
-        val ratedAt = SimklPlatformClock.nowEpochMs().epochMsToUtcIso()
+        val ratedAt = wallClock.millis().epochMsToUtcIso()
         val committed = snapshotMutex.withLock {
             if (generation != profileGeneration || profileId != profileRepository.activeProfileId) {
                 return@withLock true

@@ -48,6 +48,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 class LibraryRepositoryWorkflow(
+    private val wallClock: java.time.Clock,
     private val trackingProviders: TrackingProviders,
     private val registerProviders: () -> Unit,
     addonEventDispatcherRef: Lazy<AddonEventDispatcherWorkflow>,
@@ -347,7 +348,7 @@ class LibraryRepositoryWorkflow(
 
     private fun toggleLocalSavedInternal(item: LibraryItem): TrackingMembershipApplyResult {
         val result = localState.toggle(
-            item.copy(savedAtEpochMs = LibraryClock.nowEpochMs()),
+            item.copy(savedAtEpochMs = wallClock.millis()),
         )
         if (result.isSaved) {
             log.i {
@@ -368,7 +369,7 @@ class LibraryRepositoryWorkflow(
 
     fun save(item: LibraryItem) {
         ensureLoaded()
-        val snapshot = localState.upsert(item.copy(savedAtEpochMs = LibraryClock.nowEpochMs()))
+        val snapshot = localState.upsert(item.copy(savedAtEpochMs = wallClock.millis()))
         log.i {
             "Saving local library item item=${item.id} type=${item.type} profile=${snapshot.token.profileId}"
         }

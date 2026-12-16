@@ -9,7 +9,7 @@ data class NuvioToastMessage(
     val durationMillis: Long,
 )
 
-object NuvioToastController {
+class NuvioToastController {
     private val _currentToast = MutableStateFlow<NuvioToastMessage?>(null)
     val currentToast = _currentToast.asStateFlow()
     private var nextToastId = 0L

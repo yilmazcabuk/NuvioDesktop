@@ -1,7 +1,5 @@
 package com.nuvio.app.features.home.components
 
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -35,10 +33,12 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -116,6 +116,7 @@ internal fun HomePosterHoverPreview(
     anchorInteractionSource: MutableInteractionSource? = null,
     content: @Composable (Modifier) -> Unit,
 ) {
+    val screenDesktop = com.nuvio.app.LocalDesktop.current
     if (!isDesktop) {
         content(modifier)
         return
@@ -142,7 +143,7 @@ internal fun HomePosterHoverPreview(
         previewDismissedByScroll = false
     }
 
-    val needsHoverHost = !navigating && !PosterZoomOverlayCoordinator.isVisible &&
+    val needsHoverHost = !navigating && !screenDesktop.posterZoomOverlayCoordinator.isVisible &&
         ((anchorHovered && !previewDismissedByScroll) || popupMounted)
 
     Box(modifier = modifier) {
@@ -194,6 +195,7 @@ private fun HomePosterHoverPreviewActiveHost(
     onClick: (() -> Unit)?,
     onLongClick: (() -> Unit)?,
 ) {
+    val screenDesktop = com.nuvio.app.LocalDesktop.current
     val graph = com.nuvio.app.LocalGraph.current
     val previewInteractionSource = remember { MutableInteractionSource() }
     val previewHovered by previewInteractionSource.collectIsHoveredAsState()
@@ -299,11 +301,11 @@ private fun HomePosterHoverPreviewActiveHost(
                         )
                     }
                 val completeUpdate: suspend (TrackingMembershipApplyResult) -> Unit = { result ->
-                    showTrackingMembershipRewriteFeedback(graph.trackingProviders, result)
+                    showTrackingMembershipRewriteFeedback(graph.nuvioToastController, graph.trackingProviders, result)
                     previewIsSaved = graph.libraryRepository.isSaved(item.id, item.type)
                 }
                 val showFailure: suspend (Throwable) -> Unit = { error ->
-                    com.nuvio.app.core.ui.NuvioToastController.show(
+                    graph.nuvioToastController.show(
                         error.message ?: trackingListsUpdateFailedMessage,
                     )
                 }
@@ -375,7 +377,7 @@ private fun HomePosterHoverPreviewActiveHost(
                     trailerStartSeconds = trailerStartSeconds,
                     trailerPlaybackSource = trailerPlaybackSource,
                     modifier = Modifier
-                        .platformTouchScroll()
+                        .platformTouchScroll(screenDesktop.platformTouchScrollState)
                         .hoverable(previewInteractionSource)
                         .onPointerEvent(PointerEventType.Scroll) {
                             onPreviewDismissedByScrollChange(true)

@@ -1,7 +1,5 @@
 package com.nuvio.app.features.profiles
 
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -31,10 +29,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -101,6 +101,7 @@ fun ProfileSwitcherTab(
     modifier: Modifier = Modifier,
     popupBelowAnchor: Boolean = false,
 ) {
+    val screenDesktop = com.nuvio.app.LocalDesktop.current
     val graph = com.nuvio.app.LocalGraph.current
     val profileState by graph.profileRepository.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
@@ -154,7 +155,7 @@ fun ProfileSwitcherTab(
             onEditProfile = {},
             onActiveProfileSelected = {
                 scope.launch {
-                    showAlreadyActiveProfileToast(it)
+                    showAlreadyActiveProfileToast(graph.nuvioToastController, it)
                     showPopup = false
                 }
             },
@@ -285,7 +286,7 @@ fun ProfileSwitcherTab(
                     hazeState = hazeState,
                     opensBelow = opensBelow,
                     availableHeight = availableHeight,
-                    modifier = Modifier.platformTouchScroll().graphicsLayer {
+                    modifier = Modifier.platformTouchScroll(screenDesktop.platformTouchScrollState).graphicsLayer {
                         alpha = popupAlpha.value
                         scaleX = popupScale.value
                         scaleY = popupScale.value
@@ -324,6 +325,7 @@ fun SidebarProfileSwitcherStack(
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val screenDesktop = com.nuvio.app.LocalDesktop.current
     val graph = com.nuvio.app.LocalGraph.current
     val profileState by graph.profileRepository.state.collectAsStateWithLifecycle()
     val activeProfile = profileState.activeProfile
@@ -366,14 +368,14 @@ fun SidebarProfileSwitcherStack(
     // When the popup is opened with the controller/keyboard, move the spatial focus into it so the
     // next A press selects a profile instead of toggling the popup closed again.
     LaunchedEffect(profiles, pinProfile) {
-        if (!ControllerManager.isNavigationActive.value) return@LaunchedEffect
+        if (!screenDesktop.controllerManager.isNavigationActive.value) return@LaunchedEffect
         delay(80)
         val targetId = pinProfile?.let { "pin_key_5" }
             ?: profiles.firstOrNull { it.profileIndex == activeProfile?.profileIndex }
                 ?.let { "profile_switch_${it.profileIndex}" }
             ?: profiles.firstOrNull()?.let { "profile_switch_${it.profileIndex}" }
             ?: "profile_switch_add"
-        ControllerFocusEngine.requestFocus(targetId, triggerScroll = false)
+        screenDesktop.controllerFocusEngine.requestFocus(targetId, triggerScroll = false)
     }
 
     Box(modifier = modifier) {
@@ -425,6 +427,7 @@ private fun SidebarProfileSwitcherRow(
     isActive: Boolean,
     onClick: () -> Unit,
 ) {
+    val screenDesktop = com.nuvio.app.LocalDesktop.current
     val tokens = MaterialTheme.nuvio
     Row(
         modifier = Modifier
@@ -440,6 +443,7 @@ private fun SidebarProfileSwitcherRow(
             )
             .clickable(onClick = onClick)
             .controllerFocusable(
+                screenDesktop.controllerFocusEngine,
                 id = "profile_switch_${profile.profileIndex}",
                 zone = ControllerFocusZone.Overlay,
                 groupKey = "profile_switcher",
@@ -487,6 +491,7 @@ private fun SidebarProfileSwitcherRow(
 private fun SidebarAddProfileRow(
     onClick: () -> Unit,
 ) {
+    val screenDesktop = com.nuvio.app.LocalDesktop.current
     val tokens = MaterialTheme.nuvio
     Row(
         modifier = Modifier
@@ -495,6 +500,7 @@ private fun SidebarAddProfileRow(
             .clip(tokens.shapes.compactCard)
             .clickable(onClick = onClick)
             .controllerFocusable(
+                screenDesktop.controllerFocusEngine,
                 id = "profile_switch_add",
                 zone = ControllerFocusZone.Overlay,
                 groupKey = "profile_switcher",
@@ -538,6 +544,7 @@ private fun SidebarCompactPinEntry(
     onCancel: () -> Unit,
     verifyPin: suspend (String) -> PinVerifyResult,
 ) {
+    val screenDesktop = com.nuvio.app.LocalDesktop.current
     val tokens = MaterialTheme.nuvio
     var pin by remember(profileName) { mutableStateOf("") }
     var error by remember(profileName) { mutableStateOf<String?>(null) }
@@ -622,6 +629,7 @@ private fun SidebarCompactPinEntry(
                     .background(tokens.colors.surfaceCard)
                     .clickable(onClick = onCancel)
                     .controllerFocusable(
+                        screenDesktop.controllerFocusEngine,
                         id = "pin_cancel",
                         zone = ControllerFocusZone.Overlay,
                         groupKey = "pin_keypad",
@@ -696,6 +704,7 @@ private fun SidebarCompactPinKeypad(
     onDigit: (String) -> Unit,
     onBackspace: () -> Unit,
 ) {
+    val screenDesktop = com.nuvio.app.LocalDesktop.current
     val tokens = MaterialTheme.nuvio
     val rows = listOf(
         listOf("1", "2", "3"),
@@ -721,6 +730,7 @@ private fun SidebarCompactPinKeypad(
                                     .background(tokens.colors.surface)
                                     .clickable(onClick = onBackspace)
                                     .controllerFocusable(
+                                        screenDesktop.controllerFocusEngine,
                                         id = "pin_key_backspace",
                                         zone = ControllerFocusZone.Overlay,
                                         groupKey = "pin_keypad",
@@ -745,6 +755,7 @@ private fun SidebarCompactPinKeypad(
                                     .background(tokens.colors.surface)
                                     .clickable { onDigit(key) }
                                     .controllerFocusable(
+                                        screenDesktop.controllerFocusEngine,
                                         id = "pin_key_$key",
                                         zone = ControllerFocusZone.Overlay,
                                         groupKey = "pin_keypad",

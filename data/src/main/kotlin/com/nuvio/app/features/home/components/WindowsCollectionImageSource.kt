@@ -15,15 +15,6 @@ import java.security.MessageDigest
 // How many decoded gif bytes we're willing to keep on disk between app runs.
 private const val MAX_DISK_CACHE_FILES = 200
 
-private val desktopGifHttpClient by lazy {
-    HttpClient(CIO) {
-        followRedirects = true
-        engine {
-            requestTimeout = 15_000
-        }
-    }
-}
-
 // Disk-persisted cache of raw gif bytes, so a gif that was ever hovered doesn't need to hit
 // the network again on the next app launch - only the very first hover ever pays network cost.
 private fun gifDiskCacheDir(storage: com.nuvio.app.core.storage.Storage): Path {
@@ -78,6 +69,15 @@ private fun trimGifDiskCache(storage: Storage) {
 class WindowsCollectionImageSource(
     private val storage: Storage,
 ) : CollectionImageSource {
+    private val desktopGifHttpClient by lazy {
+        HttpClient(CIO) {
+            followRedirects = true
+            engine {
+                requestTimeout = 15_000
+            }
+        }
+    }
+
     override fun read(url: String) = readGifDiskCache(storage, url)
     override fun write(url: String, bytes: ByteArray) = writeGifDiskCache(storage, url, bytes)
     override fun invalidate(url: String) {
