@@ -320,6 +320,7 @@ val desktopLauncher = javaToolchains.launcherFor {
 }
 
 tasks.test {
+    systemProperty("nuvio.projectRoot", rootProject.projectDir.absolutePath)
     useJUnitPlatform { includeEngines("junit-vintage") }
     javaLauncher.set(desktopLauncher)
     jvmArgs("--add-opens=java.desktop/java.awt.event=ALL-UNNAMED")

@@ -27,7 +27,9 @@ class DependencyBoundaryTest {
                 when (entry) {
                     is ClassEntry -> {
                         val target = entry.asInternalName()
-                        if (forbidden.any { target.startsWith(it) }) violations += "$owner uses $target"
+                        if (target in setOf("com/nuvio/app/ApplicationGraph", "com/nuvio/app/ApplicationAdapters") ||
+                                forbidden.any { target.startsWith(it) }
+                            ) violations += "$owner uses $target"
                     }
                     is MethodRefEntry -> {
                         val target = entry.owner().asInternalName()
