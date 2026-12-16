@@ -13,9 +13,11 @@ sentry {
     autoUploadSourceContext.set(sentryAuthToken != null)
     additionalSourceDirsForSourceContext.set(
         setOf(
-            "../composeApp/src/commonMain/kotlin",
-            "../composeApp/src/desktopMain/kotlin",
-            "../composeApp/src/fullCommonMain/kotlin",
+            "../composeApp/src/main/kotlin",
+            "../domain/src/main/kotlin",
+            "../application/src/main/kotlin",
+            "../data/src/main/kotlin",
+            "../presentation/src/main/kotlin",
         ),
     )
     includeDependenciesReport.set(false)

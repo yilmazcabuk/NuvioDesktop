@@ -1,0 +1,15 @@
+package com.nuvio.app.features.settings
+
+import kotlin.test.Test
+import kotlin.test.assertTrue
+
+class DesktopPlaybackSettingsTest {
+    @Test
+    fun desktopOnlyOffersPlayerOptionsThatCanBeSaved() {
+        val sections = visiblePlaybackSections(p2pVisible = true)
+        assertTrue(PlaybackSection.Player in sections)
+        assertTrue(PlaybackSection.Video in sections)
+        assertTrue(PlaybackSection.Interface in sections)
+        assertTrue(PlaybackSection.P2p in sections)
+    }
+}

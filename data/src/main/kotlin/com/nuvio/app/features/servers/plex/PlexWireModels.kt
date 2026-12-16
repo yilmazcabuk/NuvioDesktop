@@ -1,0 +1,169 @@
+package com.nuvio.app.features.servers.plex
+
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
+@Serializable
+data class PinWire(
+    val id: Long = 0,
+    val code: String = "",
+    @SerialName("expiresIn") val expiresIn: Long = 0,
+    @SerialName("authToken") val authToken: String? = null
+)
+
+@Serializable
+data class AccountWire(
+    val id: Long = 0,
+    val uuid: String = "",
+    val username: String = "",
+    val title: String = "",
+    @SerialName("authToken") val authToken: String? = null
+)
+
+@Serializable
+data class ResourceWire(
+    val name: String = "",
+    val provides: String = "",
+    @SerialName("clientIdentifier") val clientIdentifier: String = "",
+    val owned: Boolean = false,
+    @SerialName("accessToken") val accessToken: String? = null,
+    val connections: List<ConnectionWire> = emptyList()
+)
+
+@Serializable
+data class ConnectionWire(
+    val address: String = "",
+    val port: Int = 0,
+    val uri: String = "",
+    val local: Boolean = false,
+    val relay: Boolean = false,
+    @SerialName("IPv6") val ipv6: Boolean = false
+)
+
+@Serializable
+data class HomeUsersWire(val users: List<HomeUserWire> = emptyList())
+
+@Serializable
+data class HomeUserWire(
+    val id: Long = 0,
+    val uuid: String = "",
+    val title: String = "",
+    val username: String? = null,
+    val admin: Boolean = false,
+    val restricted: Boolean = false,
+    val protected: Boolean = false
+)
+
+@Serializable
+data class ContainerReply(@SerialName("MediaContainer") val container: MediaContainerWire = MediaContainerWire())
+
+@Serializable
+data class MediaContainerWire(
+    val totalSize: Int? = null,
+    val machineIdentifier: String? = null,
+    @SerialName("generalDecisionCode") val generalDecisionCode: Int? = null,
+    @SerialName("generalDecisionText") val generalDecisionText: String? = null,
+    @SerialName("transcodeDecisionText") val transcodeDecisionText: String? = null,
+    @SerialName("directPlayDecisionText") val directPlayDecisionText: String? = null,
+    @SerialName("Directory") val directories: List<DirectoryWire> = emptyList(),
+    @SerialName("Metadata") val metadata: List<MetadataWire> = emptyList(),
+    @SerialName("Hub") val hubs: List<HubWire> = emptyList()
+)
+
+@Serializable
+data class DirectoryWire(
+    val key: String = "",
+    val title: String = "",
+    val type: String = ""
+)
+
+@Serializable
+data class HubWire(@SerialName("Metadata") val metadata: List<MetadataWire> = emptyList())
+
+@Serializable
+data class MetadataWire(
+    @SerialName("ratingKey") val ratingKey: String = "",
+    val key: String = "",
+    val type: String = "",
+    val title: String = "",
+    val year: Int? = null,
+    @SerialName("editionTitle") val editionTitle: String? = null,
+    val summary: String? = null,
+    val thumb: String? = null,
+    val art: String? = null,
+    @SerialName("grandparentThumb") val grandparentThumb: String? = null,
+    @SerialName("grandparentArt") val grandparentArt: String? = null,
+    @SerialName("grandparentTitle") val grandparentTitle: String? = null,
+    @SerialName("grandparentRatingKey") val grandparentRatingKey: String? = null,
+    @SerialName("parentIndex") val parentIndex: Int? = null,
+    val index: Int? = null,
+    val duration: Long? = null,
+    @SerialName("viewOffset") val viewOffset: Long? = null,
+    @SerialName("viewCount") val viewCount: Int? = null,
+    @SerialName("lastViewedAt") val lastViewedAt: Long? = null,
+    @SerialName("originallyAvailableAt") val originallyAvailableAt: String? = null,
+    @SerialName("contentRating") val contentRating: String? = null,
+    @SerialName("audienceRating") val audienceRating: Double? = null,
+    val rating: Double? = null,
+    @SerialName("librarySectionID") val librarySectionId: Long? = null,
+    val guid: String? = null,
+    @SerialName("Guid") val guids: List<TagWire> = emptyList(),
+    @SerialName("Genre") val genres: List<TagWire> = emptyList(),
+    @SerialName("Country") val countries: List<TagWire> = emptyList(),
+    @SerialName("Director") val directors: List<TagWire> = emptyList(),
+    @SerialName("Writer") val writers: List<TagWire> = emptyList(),
+    @SerialName("Role") val roles: List<RoleWire> = emptyList(),
+    @SerialName("Image") val images: List<ImageWire> = emptyList(),
+    @SerialName("Media") val media: List<MediaWire> = emptyList()
+)
+
+@Serializable
+data class TagWire(val id: String? = null, val tag: String? = null)
+
+@Serializable
+data class RoleWire(val tag: String = "", val role: String? = null, val thumb: String? = null)
+
+@Serializable
+data class ImageWire(val type: String = "", val url: String = "")
+
+@Serializable
+data class MediaWire(
+    val id: Long = 0,
+    val duration: Long? = null,
+    @SerialName("videoResolution") val videoResolution: String? = null,
+    @SerialName("videoCodec") val videoCodec: String? = null,
+    @SerialName("audioCodec") val audioCodec: String? = null,
+    @SerialName("audioChannels") val audioChannels: Int? = null,
+    val container: String? = null,
+    val title: String? = null,
+    @SerialName("Part") val parts: List<PartWire> = emptyList()
+)
+
+@Serializable
+data class PartWire(
+    val id: Long = 0,
+    val key: String = "",
+    val file: String? = null,
+    val size: Long? = null,
+    @SerialName("Stream") val streams: List<StreamWire> = emptyList()
+)
+
+@Serializable
+data class StreamWire(
+    val id: Long = 0,
+    @SerialName("streamType") val streamType: Int = 0,
+    val codec: String? = null,
+    val key: String? = null,
+    val language: String? = null,
+    @SerialName("languageCode") val languageCode: String? = null,
+    @SerialName("displayTitle") val displayTitle: String? = null,
+    @SerialName("extendedDisplayTitle") val extendedDisplayTitle: String? = null,
+    val title: String? = null,
+    val selected: Boolean = false,
+    /** In a conversion decision: "copy" when the stream is passed through, "transcode" when it is converted. */
+    val decision: String? = null
+)
+
+const val STREAM_VIDEO = 1
+const val STREAM_AUDIO = 2
+const val STREAM_SUBTITLE = 3
