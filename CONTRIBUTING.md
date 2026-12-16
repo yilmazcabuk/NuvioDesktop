@@ -107,7 +107,7 @@ To keep issues fixable, bug reports should include:
 
 - A short, specific issue title that describes the bug
 - App version (release version or commit hash)
-- Desktop platform (Windows / macOS / Linux), hardware, and OS version
+- Desktop platform (Windows), hardware, and OS version
 - Install method (GitHub Release desktop installer/package / CI / built from source)
 - Steps to reproduce (exact steps)
 - Expected vs actual behavior

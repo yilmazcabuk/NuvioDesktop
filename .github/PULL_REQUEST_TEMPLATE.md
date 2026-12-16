@@ -19,7 +19,7 @@
 
 ## Desktop scope
 
-<!-- This repository branch is for the desktop app. Explain which desktop platform(s) are affected: Windows, macOS, Linux, or desktop shared code. -->
+<!-- This repository branch is for the desktop app. Describe the affected Windows workflows. -->
 <!-- If shared/common code changed, explain why it is needed for desktop behavior. -->
 
 ## Issue or approval
