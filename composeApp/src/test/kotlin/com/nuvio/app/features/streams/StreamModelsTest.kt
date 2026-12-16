@@ -1,5 +1,7 @@
 package com.nuvio.app.features.streams
 
+import com.nuvio.app.TestRemoteServices
+import com.nuvio.app.WindowsAdapters
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -7,6 +9,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class StreamModelsTest {
+    private val testApp by lazy { WindowsAdapters(::TestRemoteServices) }
 
     private val hexHash = "0123456789abcdef0123456789abcdef01234567"
     private val base32Hash = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"
@@ -108,7 +111,7 @@ class StreamModelsTest {
         assertNull(stream.playableDirectUrl)
         assertEquals(url, stream.externalOpenUrl)
         assertTrue(stream.shouldOpenExternally)
-        assertTrue(stream.isSelectableForPlayback(debridEnabled = false))
+        assertTrue(stream.isSelectableForPlayback(testApp.graph.usenetRepository, debridEnabled = false))
     }
 
     @Test
@@ -304,7 +307,7 @@ class StreamModelsTest {
         assertNull(stream.playableDirectUrl)
         assertEquals("https://megogo.net/ua/search-extended?query=Barbie", stream.externalOpenUrl)
         assertTrue(stream.shouldOpenExternally)
-        assertTrue(stream.isSelectableForPlayback(debridEnabled = false))
+        assertTrue(stream.isSelectableForPlayback(testApp.graph.usenetRepository, debridEnabled = false))
     }
 
     // -----------------------------------------------------------------------

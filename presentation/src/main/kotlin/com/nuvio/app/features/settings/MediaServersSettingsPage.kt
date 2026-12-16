@@ -1,5 +1,7 @@
 package com.nuvio.app.features.settings
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -7,22 +9,20 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.nuvio.app.core.ui.SolarIcons
 import com.nuvio.app.core.ui.NuvioTokens
+import com.nuvio.app.core.ui.SolarIcons
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.features.servers.ServerConnection
 import com.nuvio.app.features.servers.ServerFailure
 import com.nuvio.app.features.servers.ServerProvider
-import com.nuvio.app.features.servers.ServerProviders
-import com.nuvio.app.features.servers.ServerRepository
+import com.nuvio.app.features.servers.ServerProvidersWorkflow
+import com.nuvio.app.features.servers.ServerRepositoryWorkflow
 import com.nuvio.app.features.servers.plex.PlexMediaServer
 import com.nuvio.app.features.servers.silo.SiloMediaServer
 import nuvio.composeapp.generated.resources.Res
@@ -40,13 +40,15 @@ import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
 internal fun LazyListScope.mediaServersSettingsContent(
+    serverProviders: ServerProvidersWorkflow,
+    serverRepository: ServerRepositoryWorkflow,
     isTablet: Boolean,
     onServerClick: () -> Unit,
 ) {
     item {
         val uiState by remember {
-            ServerRepository.ensureLoaded()
-            ServerRepository.uiState
+            serverRepository.ensureLoaded()
+            serverRepository.uiState
         }.collectAsStateWithLifecycle()
         var signIn by remember { mutableStateOf<ServerSignInRequest?>(null) }
         fun open(connection: ServerConnection) {
@@ -86,7 +88,7 @@ internal fun LazyListScope.mediaServersSettingsContent(
             isTablet = isTablet,
         ) {
             SettingsGroup(isTablet = isTablet) {
-                ServerProviders.registered.forEachIndexed { index, provider ->
+                serverProviders.registered.forEachIndexed { index, provider ->
                     if (index > 0) SettingsGroupDivider(isTablet = isTablet)
                     SettingsNavigationRow(
                         title = provider.displayName,

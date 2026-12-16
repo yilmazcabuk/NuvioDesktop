@@ -6,7 +6,7 @@ import com.nuvio.app.features.streams.StreamDebridCacheState
 import com.nuvio.app.features.streams.StreamItem
 import com.nuvio.app.features.streams.epochMs
 import com.nuvio.app.text.MessageKey
-import com.nuvio.app.text.messageText
+import com.nuvio.app.text.Messages
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -19,13 +19,16 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 class DirectDebridPlaybackResolverWorkflow(
+    private val localDebridServiceRef: Lazy<LocalDebridServiceWorkflow>,
+    private val premiumizeApiClientRef: Lazy<PremiumizeApiClientWorkflow>,
+    private val torboxApiClientRef: Lazy<TorboxApiClientWorkflow>,
     debridProviderApisRef: Lazy<DebridProviderApisWorkflow>,
     debridSettingsRepositoryRef: Lazy<DebridSettingsRepositoryWorkflow>,
 ) {
     private val debridProviderApis by debridProviderApisRef
     private val debridSettingsRepository by debridSettingsRepositoryRef
 
-    private val localAddonStreamResolver = LocalDebridAddonStreamResolver()
+    private val localAddonStreamResolver = LocalDebridAddonStreamResolver(lazy { debridSettingsRepository }, lazy { localDebridServiceRef.value }, lazy { premiumizeApiClientRef.value }, lazy { torboxApiClientRef.value })
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val mutex = Mutex()
     private val resolvedCache = mutableMapOf<String, CachedDirectDebridResolve>()
@@ -41,7 +44,7 @@ class DirectDebridPlaybackResolverWorkflow(
         if (!shouldResolveToPlayableStream(stream)) {
             return DirectDebridResolveResult.Stale
         }
-        val cacheKey = stream.debridResolveCacheKey(season, episode)
+        val cacheKey = stream.debridResolveCacheKey(debridSettingsRepository, season, episode)
         if (cacheKey == null) {
             return resolveUncached(stream, season, episode)
         }
@@ -101,7 +104,7 @@ class DirectDebridPlaybackResolverWorkflow(
 
     suspend fun cachedPlayableStream(stream: StreamItem, season: Int?, episode: Int?): StreamItem? {
         if (!shouldResolveToPlayableStream(stream)) return null
-        val cacheKey = stream.debridResolveCacheKey(season, episode) ?: return null
+        val cacheKey = stream.debridResolveCacheKey(debridSettingsRepository, season, episode) ?: return null
         return getCachedResult(cacheKey)
             ?.let { result -> stream.withResolvedDebridUrl(result) }
     }
@@ -124,7 +127,7 @@ class DirectDebridPlaybackResolverWorkflow(
         val settings = debridSettingsRepository.snapshot()
         if (!settings.canResolvePlayableLinks) return false
         if (stream.needsLocalDebridResolve) {
-            return stream.isInstalledAddonStream && localTorrentResolveCredential(settings) != null
+            return stream.isInstalledAddonStream && localTorrentResolveCredential(debridSettingsRepository, settings) != null
         }
         if (!stream.isInstalledAddonStream || !stream.isDirectDebridStream || stream.playableDirectUrl != null) {
             return false
@@ -201,21 +204,25 @@ sealed class DirectDebridResolveResult {
     data object Error : DirectDebridResolveResult()
 }
 
-fun DirectDebridPlayableResult.toastMessage(): String? =
+fun DirectDebridPlayableResult.toastMessage(messages: Messages): String? =
     when (this) {
         is DirectDebridPlayableResult.Success -> null
-        DirectDebridPlayableResult.MissingApiKey -> runBlocking { messageText(MessageKey.debrid_missing_api_key) }
-        DirectDebridPlayableResult.NotCached -> runBlocking { messageText(MessageKey.debrid_not_cached) }
-        DirectDebridPlayableResult.Stale -> runBlocking { messageText(MessageKey.debrid_stream_stale) }
-        DirectDebridPlayableResult.Error -> runBlocking { messageText(MessageKey.debrid_resolve_failed) }
+        DirectDebridPlayableResult.MissingApiKey -> runBlocking { messages.resolve(MessageKey.debrid_missing_api_key) }
+        DirectDebridPlayableResult.NotCached -> runBlocking { messages.resolve(MessageKey.debrid_not_cached) }
+        DirectDebridPlayableResult.Stale -> runBlocking { messages.resolve(MessageKey.debrid_stream_stale) }
+        DirectDebridPlayableResult.Error -> runBlocking { messages.resolve(MessageKey.debrid_resolve_failed) }
     }
 
 private class LocalDebridAddonStreamResolver(
+    private val debridSettingsRepositoryRef: Lazy<DebridSettingsRepositoryWorkflow>,
+    private val localDebridServiceRef: Lazy<LocalDebridServiceWorkflow>,
+    private val premiumizeApiClientRef: Lazy<PremiumizeApiClientWorkflow>,
+    private val torboxApiClientRef: Lazy<TorboxApiClientWorkflow>,
     private val fileSelector: TorboxFileSelector = TorboxFileSelector(),
     private val premiumizeFileSelector: PremiumizeDirectDownloadFileSelector = PremiumizeDirectDownloadFileSelector(),
 ) {
     suspend fun resolve(stream: StreamItem, season: Int?, episode: Int?): DirectDebridResolveResult {
-        val account = localTorrentResolveCredential() ?: return DirectDebridResolveResult.MissingApiKey
+        val account = localTorrentResolveCredential(debridSettingsRepositoryRef.value) ?: return DirectDebridResolveResult.MissingApiKey
         val apiKey = account.apiKey.trim()
 
         val hash = stream.infoHash?.trim()?.lowercase()
@@ -227,7 +234,7 @@ private class LocalDebridAddonStreamResolver(
             stream.debridCacheStatus?.state != StreamDebridCacheState.CACHED &&
             account.provider.supports(DebridProviderCapability.LocalTorrentCacheCheck)
         ) {
-            when (LocalDebridService.isCached(account, hash)) {
+            when (localDebridServiceRef.value.isCached(account, hash)) {
                 false -> return DirectDebridResolveResult.NotCached
                 true, null -> Unit
             }
@@ -240,6 +247,7 @@ private class LocalDebridAddonStreamResolver(
         return when (account.provider.id) {
             DebridProviders.TORBOX_ID -> resolveTorbox(stream, resolve, apiKey, magnet, season, episode)
             DebridProviders.PREMIUMIZE_ID -> resolvePremiumizeDirectDownload(
+                premiumizeApiClientRef.value,
                 apiKey = apiKey,
                 source = magnet,
                 resolve = resolve,
@@ -262,11 +270,11 @@ private class LocalDebridAddonStreamResolver(
         episode: Int?,
     ): DirectDebridResolveResult {
         return try {
-            val create = TorboxApiClient.createTorrent(apiKey = apiKey, magnet = magnet)
+            val create = torboxApiClientRef.value.createTorrent(apiKey = apiKey, magnet = magnet)
             val torrentId = create.body?.takeIf { it.success != false }?.data?.resolvedTorrentId()
                 ?: return create.toFailureForCreate()
 
-            val torrent = TorboxApiClient.getTorrent(apiKey = apiKey, id = torrentId)
+            val torrent = torboxApiClientRef.value.getTorrent(apiKey = apiKey, id = torrentId)
             if (!torrent.isSuccessful) {
                 return DirectDebridResolveResult.Stale
             }
@@ -275,7 +283,7 @@ private class LocalDebridAddonStreamResolver(
                 ?: return DirectDebridResolveResult.Stale
             val fileId = file.id ?: return DirectDebridResolveResult.Stale
 
-            val link = TorboxApiClient.requestDownloadLink(
+            val link = torboxApiClientRef.value.requestDownloadLink(
                 apiKey = apiKey,
                 torrentId = torrentId,
                 fileId = fileId,
@@ -300,15 +308,16 @@ private class LocalDebridAddonStreamResolver(
 }
 
 private fun localTorrentResolveCredential(
-    settings: DebridSettings = DebridSettingsRepository.snapshot(),
+    debridSettingsRepository: DebridSettingsRepositoryWorkflow,
+    settings: DebridSettings = debridSettingsRepository.snapshot(),
 ): DebridServiceCredential? =
     settings.activeResolverCredential
         ?.takeIf { credential -> credential.provider.supports(DebridProviderCapability.LocalTorrentResolve) }
 
-private fun StreamItem.debridResolveCacheKey(season: Int?, episode: Int?): String? {
+private fun StreamItem.debridResolveCacheKey(debridSettingsRepository: DebridSettingsRepositoryWorkflow, season: Int?, episode: Int?): String? {
     val resolve = clientResolve
     if (resolve == null && needsLocalDebridResolve) {
-        val account = localTorrentResolveCredential() ?: return null
+        val account = localTorrentResolveCredential(debridSettingsRepository) ?: return null
         val apiKey = account.apiKey.trim().takeIf { it.isNotBlank() } ?: return null
         val identity = infoHash ?: torrentMagnetUri ?: behaviorHints.filename ?: return null
         return listOf(
@@ -323,7 +332,7 @@ private fun StreamItem.debridResolveCacheKey(season: Int?, episode: Int?): Strin
     }
     resolve ?: return null
     val providerId = DebridProviders.byId(resolve.service)?.id ?: return null
-    val settings = DebridSettingsRepository.snapshot()
+    val settings = debridSettingsRepository.snapshot()
     if (providerId != settings.activeResolverProviderId) return null
     val apiKey = settings
         .apiKeyFor(providerId)
@@ -386,5 +395,3 @@ private fun StreamBehaviorHints.mergeResolvedDebridHints(result: DirectDebridRes
         filename = result.filename ?: filename,
         videoSize = result.videoSize ?: videoSize,
     )
-
-val DirectDebridPlaybackResolver: DirectDebridPlaybackResolverWorkflow get() = com.nuvio.app.workflows.directDebridPlaybackResolver

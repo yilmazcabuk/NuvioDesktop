@@ -1,7 +1,5 @@
 package com.nuvio.app.features.tracking
 
-
-
 import co.touchlab.kermit.Logger
 import com.nuvio.app.features.profiles.ProfileRepositoryWorkflow
 import kotlinx.coroutines.CancellationException
@@ -98,5 +96,3 @@ suspend fun dispatchTrackingScrobble(
         }
     }.awaitAll().filterNotNull()
 }
-
-val TrackingScrobbleCoordinator: TrackingScrobbleCoordinatorWorkflow get() = com.nuvio.app.workflows.trackingScrobbleCoordinator

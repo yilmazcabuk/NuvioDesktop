@@ -1,7 +1,6 @@
 package com.nuvio.app.core.network
 
 import com.nuvio.app.features.addons.AddonHttp
-import com.nuvio.app.features.addons.httpRequestRaw
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -156,5 +155,3 @@ class NetworkStatusRepositoryWorkflow(
     private fun NetworkCondition.isOfflineLike(): Boolean =
         this == NetworkCondition.NoInternet || this == NetworkCondition.ServersUnreachable
 }
-
-val NetworkStatusRepository: NetworkStatusRepositoryWorkflow get() = com.nuvio.app.workflows.networkStatusRepository

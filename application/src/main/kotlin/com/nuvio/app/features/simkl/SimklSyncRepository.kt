@@ -1,13 +1,13 @@
 package com.nuvio.app.features.simkl
 
-import com.nuvio.app.features.tracking.TrackingProviders
-
 import co.touchlab.kermit.Logger
 import com.nuvio.app.features.profiles.ProfileRepositoryWorkflow
 import com.nuvio.app.features.tracking.TrackingMediaReference
 import com.nuvio.app.features.tracking.TrackingProfileStore
 import com.nuvio.app.features.tracking.TrackingProviderId
+import com.nuvio.app.features.tracking.TrackingProviders
 import com.nuvio.app.features.tracking.TrackingRefreshIntent
+import com.nuvio.app.features.tracking.TrackingSettingsRepositoryWorkflow
 import kotlinx.atomicfu.atomic
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -24,6 +24,9 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
 class SimklSyncRepositoryWorkflow(
+    private val simklApiRef: Lazy<SimklApiWorkflow>,
+    private val simklWatchDiagnosticsRef: Lazy<SimklWatchDiagnostics>,
+    private val trackingSettingsRepositoryRef: Lazy<TrackingSettingsRepositoryWorkflow>,
     private val trackingProviders: TrackingProviders,
     profileRepositoryRef: Lazy<ProfileRepositoryWorkflow>,
     simklAuthRepositoryRef: Lazy<SimklAuthRepositoryWorkflow>,
@@ -45,7 +48,8 @@ class SimklSyncRepositoryWorkflow(
     private val snapshotMutex = Mutex()
     private val refreshRequestSequence = atomic(0L)
     private val engine = SimklSyncEngine(
-        remote = SimklApiSyncRemote(),
+        lazy { trackingSettingsRepositoryRef.value },
+        remote = SimklApiSyncRemote(lazy { simklApiRef.value }),
         nowEpochMs = SimklPlatformClock::nowEpochMs,
     )
 
@@ -72,7 +76,7 @@ class SimklSyncRepositoryWorkflow(
             }
             ?: SimklSyncSnapshot()
         _state.value = SimklSyncUiState(snapshot = snapshot, hasLoaded = true)
-        SimklWatchDiagnostics.logSnapshot(stage = "cache-load", snapshot = snapshot)
+        simklWatchDiagnosticsRef.value.logSnapshot(stage = "cache-load", snapshot = snapshot)
     }
 
     fun refreshAsync(intent: TrackingRefreshIntent) {
@@ -98,7 +102,7 @@ class SimklSyncRepositoryWorkflow(
         val requestedGeneration = profileGeneration
         val requestedProfileId = profileRepository.activeProfileId
         val before = _state.value
-        SimklWatchDiagnostics.logRefreshRequest(
+        simklWatchDiagnosticsRef.value.logRefreshRequest(
             requestId = requestId,
             origin = origin,
             intent = intent,
@@ -122,7 +126,7 @@ class SimklSyncRepositoryWorkflow(
                         nowEpochMs = nowEpochMs,
                         hasError = current.errorMessage != null,
                     )
-                SimklWatchDiagnostics.logRefreshDecision(
+                simklWatchDiagnosticsRef.value.logRefreshDecision(
                     requestId = requestId,
                     origin = origin,
                     intent = intent,
@@ -137,7 +141,7 @@ class SimklSyncRepositoryWorkflow(
         ) {
             refreshSnapshot(requestedGeneration)
         }
-        SimklWatchDiagnostics.logRefreshCompletion(
+        simklWatchDiagnosticsRef.value.logRefreshCompletion(
             requestId = requestId,
             origin = origin,
             intent = intent,
@@ -186,7 +190,7 @@ class SimklSyncRepositoryWorkflow(
             snapshot = result,
             hasLoaded = true,
         )
-        SimklWatchDiagnostics.logSnapshot(stage = "network-commit", snapshot = result)
+        simklWatchDiagnosticsRef.value.logSnapshot(stage = "network-commit", snapshot = result)
     }
 
     internal suspend fun commitPlaybackRemoval(sessionIds: Set<Long>) {
@@ -199,7 +203,7 @@ class SimklSyncRepositoryWorkflow(
             val updatedSnapshot = current.snapshot.copy(playback = updatedPlayback)
             simklSyncStorage.savePayload(json.encodeToString(updatedSnapshot))
             _state.value = current.copy(snapshot = updatedSnapshot)
-            SimklWatchDiagnostics.logSnapshot(stage = "playback-removal", snapshot = updatedSnapshot)
+            simklWatchDiagnosticsRef.value.logSnapshot(stage = "playback-removal", snapshot = updatedSnapshot)
         }
     }
 
@@ -213,6 +217,7 @@ class SimklSyncRepositoryWorkflow(
             }
             val current = _state.value
             val snapshot = current.snapshot.applyScrobbleResult(
+                trackingSettingsRepositoryRef.value,
                 result = result,
                 committedAtEpochMs = SimklPlatformClock.nowEpochMs(),
             )
@@ -220,7 +225,7 @@ class SimklSyncRepositoryWorkflow(
             simklSyncStorage.savePayload(json.encodeToString(snapshot))
             if (generation == profileGeneration && profileId == profileRepository.activeProfileId) {
                 _state.value = current.copy(snapshot = snapshot)
-                SimklWatchDiagnostics.logSnapshot(stage = "scrobble-commit", snapshot = snapshot)
+                simklWatchDiagnosticsRef.value.logSnapshot(stage = "scrobble-commit", snapshot = snapshot)
             }
         }
     }
@@ -235,6 +240,7 @@ class SimklSyncRepositoryWorkflow(
             }
             val current = _state.value
             val snapshot = current.snapshot.applyMutationReceipt(
+                trackingSettingsRepositoryRef.value,
                 receipt = receipt,
                 committedAtEpochMs = SimklPlatformClock.nowEpochMs(),
             )
@@ -242,7 +248,7 @@ class SimklSyncRepositoryWorkflow(
             simklSyncStorage.savePayload(json.encodeToString(snapshot))
             if (generation == profileGeneration && profileId == profileRepository.activeProfileId) {
                 _state.value = current.copy(snapshot = snapshot)
-                SimklWatchDiagnostics.logSnapshot(stage = "mutation-commit", snapshot = snapshot)
+                simklWatchDiagnosticsRef.value.logSnapshot(stage = "mutation-commit", snapshot = snapshot)
             }
         }
     }
@@ -257,7 +263,7 @@ class SimklSyncRepositoryWorkflow(
                 return@withLock true
             }
             val current = _state.value
-            val snapshot = current.snapshot.withRating(media, rating, ratedAt) ?: return@withLock false
+            val snapshot = current.snapshot.withRating(trackingSettingsRepositoryRef.value, media, rating, ratedAt) ?: return@withLock false
             simklSyncStorage.savePayload(json.encodeToString(snapshot))
             _state.value = current.copy(snapshot = snapshot)
             true

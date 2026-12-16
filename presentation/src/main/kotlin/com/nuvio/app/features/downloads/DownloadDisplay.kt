@@ -3,6 +3,7 @@ package com.nuvio.app.features.downloads
 import androidx.compose.runtime.Composable
 import com.nuvio.app.core.i18n.localizedByteUnit
 import com.nuvio.app.core.i18n.localizedSeasonEpisodeCode
+import com.nuvio.app.text.Messages
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.home_continue_watching_hours_minutes_left
 import nuvio.composeapp.generated.resources.home_continue_watching_minutes_left
@@ -22,18 +23,18 @@ internal fun DownloadItem.posterArtwork(): String? =
 internal fun DownloadItem.landscapeArtwork(): String? =
     listOf(episodeThumbnail, background, poster).firstOrNull { !it.isNullOrBlank() }
 
-internal fun DownloadItem.episodeCode(): String? =
-    if (isEpisode) localizedSeasonEpisodeCode(seasonNumber, episodeNumber) else null
+internal fun DownloadItem.episodeCode(messages: Messages): String? =
+    if (isEpisode) localizedSeasonEpisodeCode(messages, seasonNumber, episodeNumber) else null
 
-internal fun DownloadItem.episodeLabel(): String? {
-    val code = episodeCode() ?: return null
+internal fun DownloadItem.episodeLabel(messages: Messages): String? {
+    val code = episodeCode(messages) ?: return null
     return listOfNotNull(code, episodeTitle?.trim()?.takeIf { it.isNotBlank() })
         .joinToString(DownloadTextSeparator)
 }
 
-internal fun DownloadItem.episodeDisplayTitle(): String =
+internal fun DownloadItem.episodeDisplayTitle(messages: Messages): String =
     listOfNotNull(
-        localizedSeasonEpisodeCode(seasonNumber = null, episodeNumber = episodeNumber),
+        localizedSeasonEpisodeCode(messages, seasonNumber = null, episodeNumber = episodeNumber),
         episodeTitle?.trim()?.takeIf { it.isNotBlank() },
     ).joinToString(DownloadTextSeparator).ifBlank { title }
 
@@ -48,16 +49,16 @@ internal fun formatTimeLeft(remainingMs: Long): String {
     }
 }
 
-internal fun formatBytes(bytes: Long): String {
-    if (bytes <= 0L) return "0 ${localizedByteUnit("B")}"
+internal fun formatBytes(messages: Messages, bytes: Long): String {
+    if (bytes <= 0L) return "0 ${localizedByteUnit(messages, "B")}"
     val kib = 1024.0
     val mib = kib * 1024.0
     val gib = mib * 1024.0
     val value = bytes.toDouble()
     return when {
-        value >= gib -> "${((value / gib) * 10.0).toInt() / 10.0} ${localizedByteUnit("GB")}"
-        value >= mib -> "${((value / mib) * 10.0).toInt() / 10.0} ${localizedByteUnit("MB")}"
-        value >= kib -> "${((value / kib) * 10.0).toInt() / 10.0} ${localizedByteUnit("KB")}"
-        else -> "$bytes ${localizedByteUnit("B")}"
+        value >= gib -> "${((value / gib) * 10.0).toInt() / 10.0} ${localizedByteUnit(messages, "GB")}"
+        value >= mib -> "${((value / mib) * 10.0).toInt() / 10.0} ${localizedByteUnit(messages, "MB")}"
+        value >= kib -> "${((value / kib) * 10.0).toInt() / 10.0} ${localizedByteUnit(messages, "KB")}"
+        else -> "$bytes ${localizedByteUnit(messages, "B")}"
     }
 }

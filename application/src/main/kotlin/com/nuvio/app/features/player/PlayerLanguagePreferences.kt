@@ -1,8 +1,7 @@
 package com.nuvio.app.features.player
 
 import com.nuvio.app.text.MessageKey
-import com.nuvio.app.text.messageText
-
+import com.nuvio.app.text.Messages
 
 data class LanguagePreferenceOption(
     val code: String,
@@ -384,20 +383,20 @@ fun languageLabelResForCode(code: String?): MessageKey? {
     return LanguageLabelResByNormalizedCode[normalized]
 }
 
-suspend fun getLanguageLabelForCode(code: String?): String = when {
+suspend fun getLanguageLabelForCode(messages: Messages, code: String?): String = when {
     code.isNullOrBlank() || code.equals(SubtitleLanguageOption.NONE, ignoreCase = true) ->
-        messageText(MessageKey.settings_playback_option_none)
+        messages.resolve(MessageKey.settings_playback_option_none)
     code.equals(SubtitleLanguageOption.FORCED, ignoreCase = true) ->
-        messageText(MessageKey.settings_playback_option_forced)
+        messages.resolve(MessageKey.settings_playback_option_forced)
     code.equals(AudioLanguageOption.DEFAULT, ignoreCase = true) ->
-        messageText(MessageKey.settings_playback_option_default)
+        messages.resolve(MessageKey.settings_playback_option_default)
     code.equals(AudioLanguageOption.DEVICE, ignoreCase = true) ||
         code.equals(SubtitleLanguageOption.DEVICE, ignoreCase = true) ->
-        messageText(MessageKey.settings_playback_option_device_language)
+        messages.resolve(MessageKey.settings_playback_option_device_language)
     code.equals(AudioLanguageOption.ORIGINAL, ignoreCase = true) ->
-        messageText(MessageKey.settings_playback_option_original)
-    else -> languageLabelResForCode(code)?.let { messageText(it) }
-        ?: messageText(MessageKey.subtitle_language_unknown)
+        messages.resolve(MessageKey.settings_playback_option_original)
+    else -> languageLabelResForCode(code)?.let { messages.resolve(it) }
+        ?: messages.resolve(MessageKey.subtitle_language_unknown)
 }
 
 fun resolvePreferredAudioLanguageTargets(

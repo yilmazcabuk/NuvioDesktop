@@ -2,19 +2,21 @@ package com.nuvio.app.features.catalog
 
 import com.nuvio.app.core.poster.CustomPosterUrlRepositoryWorkflow
 import com.nuvio.app.core.poster.withCustomPosterUrls
-import com.nuvio.app.features.collection.CollectionRepository
-import com.nuvio.app.features.collection.TmdbCollectionSourceResolver
+import com.nuvio.app.features.addons.AddonHttp
+import com.nuvio.app.features.collection.CollectionRepositoryWorkflow
+import com.nuvio.app.features.collection.TmdbCollectionSourceResolverWorkflow
 import com.nuvio.app.features.collection.catalogRouteKey
 import com.nuvio.app.features.home.HomeCatalogSettingsRepositoryWorkflow
 import com.nuvio.app.features.home.filterReleasedItems
 import com.nuvio.app.features.library.LibraryRepositoryWorkflow
+import com.nuvio.app.features.profiles.ProfileRepositoryWorkflow
 import com.nuvio.app.features.servers.ServerCatalogWorkflow
 import com.nuvio.app.features.servers.serverMessage
-import com.nuvio.app.features.trakt.TraktPublicListSourceResolver
+import com.nuvio.app.features.tracking.TrackingProviders
+import com.nuvio.app.features.trakt.TraktPublicListSourceResolverWorkflow
 import com.nuvio.app.features.watchprogress.CurrentDateProvider
 import com.nuvio.app.text.MessageKey
 import com.nuvio.app.text.Messages
-import com.nuvio.app.text.messageText
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -26,6 +28,12 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
 class CatalogRepositoryWorkflow(
+    private val addonHttp: AddonHttp,
+    private val collectionRepositoryRef: Lazy<CollectionRepositoryWorkflow>,
+    private val profileRepositoryRef: Lazy<ProfileRepositoryWorkflow>,
+    private val tmdbCollectionSourceResolverRef: Lazy<TmdbCollectionSourceResolverWorkflow>,
+    private val trackingProviders: TrackingProviders,
+    private val traktPublicListSourceResolverRef: Lazy<TraktPublicListSourceResolverWorkflow>,
     customPosterUrlRepositoryRef: Lazy<CustomPosterUrlRepositoryWorkflow>,
     homeCatalogSettingsRepositoryRef: Lazy<HomeCatalogSettingsRepositoryWorkflow>,
     libraryRepositoryRef: Lazy<LibraryRepositoryWorkflow>,
@@ -113,7 +121,8 @@ class CatalogRepositoryWorkflow(
                 val target = request.target as CatalogTarget.Library
                 libraryRepository.ensureLoaded()
                 libraryRepository.uiState.libraryCatalogStates(
-                    target, libraryRepository.uiState.libraryCatalogOrders(target),
+                    messages,
+                    target, libraryRepository.uiState.libraryCatalogOrders(profileRepositoryRef.value, trackingProviders, target),
                 ).collect { state ->
                     if (activeRequest != request) return@collect
                     customPosterUrlRepository.ensureLoaded()
@@ -129,7 +138,7 @@ class CatalogRepositoryWorkflow(
             } catch (error: Exception) {
                 if (activeRequest != request) return@launch
                 _uiState.value = CatalogUiState(
-                    errorMessage = error.serverMessage() ?: error.message ?: messages.resolve(MessageKey.catalog_load_failed),
+                    errorMessage = error.serverMessage(messages) ?: error.message ?: messages.resolve(MessageKey.catalog_load_failed),
                 )
             }
         }
@@ -155,6 +164,7 @@ class CatalogRepositoryWorkflow(
             runCatching {
                 when (val target = request.target) {
                     is CatalogTarget.Addon -> fetchCatalogPage(
+                        addonHttp,
                         manifestUrl = target.manifestUrl,
                         type = target.contentType,
                         catalogId = target.catalogId,
@@ -164,6 +174,10 @@ class CatalogRepositoryWorkflow(
                     )
 
                     is CatalogTarget.CollectionSource -> fetchCollectionSourcePage(
+                        collectionRepositoryRef.value,
+                        messages,
+                        tmdbCollectionSourceResolverRef.value,
+                        traktPublicListSourceResolverRef.value,
                         target = target,
                         page = requestedSkip.takeIf { it > 0 } ?: 1,
                     )
@@ -212,7 +226,7 @@ class CatalogRepositoryWorkflow(
                         items = if (reset) emptyList() else current.items,
                         isLoading = false,
                         nextSkip = null,
-                        errorMessage = error.serverMessage() ?: error.message ?: messages.resolve(MessageKey.catalog_load_failed),
+                        errorMessage = error.serverMessage(messages) ?: error.message ?: messages.resolve(MessageKey.catalog_load_failed),
                     )
                 },
             )
@@ -233,21 +247,25 @@ private fun CatalogPage.withUnreleasedFilter(hideUnreleasedContent: Boolean): Ca
 }
 
 private suspend fun fetchCollectionSourcePage(
+    collectionRepository: CollectionRepositoryWorkflow,
+    messages: Messages,
+    tmdbCollectionSourceResolver: TmdbCollectionSourceResolverWorkflow,
+    traktPublicListSourceResolver: TraktPublicListSourceResolverWorkflow,
     target: CatalogTarget.CollectionSource,
     page: Int,
 ): CatalogPage {
-    CollectionRepository.initialize()
-    val source = CollectionRepository.getCollection(target.collectionId)
+    collectionRepository.initialize()
+    val source = collectionRepository.getCollection(target.collectionId)
         ?.folders
         ?.firstOrNull { it.id == target.folderId }
         ?.resolvedSources
         ?.firstOrNull { it.catalogRouteKey() == target.sourceKey }
-        ?: error(messageText(MessageKey.catalog_load_failed))
+        ?: error(messages.resolve(MessageKey.catalog_load_failed))
 
     return when {
-        source.isTmdb -> TmdbCollectionSourceResolver.resolve(source = source, page = page)
-        source.isTrakt -> TraktPublicListSourceResolver.resolve(source = source, page = page)
-        else -> error(messageText(MessageKey.catalog_load_failed))
+        source.isTmdb -> tmdbCollectionSourceResolver.resolve(source = source, page = page)
+        source.isTrakt -> traktPublicListSourceResolver.resolve(source = source, page = page)
+        else -> error(messages.resolve(MessageKey.catalog_load_failed))
     }
 }
 
@@ -255,5 +273,3 @@ private data class CatalogRequest(
     val target: CatalogTarget,
     val hideUnreleasedContent: Boolean,
 )
-
-val CatalogRepository: CatalogRepositoryWorkflow get() = com.nuvio.app.workflows.catalogRepository

@@ -2,7 +2,7 @@ package com.nuvio.app.core.auth
 
 import co.touchlab.kermit.Logger
 import com.nuvio.app.core.network.ServerConfiguration
-import com.nuvio.app.core.network.ServerConfigurationRepository
+import com.nuvio.app.core.network.ServerConfigurationRepositoryWorkflow
 import com.nuvio.app.core.network.SupabaseProvider
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.auth.user.UserInfo
@@ -32,10 +32,13 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
-object SupabaseDeviceLinkSession : DeviceLinkSession {
-    private const val maxConsecutivePollFailures = 3
-    private const val maxPollAttempts = 120
-    private const val officialLinkUrl = "https://nuvio.tv/link"
+class SupabaseDeviceLinkSession(
+    private val supabaseProviderRef: Lazy<SupabaseProvider>,
+    private val serverConfigurationRepositoryRef: Lazy<ServerConfigurationRepositoryWorkflow>,
+) : DeviceLinkSession {
+    private val maxConsecutivePollFailures = 3
+    private val maxPollAttempts = 120
+    private val officialLinkUrl = "https://nuvio.tv/link"
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val log = Logger.withTag("DeviceLinkAuthRepository")
     private val json = Json { ignoreUnknownKeys = true }
@@ -50,7 +53,7 @@ object SupabaseDeviceLinkSession : DeviceLinkSession {
         activeJob?.cancel()
         activeJob = scope.launch {
             _state.value = DeviceLinkAuthState.Starting
-            val configuration = ServerConfigurationRepository.active.value
+            val configuration = serverConfigurationRepositoryRef.value.active.value
             val nonce = Uuid.random().toString()
             try {
                 val session = startSession(
@@ -92,7 +95,7 @@ object SupabaseDeviceLinkSession : DeviceLinkSession {
             put("p_device_name", deviceName)
             put("p_device_type", "mobile")
         }
-        return SupabaseProvider.client.postgrest
+        return supabaseProviderRef.value.client.postgrest
             .rpc("start_device_login_session", params)
             .decodeList<DeviceLinkStartResponse>()
             .firstOrNull()
@@ -117,7 +120,7 @@ object SupabaseDeviceLinkSession : DeviceLinkSession {
                     put("p_code", session.deviceCode)
                     put("p_device_nonce", nonce)
                 }
-                SupabaseProvider.client.postgrest
+                supabaseProviderRef.value.client.postgrest
                     .rpc("poll_tv_login_session", params)
                     .decodeList<DeviceLinkPollResponse>()
                     .firstOrNull()
@@ -155,11 +158,11 @@ object SupabaseDeviceLinkSession : DeviceLinkSession {
                 put("code", deviceCode)
                 put("device_nonce", nonce)
             }
-            val response = SupabaseProvider.client.functions.invoke("tv-logins-exchange", payload)
+            val response = supabaseProviderRef.value.client.functions.invoke("tv-logins-exchange", payload)
             val result = json.decodeFromString<DeviceLinkExchangeResponse>(response.bodyAsText())
-            val user = result.user ?: SupabaseProvider.client.auth.retrieveUser(result.accessToken)
+            val user = result.user ?: supabaseProviderRef.value.client.auth.retrieveUser(result.accessToken)
             val expiresIn = requireNotNull(result.expiresIn?.takeIf { it > 0L })
-            SupabaseProvider.client.auth.importSession(
+            supabaseProviderRef.value.client.auth.importSession(
                 UserSession(
                     accessToken = result.accessToken,
                     refreshToken = result.refreshToken,

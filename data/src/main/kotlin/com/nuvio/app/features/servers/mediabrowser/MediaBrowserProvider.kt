@@ -1,5 +1,6 @@
 package com.nuvio.app.features.servers.mediabrowser
 
+import com.nuvio.app.core.sync.SyncClientIdentityWorkflow
 import com.nuvio.app.features.servers.ServerCandidate
 import com.nuvio.app.features.servers.ServerCapability
 import com.nuvio.app.features.servers.ServerDownload
@@ -19,12 +20,13 @@ import com.nuvio.app.features.servers.ServerPlaybackSession
 import com.nuvio.app.features.servers.ServerPlaybackTarget
 import com.nuvio.app.features.servers.ServerPlayerCapabilities
 import com.nuvio.app.features.servers.ServerProvider
+import com.nuvio.app.features.servers.ServerRepositoryWorkflow
 import com.nuvio.app.features.servers.ServerSession
 import com.nuvio.app.features.servers.ServerSignIn
 import com.nuvio.app.features.servers.ServerTitle
 import com.nuvio.app.features.servers.ServerTitleQuery
-import com.nuvio.app.features.servers.verifiedTitleMatches
 import com.nuvio.app.features.servers.ServerTrack
+import com.nuvio.app.features.servers.verifiedTitleMatches
 import com.nuvio.app.features.streams.StreamSubtitle
 import io.ktor.client.HttpClient
 import io.ktor.http.HttpMethod
@@ -44,13 +46,15 @@ data class Endpoint(
 )
 
 abstract class MediaBrowserProvider(
+    private val serverRepositoryRef: Lazy<ServerRepositoryWorkflow>,
+    private val syncClientIdentityRef: Lazy<SyncClientIdentityWorkflow>,
     authorizationHeader: String,
     private val apiPath: String,
     http: HttpClient,
 ) : ServerProvider {
     override val capabilities: Set<ServerCapability> = ServerCapability.entries.toSet()
 
-    private val client = MediaBrowserClient(authorizationHeader, http)
+    private val client = MediaBrowserClient(lazy { serverRepositoryRef.value }, lazy { syncClientIdentityRef.value }, authorizationHeader, http)
     private val lock = SynchronizedObject()
     private val aioStreamsServers = mutableMapOf<String, Boolean>()
     private val libraryGenres = mutableMapOf<String, String>()

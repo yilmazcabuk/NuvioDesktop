@@ -1,5 +1,7 @@
 package com.nuvio.app.features.details.components
 
+import com.nuvio.app.setWindowContent
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
@@ -49,7 +51,7 @@ class DesktopDetailBackdropTest {
 
     @Test
     fun compactTitleHasContrastWithoutDrawingAnotherBackdrop() {
-        compose.setContent {
+        compose.setWindowContent() {
             NuvioTheme {
                 Box(Modifier.size(860.dp, 700.dp).background(Color.White).testTag("scene")) {
                     DetailHero(
@@ -82,7 +84,7 @@ class DesktopDetailBackdropTest {
         val list = LazyListState()
         var details by mutableStateOf(false)
         var tint: Color? = null
-        compose.setContent {
+        compose.setWindowContent() {
             NuvioTheme {
                 val home = rememberHomeBackdrop(items, MetaScreenBackgroundMode.Cinematic)
                 NuvioScreen(

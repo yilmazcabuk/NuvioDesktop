@@ -1,7 +1,12 @@
 package com.nuvio.app.features.mdblist
 
+import com.nuvio.app.TestRemoteServices
+import com.nuvio.app.WindowsAdapters
 import com.nuvio.app.features.details.MetaExternalRating
 import io.ktor.utils.io.errors.IOException
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -15,12 +20,11 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class MdbListRatingsRepositoryTest {
+    private val testApp by lazy { WindowsAdapters(::TestRemoteServices) }
+
     private val harness = MdbListTestHarness()
     private val requests = mutableListOf<Pair<String, String?>>()
     private val credential = MdbListRatingsCredential.ApiKey("test-key")
@@ -31,6 +35,7 @@ class MdbListRatingsRepositoryTest {
         }
     }
     private val client = MdbListRatingsClient(
+        testApp.graph.addonHttp,
         harness.api,
         harness.store,
         getText = { url -> requests += url to null; respond(null) },
@@ -193,7 +198,7 @@ class MdbListRatingsRepositoryTest {
     @Test
     fun accountChangesRejectCachedRatingsFromThePreviousScope() = runTest {
         harness.connected()
-        val repository = MdbListRatingsRepository(MdbListRatingsClient(harness.api, harness.store), backgroundScope)
+        val repository = MdbListRatingsRepository(MdbListRatingsClient(testApp.graph.addonHttp, harness.api, harness.store), backgroundScope)
         val original = MdbListRatingsCredential.Account(harness.store.scope())
         harness.reply(body = MEDIA)
         assertEquals(8, repository.getRatings("movie", "tt1234567", original, providers).size)

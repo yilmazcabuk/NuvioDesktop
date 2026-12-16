@@ -1,5 +1,6 @@
 package com.nuvio.app.features.profiles
 
+import com.nuvio.app.core.network.ServerConfigurationRepositoryWorkflow
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
@@ -80,16 +81,16 @@ val PROFILE_COLORS = listOf(
     "#7CB342", "#039BE5", "#FFB300", "#6D4C41",
 )
 
-fun avatarStorageUrl(storagePath: String): String =
+fun avatarStorageUrl(serverConfigurationRepository: ServerConfigurationRepositoryWorkflow, storagePath: String): String =
     if (storagePath.startsWith("https://") || storagePath.startsWith("http://")) {
         storagePath
     } else {
-        "${com.nuvio.app.core.network.ServerConfigurationRepository.active.value.backendUrl}/storage/v1/object/public/avatars/$storagePath"
+        "${serverConfigurationRepository.active.value.backendUrl}/storage/v1/object/public/avatars/$storagePath"
     }
 
-fun avatarImageUrl(avatar: AvatarCatalogItem): String? =
+fun avatarImageUrl(serverConfigurationRepository: ServerConfigurationRepositoryWorkflow, avatar: AvatarCatalogItem): String? =
     avatar.localImageUrl
-        ?: avatar.storagePath.takeIf { it.isNotBlank() && !avatar.memberOnly }?.let(::avatarStorageUrl)
+        ?: avatar.storagePath.takeIf { it.isNotBlank() && !avatar.memberOnly }?.let({ avatarStorageUrl(serverConfigurationRepository, it) })
 
 fun normalizedAvatarUrl(url: String?): String? =
     url?.trim()?.takeIf { it.isValidAvatarUrl() }
@@ -101,6 +102,6 @@ fun String.isValidAvatarUrl(): Boolean {
         (value.startsWith("https://") || value.startsWith("http://"))
 }
 
-fun profileAvatarImageUrl(profile: NuvioProfile, avatar: AvatarCatalogItem?): String? =
+fun profileAvatarImageUrl(serverConfigurationRepository: ServerConfigurationRepositoryWorkflow, profile: NuvioProfile, avatar: AvatarCatalogItem?): String? =
     normalizedAvatarUrl(profile.avatarUrl)
-        ?: avatar?.let(::avatarImageUrl)
+        ?: avatar?.let({ avatarImageUrl(serverConfigurationRepository, it) })

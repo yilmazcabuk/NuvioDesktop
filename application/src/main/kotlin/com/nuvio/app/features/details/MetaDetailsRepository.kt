@@ -8,7 +8,6 @@ import com.nuvio.app.features.addons.AddonManifest
 import com.nuvio.app.features.addons.AddonRepositoryWorkflow
 import com.nuvio.app.features.addons.buildAddonResourceUrl
 import com.nuvio.app.features.addons.enabledAddons
-import com.nuvio.app.features.addons.fetchAddonResponseText
 import com.nuvio.app.features.addons.supportsResource
 import com.nuvio.app.features.home.HomeCatalogSettingsRepositoryWorkflow
 import com.nuvio.app.features.home.filterReleasedItems
@@ -699,5 +698,3 @@ class MetaDetailsRepositoryWorkflow(
         return emptyList()
     }
 }
-
-val MetaDetailsRepository: MetaDetailsRepositoryWorkflow get() = com.nuvio.app.workflows.metaDetailsRepository

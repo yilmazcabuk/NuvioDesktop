@@ -686,5 +686,3 @@ private data class SimklUser(
 private data class SimklAccount(
     val id: Long? = null,
 )
-
-val SimklAuthRepository: SimklAuthRepositoryWorkflow get() = com.nuvio.app.workflows.simklAuthRepository

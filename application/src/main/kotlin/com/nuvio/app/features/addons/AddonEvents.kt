@@ -193,5 +193,3 @@ private data class AddonDelivery(
     val resource: String,
     val url: String,
 )
-
-val AddonEventDispatcher: AddonEventDispatcherWorkflow get() = com.nuvio.app.workflows.addonEventDispatcher

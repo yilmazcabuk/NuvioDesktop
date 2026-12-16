@@ -1,5 +1,7 @@
 package com.nuvio.app.features.home
 
+import com.nuvio.app.setWindowContent
+
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
@@ -42,7 +44,7 @@ class HomeHeroPagerTest {
         val state = LazyListState()
         val sidebar = DesktopSidebarCollapsedWidth
         val viewportHeight = 700.dp
-        compose.setContent {
+        compose.setWindowContent() {
             CompositionLocalProvider(LocalVerticalBarWidth provides sidebar) {
                 LazyColumn(
                     modifier = Modifier.size(900.dp + sidebar, viewportHeight).testTag("window"),
@@ -96,7 +98,7 @@ class HomeHeroPagerTest {
     }
 
     private fun showHero() {
-        compose.setContent {
+        compose.setWindowContent() {
             MaterialTheme {
                 HomeHeroSection(
                     items = items,

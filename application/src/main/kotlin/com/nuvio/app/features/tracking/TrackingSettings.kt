@@ -48,5 +48,3 @@ class TrackingSettingsRepositoryWorkflow(
     fun setRatingSource(source: TrackingProviderId?) =
         traktSettingsRepository.setRatingSource(source)
 }
-
-val TrackingSettingsRepository: TrackingSettingsRepositoryWorkflow get() = com.nuvio.app.workflows.trackingSettingsRepository

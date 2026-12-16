@@ -6,6 +6,7 @@ import com.nuvio.app.features.tracking.TrackingMediaReference
 import com.nuvio.app.features.tracking.TrackingMutationResult
 import com.nuvio.app.features.tracking.TrackingProviderId
 import com.nuvio.app.features.tracking.TrackingRatingProvider
+import com.nuvio.app.features.tracking.TrackingSettingsRepositoryWorkflow
 import kotlinx.coroutines.flow.Flow
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -14,6 +15,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 
 class SimklRatingsWorkflow(
+    private val trackingSettingsRepositoryRef: Lazy<TrackingSettingsRepositoryWorkflow>,
     profileRepositoryRef: Lazy<ProfileRepositoryWorkflow>,
     simklApiRef: Lazy<SimklApiWorkflow>,
     simklSyncRepositoryRef: Lazy<SimklSyncRepositoryWorkflow>,
@@ -31,7 +33,7 @@ class SimklRatingsWorkflow(
 
     override fun rating(media: TrackingMediaReference): Double? {
         simklSyncRepository.ensureLoaded()
-        return simklSyncRepository.state.value.snapshot.ratingEntry(media)?.userRating?.toDouble()
+        return simklSyncRepository.state.value.snapshot.ratingEntry(trackingSettingsRepositoryRef.value, media)?.userRating?.toDouble()
     }
 
     override suspend fun rate(profileId: Int, media: TrackingMediaReference, rating: Int?): TrackingMutationResult {
@@ -44,7 +46,7 @@ class SimklRatingsWorkflow(
                 path = if (rating == null) "/sync/ratings/remove" else "/sync/ratings",
                 body = buildSimklRatingBody(
                     media = snapshot.enrichMediaReference(media),
-                    entry = snapshot.ratingEntry(media),
+                    entry = snapshot.ratingEntry(trackingSettingsRepositoryRef.value, media),
                     rating = rating,
                 ),
                 retryPolicy = SimklRetryPolicy.SYNC_WRITE,
@@ -56,24 +58,25 @@ class SimklRatingsWorkflow(
     }
 }
 
-fun SimklSyncSnapshot.ratingEntry(media: TrackingMediaReference): SimklLibraryEntry? {
+fun SimklSyncSnapshot.ratingEntry(trackingSettingsRepository: TrackingSettingsRepositoryWorkflow, media: TrackingMediaReference): SimklLibraryEntry? {
     val movie = media.kind == TrackingMediaKind.MOVIE ||
         media.catalog?.contentType?.lowercase() in setOf("movie", "film")
     val target = media.toSimklMedia()
     return entries.firstOrNull { entry ->
         entry.isMovieEntry() == movie && (
-            media.catalog?.contentId?.let(entry::matchesContentId) == true ||
+            media.catalog?.contentId?.let({ entry.matchesContentId(trackingSettingsRepository, it) }) == true ||
                 entry.media?.matchesTarget(target) == true
             )
     }
 }
 
 fun SimklSyncSnapshot.withRating(
+    trackingSettingsRepository: TrackingSettingsRepositoryWorkflow,
     media: TrackingMediaReference,
     rating: Int?,
     ratedAt: String?,
 ): SimklSyncSnapshot? {
-    val entry = ratingEntry(media) ?: return null
+    val entry = ratingEntry(trackingSettingsRepository, media) ?: return null
     return copy(
         entries = entries.map { candidate ->
             if (candidate === entry) {

@@ -1,8 +1,10 @@
 package com.nuvio.app.features.settings
 
+import com.nuvio.app.features.addons.AddonRepositoryWorkflow
 import com.nuvio.app.features.addons.isAddonListRowKey
 import com.nuvio.app.features.addons.moveAddonListRow
-import com.nuvio.app.features.home.HomeCatalogSettingsRepository
+import com.nuvio.app.features.home.HomeCatalogSettingsRepositoryWorkflow
+import com.nuvio.app.features.usenet.UsenetRepositoryWorkflow
 
 internal const val HOMESCREEN_CATALOGS_HEADER_KEY = "homescreen-catalogs-header"
 private const val HOMESCREEN_CATALOG_ROW_KEY_PREFIX = "homescreen-catalog-row:"
@@ -20,14 +22,14 @@ private fun homescreenCatalogKeyOf(listKey: String): String? = when {
     else -> null
 }
 
-internal fun moveSettingsListRow(fromKey: Any, toKey: Any): Boolean {
+internal fun moveSettingsListRow(addonRepository: AddonRepositoryWorkflow, homeCatalogSettingsRepository: HomeCatalogSettingsRepositoryWorkflow, usenetRepository: UsenetRepositoryWorkflow, fromKey: Any, toKey: Any): Boolean {
     if (fromKey !is String || toKey !is String) return false
     val fromCatalogKey = homescreenCatalogKeyOf(fromKey)
     val toCatalogKey = homescreenCatalogKeyOf(toKey)
     return when {
         fromCatalogKey != null && toCatalogKey != null ->
-            HomeCatalogSettingsRepository.moveByKey(fromCatalogKey, toCatalogKey)
-        isAddonListRowKey(fromKey) && isAddonListRowKey(toKey) -> moveAddonListRow(fromKey, toKey)
+            homeCatalogSettingsRepository.moveByKey(fromCatalogKey, toCatalogKey)
+        isAddonListRowKey(fromKey) && isAddonListRowKey(toKey) -> moveAddonListRow(addonRepository, usenetRepository, fromKey, toKey)
         else -> false
     }
 }

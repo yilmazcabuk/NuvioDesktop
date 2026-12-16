@@ -1,9 +1,10 @@
 package com.nuvio.app.features.player.desktop
 
-import com.nuvio.app.features.player.SubtitleColor
-
-import androidx.compose.ui.graphics.Color
 import co.touchlab.kermit.Logger
+import com.nuvio.app.features.player.AudioTrack
+import com.nuvio.app.features.player.MpvErrorLog
+import com.nuvio.app.features.player.ParentalWarning
+import com.nuvio.app.features.player.PlayerChapter
 import com.nuvio.app.features.player.PlayerControlAddonSubtitleItem
 import com.nuvio.app.features.player.PlayerControlEpisodeItem
 import com.nuvio.app.features.player.PlayerControlFilterItem
@@ -13,34 +14,29 @@ import com.nuvio.app.features.player.PlayerControlSourceItem
 import com.nuvio.app.features.player.PlayerControlSubtitleCueItem
 import com.nuvio.app.features.player.PlayerControlSubtitleLanguageItem
 import com.nuvio.app.features.player.PlayerControlSubtitleOptionItem
-import com.nuvio.app.features.player.AudioTrack
-import com.nuvio.app.features.player.ParentalWarning
 import com.nuvio.app.features.player.PlayerControlsAction
 import com.nuvio.app.features.player.PlayerControlsState
-import com.nuvio.app.features.player.PlayerChapter
-import com.nuvio.app.features.player.PlayerSettingsRepository
-import com.nuvio.app.features.player.MpvErrorLog
 import com.nuvio.app.features.player.PlayerEngineController
 import com.nuvio.app.features.player.PlayerMediaInfo
-import com.nuvio.app.features.player.mpvHttpStatusCode
-import com.nuvio.app.features.player.mpvMediaInfo
 import com.nuvio.app.features.player.PlayerPlaybackSnapshot
 import com.nuvio.app.features.player.PlayerResizeMode
+import com.nuvio.app.features.player.PlayerSettingsRepositoryWorkflow
 import com.nuvio.app.features.player.SUBTITLE_DELAY_MAX_MS
-import com.nuvio.app.features.player.findPreferredAudioTrackIndex
 import com.nuvio.app.features.player.SUBTITLE_DELAY_MIN_MS
+import com.nuvio.app.features.player.SubtitleColor
 import com.nuvio.app.features.player.SubtitleColorSwatches
-import com.nuvio.app.features.player.SubtitleFontResolver
+import com.nuvio.app.features.player.SubtitleFontFiles
 import com.nuvio.app.features.player.SubtitleOutlineColorSwatches
 import com.nuvio.app.features.player.SubtitleStyleState
 import com.nuvio.app.features.player.SubtitleTrack
+import com.nuvio.app.features.player.findPreferredAudioTrackIndex
 import com.nuvio.app.features.player.inferForcedSubtitleTrack
+import com.nuvio.app.features.player.mpvHttpStatusCode
+import com.nuvio.app.features.player.mpvMediaInfo
 import com.nuvio.app.features.player.resumeStartFraction
 import com.nuvio.app.features.player.subtitleFormatBadgeForCodec
 import com.nuvio.app.features.player.toStorageHexString
-import kotlinx.serialization.Serializable
-import kotlinx.serialization.decodeFromString
-import kotlinx.serialization.json.Json
+import com.nuvio.app.text.Messages
 import java.awt.Component
 import java.awt.event.WindowAdapter
 import java.awt.event.WindowEvent
@@ -48,6 +44,9 @@ import java.util.concurrent.CountDownLatch
 import javax.swing.SwingUtilities
 import kotlin.concurrent.Volatile
 import kotlin.math.roundToInt
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.json.Json
 
 internal typealias NativePlayerCreate = (
     Long,
@@ -65,13 +64,19 @@ internal typealias NativePlayerCreate = (
 ) -> Long
 
 internal class NativePlayerController(
+    private val desktopPlayerPictureInPictureRef: Lazy<DesktopPlayerPictureInPicture>,
+    private val nativePlayerBridgeRef: Lazy<NativePlayerBridge>,
+    private val playerSettingsRepositoryRef: Lazy<PlayerSettingsRepositoryWorkflow>,
+    private val fontFiles: SubtitleFontFiles,
+    private val messages: Messages,
+    private val desktopPlayerVolumeStore: DesktopPlayerVolumeStore,
     private val host: NativePlayerHost,
     private val nativeCreate: NativePlayerCreate = { hostViewPtr, source, headers, lavfOptions, playWhenReady, positionMs, fraction, controlsUrl, decoder, rtx, rtxHdr, sink ->
-        NativePlayerBridge.ensureLoaded()
-        NativePlayerBridge.create(hostViewPtr, source, headers, lavfOptions, playWhenReady, positionMs, fraction, controlsUrl, decoder, rtx, rtxHdr, sink)
+        nativePlayerBridgeRef.value.ensureLoaded()
+        nativePlayerBridgeRef.value.create(hostViewPtr, source, headers, lavfOptions, playWhenReady, positionMs, fraction, controlsUrl, decoder, rtx, rtxHdr, sink)
     },
-    private val nativeDispose: (Long) -> Unit = NativePlayerBridge::dispose,
-    private val nativeSeekTo: (Long, Long) -> Unit = NativePlayerBridge::seekTo,
+    private val nativeDispose: (Long) -> Unit = nativePlayerBridgeRef.value::dispose,
+    private val nativeSeekTo: (Long, Long) -> Unit = nativePlayerBridgeRef.value::seekTo,
     private val isHostDisplayable: () -> Boolean = { host.isDisplayable },
     private val resolveHostView: () -> Long = { AwtNativeViewResolver.resolveNativeViewPointer(host) },
     private val createWaitTimeoutMs: Long = 5_000L,
@@ -85,12 +90,13 @@ internal class NativePlayerController(
         /** Cap on waiting for the previous player's teardown so a hung one cannot block playback. */
         const val TEARDOWN_WAIT_MS = 5_000L
 
-        @Volatile
-        var rememberedVolumeLevel: Float = DesktopPlayerVolumeStorage.loadVolumeLevel() ?: 1f
-
-        @Volatile
-        var rememberedResizeMode: PlayerResizeMode = PlayerResizeMode.Fit
     }
+
+    @Volatile
+    private var rememberedVolumeLevel: Float = desktopPlayerVolumeStore.loadVolumeLevel() ?: 1f
+
+    @Volatile
+    private var rememberedResizeMode: PlayerResizeMode = PlayerResizeMode.Fit
 
     private data class ReleaseCallback(
         val onReleased: () -> Unit,
@@ -139,7 +145,7 @@ internal class NativePlayerController(
             override fun onPlayerEvent(type: String, value: Double) {
                 val logLine = errorLog.logLine()
                 val errorMessage = if (type == "mpvEndFileError") {
-                    mpvEndFileErrorMessage(value.toInt(), logLine).also { message ->
+                    mpvEndFileErrorMessage(messages, value.toInt(), logLine).also { message ->
                         log.w { "mpv_error code=${value.toInt()} source=${source.sourceUrl.toPlaybackLogKey()} message=${message.replace('\n', ' ')}" }
                     }
                 } else {
@@ -221,7 +227,7 @@ internal class NativePlayerController(
             DesktopPlaybackUserAgent.forgetFallbackUserAgentHost(source.sourceUrl)
         }
         val positionMs = handle.takeIf { it != 0L }
-            ?.let { current -> runCatching { NativePlayerBridge.positionMs(current) }.getOrNull() }
+            ?.let { current -> runCatching { nativePlayerBridgeRef.value.positionMs(current) }.getOrNull() }
             ?.takeIf { it > 0L }
             ?: source.initialPositionMs
         log.w {
@@ -406,7 +412,7 @@ internal class NativePlayerController(
                         pending.playWhenReady,
                         pending.initialPositionMs,
                         pending.initialProgressFraction.resumeStartFraction(pending.initialPositionMs) ?: 0f,
-                        NativePlayerBridge.controlsPageUrl,
+                        nativePlayerBridgeRef.value.controlsPageUrl,
                         pending.decoderPriority,
                         pending.nvidiaRtxSuperResolutionEnabled,
                         pending.nvidiaRtxHdrEnabled,
@@ -417,7 +423,7 @@ internal class NativePlayerController(
                         if (!releaseRequested && terminalReleaseFailure == null && pendingSource === pending) {
                             handle = created
                             if (pending.disableAudio) {
-                                runCatching { NativePlayerBridge.selectAudioTrack(created, -1) }
+                                runCatching { nativePlayerBridgeRef.value.selectAudioTrack(created, -1) }
                             }
                             true
                         } else {
@@ -447,7 +453,7 @@ internal class NativePlayerController(
                             "attach created handle=$created source=${resolvedSource.toPlaybackLogKey()} " +
                                 "initialPositionMs=${pending.initialPositionMs}"
                         }
-                        DesktopPlayerPictureInPicture.onSurfaceCreated(this)
+                        desktopPlayerPictureInPictureRef.value.onSurfaceCreated(this)
                         applyRememberedVolume()
                         updateControls(controlsState)
                         setResizeMode(rememberedResizeMode)
@@ -542,7 +548,7 @@ internal class NativePlayerController(
         val structureKey = NativeControlsStructureKey(
             state = stateWithVolume.nativeControlsStructureKey(),
             isFullscreen = isFullscreen,
-            isInPip = DesktopPlayerPictureInPicture.isEnabled,
+            isInPip = desktopPlayerPictureInPictureRef.value.isEnabled,
         )
         if (structureKey == lastSentControlsStructureKey) return
         lastSentControlsStructureKey = structureKey
@@ -552,7 +558,7 @@ internal class NativePlayerController(
                 "speed=${stateWithVolume.playbackSpeedLabel} audioLabel=${stateWithVolume.audioLabel} " +
                 "subsLabel=${stateWithVolume.subtitlesLabel} fullscreen=$isFullscreen"
         }
-        NativePlayerBridge.updateControls(current, stateWithVolume.toControlsJson(isFullscreen, ::refreshControlsForImage))
+        nativePlayerBridgeRef.value.updateControls(current, stateWithVolume.toControlsJson(desktopPlayerPictureInPictureRef.value, isFullscreen, ::refreshControlsForImage))
     }
 
     private fun refreshControlsForImage() {
@@ -575,36 +581,36 @@ internal class NativePlayerController(
         val pointer = runCatching { AwtNativeViewResolver.resolveNativeViewPointer(host) }
             .onFailure { error -> log.w(error) { "failed to resolve PiP native host ${host.javaClass.name}" } }
             .getOrNull() ?: return false
-        return NativePlayerBridge.reparentSurface(current, pointer)
+        return nativePlayerBridgeRef.value.reparentSurface(current, pointer)
     }
 
     fun layoutNativeSubviews() {
         val current = handle.takeIf { it != 0L } ?: return
-        NativePlayerBridge.layoutNativeSubviews(current)
+        nativePlayerBridgeRef.value.layoutNativeSubviews(current)
     }
 
     fun requestKeyboardFocus() {
         SwingUtilities.invokeLater {
             val current = handle.takeIf { it != 0L } ?: return@invokeLater
-            if (DesktopPlayerPictureInPicture.isEnabled) {
-                DesktopPlayerPictureInPicture.pipWindow?.videoHolderPanel?.requestFocusInWindow()
-                NativePlayerBridge.requestFocus(current)
+            if (desktopPlayerPictureInPictureRef.value.isEnabled) {
+                desktopPlayerPictureInPictureRef.value.pipWindow?.videoHolderPanel?.requestFocusInWindow()
+                nativePlayerBridgeRef.value.requestFocus(current)
                 return@invokeLater
             }
             if (!isHostDisplayable()) return@invokeLater
             host.requestFocusInWindow()
-            NativePlayerBridge.requestFocus(current)
+            nativePlayerBridgeRef.value.requestFocus(current)
         }
     }
 
     fun isPausedForMediaControls(): Boolean = readState(true) { current ->
-        NativePlayerBridge.isPaused(current) || NativePlayerBridge.isEnded(current)
+        nativePlayerBridgeRef.value.isPaused(current) || nativePlayerBridgeRef.value.isEnded(current)
     }
 
     fun dispatchMediaPlayback(play: Boolean?) {
         SwingUtilities.invokeLater {
             if (handle == 0L || releaseRequested) return@invokeLater
-            val paused = runCatching { NativePlayerBridge.isPaused(handle) }.getOrDefault(true)
+            val paused = runCatching { nativePlayerBridgeRef.value.isPaused(handle) }.getOrDefault(true)
             if (play == null || play == paused) {
                 handlePlayerEvent("keyboardToggle", 0.0)
             }
@@ -626,7 +632,7 @@ internal class NativePlayerController(
     private fun applyResizeMode() {
         val mode = desktopEffectiveResizeMode(rememberedResizeMode, pictureInPictureActive)
         handle.takeIf { it != 0L }?.let { current ->
-            NativePlayerBridge.setResizeMode(
+            nativePlayerBridgeRef.value.setResizeMode(
                 handle = current,
                 mode = when (mode) {
                     PlayerResizeMode.Fit -> 0
@@ -661,14 +667,14 @@ internal class NativePlayerController(
             "toggleFullscreen" -> {
                 if (onEvent(type, value))
                     return
-                if (DesktopPlayerPictureInPicture.isEnabled) {
-                    DesktopPlayerPictureInPicture.toggle()
+                if (desktopPlayerPictureInPictureRef.value.isEnabled) {
+                    desktopPlayerPictureInPictureRef.value.toggle()
                 } else {
                     toggleDesktopAppFullscreen(SwingUtilities.getWindowAncestor(host))
                     onDesktopFullscreenChanged()
                 }
             }
-            "dragWindow" -> NativePlayerBridge.beginWindowDrag(handle)
+            "dragWindow" -> nativePlayerBridgeRef.value.beginWindowDrag(handle)
             "volumeChange" -> setFallbackVolume(value.toFloat())
             "volumeChangeTemporary" -> setTemporaryVolume(value.toFloat())
             "setPlaybackSpeed" -> {
@@ -705,13 +711,13 @@ internal class NativePlayerController(
             PlayerControlsAction.KeyboardTogglePlayback -> {
                 val current = handle
                 if (current == 0L) return
-                val isEnded = NativePlayerBridge.isEnded(current)
-                val isPaused = NativePlayerBridge.isPaused(current)
+                val isEnded = nativePlayerBridgeRef.value.isEnded(current)
+                val isPaused = nativePlayerBridgeRef.value.isPaused(current)
                 if (isEnded) {
-                    NativePlayerBridge.seekTo(current, 0L)
-                    NativePlayerBridge.setPaused(current, false)
+                    nativePlayerBridgeRef.value.seekTo(current, 0L)
+                    nativePlayerBridgeRef.value.setPaused(current, false)
                 } else {
-                    NativePlayerBridge.setPaused(current, !isPaused)
+                    nativePlayerBridgeRef.value.setPaused(current, !isPaused)
                 }
             }
             PlayerControlsAction.SeekBack,
@@ -727,7 +733,7 @@ internal class NativePlayerController(
     }
 
     fun togglePictureInPictureFromShortcut() {
-        DesktopPlayerPictureInPicture.toggle()
+        desktopPlayerPictureInPictureRef.value.toggle()
     }
 
     override fun adjustVolumeBy(deltaFraction: Float): Boolean {
@@ -756,8 +762,8 @@ internal class NativePlayerController(
             val nextLevel = level.coerceDesktopPlayerVolumeLevel()
             rememberedVolumeLevel = nextLevel
             currentVolumeLevel = nextLevel
-            DesktopPlayerVolumeStorage.saveVolumeLevel(nextLevel)
-            NativePlayerBridge.setVolume(current, nextLevel)
+            desktopPlayerVolumeStore.saveVolumeLevel(nextLevel)
+            nativePlayerBridgeRef.value.setVolume(current, nextLevel)
             controlsState = controlsState.copy(volumeLevel = nextLevel)
             updateControls(controlsState)
         }
@@ -769,7 +775,7 @@ internal class NativePlayerController(
         if (current != 0L) {
             val nextLevel = level.coerceDesktopPlayerVolumeLevel()
             currentVolumeLevel = nextLevel
-            NativePlayerBridge.setVolume(current, nextLevel)
+            nativePlayerBridgeRef.value.setVolume(current, nextLevel)
             controlsState = controlsState.copy(volumeLevel = nextLevel)
             updateControls(controlsState)
         }
@@ -781,7 +787,7 @@ internal class NativePlayerController(
         if (current == 0L) return
         val level = rememberedVolumeLevel.coerceDesktopPlayerVolumeLevel()
         currentVolumeLevel = level
-        NativePlayerBridge.setVolume(current, level)
+        nativePlayerBridgeRef.value.setVolume(current, level)
         controlsState = controlsState.copy(volumeLevel = level)
         log.d { "applied remembered volume level=$level handle=$current" }
     }
@@ -789,7 +795,7 @@ internal class NativePlayerController(
     private fun fallbackSeekBy(offsetMs: Long) {
         val current = handle
         if (current != 0L) {
-            NativePlayerBridge.seekBy(current, offsetMs)
+            nativePlayerBridgeRef.value.seekBy(current, offsetMs)
         }
     }
 
@@ -797,15 +803,15 @@ internal class NativePlayerController(
         val current = handle
         if (current == 0L) return
         val speeds = listOf(1f, 1.25f, 1.5f, 2f)
-        val currentSpeed = NativePlayerBridge.speed(current)
+        val currentSpeed = nativePlayerBridgeRef.value.speed(current)
         val next = speeds.firstOrNull { it > currentSpeed + 0.01f } ?: speeds.first()
-        NativePlayerBridge.setSpeed(current, next)
+        nativePlayerBridgeRef.value.setSpeed(current, next)
     }
 
     fun snapshot(): PlayerPlaybackSnapshot = readState(PlayerPlaybackSnapshot(isLoading = true)) { current ->
-        val isLoading = NativePlayerBridge.isLoading(current)
-        val isEnded = NativePlayerBridge.isEnded(current)
-        val videoSize = desktopMpvVideoSize { name -> NativePlayerBridge.stringProperty(current, name) }
+        val isLoading = nativePlayerBridgeRef.value.isLoading(current)
+        val isEnded = nativePlayerBridgeRef.value.isEnded(current)
+        val videoSize = desktopMpvVideoSize { name -> nativePlayerBridgeRef.value.stringProperty(current, name) }
         fallbackUserAgentHostToRemember?.let { url ->
             if (!isLoading && videoSize.width > 0) {
                 fallbackUserAgentHostToRemember = null
@@ -814,12 +820,12 @@ internal class NativePlayerController(
         }
         PlayerPlaybackSnapshot(
             isLoading = isLoading,
-            isPlaying = !NativePlayerBridge.isPaused(current) && !isLoading && !isEnded,
+            isPlaying = !nativePlayerBridgeRef.value.isPaused(current) && !isLoading && !isEnded,
             isEnded = isEnded,
-            durationMs = NativePlayerBridge.durationMs(current),
-            positionMs = NativePlayerBridge.positionMs(current),
-            bufferedPositionMs = NativePlayerBridge.bufferedPositionMs(current),
-            playbackSpeed = NativePlayerBridge.speed(current),
+            durationMs = nativePlayerBridgeRef.value.durationMs(current),
+            positionMs = nativePlayerBridgeRef.value.positionMs(current),
+            bufferedPositionMs = nativePlayerBridgeRef.value.bufferedPositionMs(current),
+            playbackSpeed = nativePlayerBridgeRef.value.speed(current),
             videoWidth = videoSize.width,
             videoHeight = videoSize.height,
         )
@@ -1070,12 +1076,12 @@ internal class NativePlayerController(
 
     override fun play() {
         log.d { "play handle=$handle" }
-        handle.takeIf { it != 0L }?.let { NativePlayerBridge.setPaused(it, false) }
+        handle.takeIf { it != 0L }?.let { nativePlayerBridgeRef.value.setPaused(it, false) }
     }
 
     override fun pause() {
         log.d { "pause handle=$handle" }
-        handle.takeIf { it != 0L }?.let { NativePlayerBridge.setPaused(it, true) }
+        handle.takeIf { it != 0L }?.let { nativePlayerBridgeRef.value.setPaused(it, true) }
     }
 
     override fun seekTo(positionMs: Long) {
@@ -1092,13 +1098,13 @@ internal class NativePlayerController(
 
     override fun seekBy(offsetMs: Long) {
         log.d { "seekBy offsetMs=$offsetMs handle=$handle" }
-        handle.takeIf { it != 0L }?.let { NativePlayerBridge.seekBy(it, offsetMs) }
+        handle.takeIf { it != 0L }?.let { nativePlayerBridgeRef.value.seekBy(it, offsetMs) }
     }
 
     override fun playWithoutAudio() {
         val pending = pendingSource ?: return
         val positionMs = handle.takeIf { it != 0L }
-            ?.let { current -> runCatching { NativePlayerBridge.positionMs(current) }.getOrNull() }
+            ?.let { current -> runCatching { nativePlayerBridgeRef.value.positionMs(current) }.getOrNull() }
             ?: pending.initialPositionMs
         attach(
             sourceUrl = pending.sourceUrl,
@@ -1134,11 +1140,11 @@ internal class NativePlayerController(
 
     override fun setPlaybackSpeed(speed: Float) {
         log.d { "setPlaybackSpeed speed=$speed handle=$handle" }
-        handle.takeIf { it != 0L }?.let { NativePlayerBridge.setSpeed(it, speed) }
+        handle.takeIf { it != 0L }?.let { nativePlayerBridgeRef.value.setSpeed(it, speed) }
     }
 
     override fun getAudioTracks(): List<AudioTrack> =
-        decodeTracks { NativePlayerBridge.audioTracksJson(it) }.map { track ->
+        decodeTracks { nativePlayerBridgeRef.value.audioTracksJson(it) }.map { track ->
             AudioTrack(
                 index = track.index,
                 id = track.id,
@@ -1149,27 +1155,27 @@ internal class NativePlayerController(
         }
 
     override suspend fun getChapters(): List<PlayerChapter> {
-        if (!PlayerSettingsRepository.uiState.value.chaptersEnabled) return emptyList()
+        if (!playerSettingsRepositoryRef.value.uiState.value.chaptersEnabled) return emptyList()
         val current = handle.takeIf { it != 0L } ?: return emptyList()
-        val count = NativePlayerBridge.stringProperty(current, "chapter-list/count").toIntOrNull() ?: return emptyList()
+        val count = nativePlayerBridgeRef.value.stringProperty(current, "chapter-list/count").toIntOrNull() ?: return emptyList()
         return (0 until count).mapNotNull { index ->
-            val seconds = NativePlayerBridge.stringProperty(current, "chapter-list/$index/time").toDoubleOrNull()
+            val seconds = nativePlayerBridgeRef.value.stringProperty(current, "chapter-list/$index/time").toDoubleOrNull()
                 ?: return@mapNotNull null
             PlayerChapter(
                 startMs = (seconds * 1000.0).toLong(),
-                title = NativePlayerBridge.stringProperty(current, "chapter-list/$index/title").takeIf { it.isNotBlank() },
+                title = nativePlayerBridgeRef.value.stringProperty(current, "chapter-list/$index/title").takeIf { it.isNotBlank() },
             )
         }
     }
 
     override suspend fun getMediaInfo(): PlayerMediaInfo {
         val current = handle.takeIf { it != 0L } ?: return PlayerMediaInfo()
-        return mpvMediaInfo { name -> NativePlayerBridge.stringProperty(current, name).takeIf { it.isNotBlank() } }
+        return mpvMediaInfo { name -> nativePlayerBridgeRef.value.stringProperty(current, name).takeIf { it.isNotBlank() } }
     }
 
     override fun getSubtitleTracks(): List<SubtitleTrack> {
         val externalTrackIds = externalSubtitleTrackIds()
-        return decodeTracks { NativePlayerBridge.subtitleTracksJson(it) }
+        return decodeTracks { nativePlayerBridgeRef.value.subtitleTracksJson(it) }
             .filterNot { it.id in externalTrackIds }
             .map { track ->
                 SubtitleTrack(
@@ -1190,61 +1196,61 @@ internal class NativePlayerController(
 
     private fun externalSubtitleTrackIds(): Set<String> {
         val current = handle.takeIf { it != 0L } ?: return emptySet()
-        val count = NativePlayerBridge.stringProperty(current, "track-list/count").toIntOrNull() ?: return emptySet()
+        val count = nativePlayerBridgeRef.value.stringProperty(current, "track-list/count").toIntOrNull() ?: return emptySet()
         return (0 until count)
             .filter { index ->
-                NativePlayerBridge.stringProperty(current, "track-list/$index/type") == "sub" &&
-                    NativePlayerBridge.stringProperty(current, "track-list/$index/external") == "yes"
+                nativePlayerBridgeRef.value.stringProperty(current, "track-list/$index/type") == "sub" &&
+                    nativePlayerBridgeRef.value.stringProperty(current, "track-list/$index/external") == "yes"
             }
-            .map { index -> NativePlayerBridge.stringProperty(current, "track-list/$index/id") }
+            .map { index -> nativePlayerBridgeRef.value.stringProperty(current, "track-list/$index/id") }
             .toSet()
     }
 
     override fun applyAudioLanguagePreferences(languages: List<String>) {
-        handle.takeIf { it != 0L }?.let { NativePlayerBridge.setAudioLanguages(it, languages.joinToString(",")) }
+        handle.takeIf { it != 0L }?.let { nativePlayerBridgeRef.value.setAudioLanguages(it, languages.joinToString(",")) }
         val trackIndex = findPreferredAudioTrackIndex(getAudioTracks(), languages)
         if (trackIndex >= 0) selectAudioTrack(trackIndex)
     }
 
     override fun selectAudioTrack(index: Int) {
         val current = handle.takeIf { it != 0L } ?: return
-        val tracks = decodeTracks { NativePlayerBridge.audioTracksJson(it) }
+        val tracks = decodeTracks { nativePlayerBridgeRef.value.audioTracksJson(it) }
         val trackId = resolveTrackId(index, tracks) ?: run {
             log.w { "selectAudioTrack missing track index=$index count=${tracks.size} handle=$current" }
             return
         }
         log.d { "selectAudioTrack index=$index trackId=$trackId count=${tracks.size} handle=$current" }
-        NativePlayerBridge.selectAudioTrack(current, trackId)
+        nativePlayerBridgeRef.value.selectAudioTrack(current, trackId)
     }
 
     override fun selectSubtitleTrack(index: Int) {
         val current = handle.takeIf { it != 0L } ?: return
         if (index < 0) {
             log.d { "selectSubtitleTrack off handle=$current" }
-            NativePlayerBridge.selectSubtitleTrack(current, -1)
+            nativePlayerBridgeRef.value.selectSubtitleTrack(current, -1)
             return
         }
-        val tracks = decodeTracks { NativePlayerBridge.subtitleTracksJson(it) }
+        val tracks = decodeTracks { nativePlayerBridgeRef.value.subtitleTracksJson(it) }
         val trackId = resolveTrackId(index, tracks) ?: run {
             log.w { "selectSubtitleTrack missing track index=$index count=${tracks.size} handle=$current" }
             return
         }
         log.d { "selectSubtitleTrack index=$index trackId=$trackId count=${tracks.size} handle=$current" }
-        NativePlayerBridge.selectSubtitleTrack(current, trackId)
+        nativePlayerBridgeRef.value.selectSubtitleTrack(current, trackId)
         applyPendingSubtitleSettings()
     }
 
     override fun setSubtitleUri(url: String) {
         log.d { "setSubtitleUri ${url.toPlaybackLogKey()} handle=$handle" }
         handle.takeIf { it != 0L }?.let { current ->
-            NativePlayerBridge.clearExternalSubtitles(current)
-            NativePlayerBridge.addSubtitleUrl(current, url)
+            nativePlayerBridgeRef.value.clearExternalSubtitles(current)
+            nativePlayerBridgeRef.value.addSubtitleUrl(current, url)
         }
     }
 
     override fun clearExternalSubtitle() {
         log.d { "clearExternalSubtitle handle=$handle" }
-        handle.takeIf { it != 0L }?.let(NativePlayerBridge::clearExternalSubtitles)
+        handle.takeIf { it != 0L }?.let(nativePlayerBridgeRef.value::clearExternalSubtitles)
     }
 
     override fun clearExternalSubtitleAndSelect(trackIndex: Int) {
@@ -1252,26 +1258,26 @@ internal class NativePlayerController(
         val trackId = if (trackIndex < 0) {
             -1
         } else {
-            val tracks = decodeTracks { NativePlayerBridge.subtitleTracksJson(it) }
+            val tracks = decodeTracks { nativePlayerBridgeRef.value.subtitleTracksJson(it) }
             resolveTrackId(trackIndex, tracks) ?: run {
                 log.w { "clearExternalSubtitleAndSelect missing track index=$trackIndex count=${tracks.size} handle=$current" }
                 return
             }
         }
         log.d { "clearExternalSubtitleAndSelect trackIndex=$trackIndex trackId=$trackId handle=$current" }
-        NativePlayerBridge.clearExternalSubtitlesAndSelect(current, trackId)
+        nativePlayerBridgeRef.value.clearExternalSubtitlesAndSelect(current, trackId)
         applyPendingSubtitleSettings()
     }
 
     override fun setSubtitleVisible(visible: Boolean) {
-        handle.takeIf { it != 0L }?.let { NativePlayerBridge.setSubtitleVisible(it, visible) }
+        handle.takeIf { it != 0L }?.let { nativePlayerBridgeRef.value.setSubtitleVisible(it, visible) }
     }
 
     override fun setSubtitleDelayMs(delayMs: Int) {
         val clamped = delayMs.coerceIn(SUBTITLE_DELAY_MIN_MS, SUBTITLE_DELAY_MAX_MS)
         pendingSubtitleDelayMs = clamped
         handle.takeIf { it != 0L }?.let { current ->
-            NativePlayerBridge.setSubtitleDelayMs(current, clamped)
+            nativePlayerBridgeRef.value.setSubtitleDelayMs(current, clamped)
         }
     }
 
@@ -1290,7 +1296,7 @@ internal class NativePlayerController(
     private fun applyPendingSubtitleSettings() {
         val current = handle.takeIf { it != 0L } ?: return
         pendingSubtitleDelayMs?.let { delayMs ->
-            NativePlayerBridge.setSubtitleDelayMs(current, delayMs)
+            nativePlayerBridgeRef.value.setSubtitleDelayMs(current, delayMs)
         }
         pendingSubtitleStyle?.let { style ->
             applySubtitleStyle(current, style, pendingUseLibass)
@@ -1299,7 +1305,7 @@ internal class NativePlayerController(
 
     private fun applySubtitleStyle(handle: Long, style: SubtitleStyleState, useLibass: Boolean) {
         val shadow = style.toMpvSubtitleShadow()
-        NativePlayerBridge.applySubtitleStyle(
+        nativePlayerBridgeRef.value.applySubtitleStyle(
             handle = handle,
             textColor = style.textColor.toMpvColorString(),
             backgroundColor = style.backgroundColor.toMpvColorString(),
@@ -1311,10 +1317,10 @@ internal class NativePlayerController(
             useLibass = useLibass,
             stripSdh = style.stripSdh,
         )
-        NativePlayerBridge.setSubtitleAppearance(
+        nativePlayerBridgeRef.value.setSubtitleAppearance(
             handle = handle,
-            font = SubtitleFontResolver.mpvFontName(style.appearance.fontId),
-            fontsDir = SubtitleFontResolver.fontsDir(),
+            font = fontFiles.mpvFontName(style.appearance.fontId),
+            fontsDir = fontFiles.fontsDir(),
             shadowColor = shadow.color,
             shadowOffset = shadow.offset,
             shadowBlur = shadow.blur,
@@ -1499,7 +1505,7 @@ private data class NativeControlsStructureKey(
     val isInPip: Boolean,
 )
 
-private fun PlayerControlsState.toControlsJson(isFullscreen: Boolean, onImageReady: () -> Unit): String =
+private fun PlayerControlsState.toControlsJson(desktopPlayerPictureInPicture: DesktopPlayerPictureInPicture, isFullscreen: Boolean, onImageReady: () -> Unit): String =
     buildString {
         append('{')
         appendJsonField("title", title)
@@ -1765,7 +1771,7 @@ private fun PlayerControlsState.toControlsJson(isFullscreen: Boolean, onImageRea
         append(',')
         appendJsonField("unlockLabel", unlockLabel)
         append(',')
-        appendJsonField("isInPip", DesktopPlayerPictureInPicture.isEnabled)
+        appendJsonField("isInPip", desktopPlayerPictureInPicture.isEnabled)
         append(',')
         appendJsonField("controlsVisible", controlsVisible)
         append(',')

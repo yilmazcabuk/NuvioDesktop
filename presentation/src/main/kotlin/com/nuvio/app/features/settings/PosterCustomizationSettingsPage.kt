@@ -1,5 +1,7 @@
 package com.nuvio.app.features.settings
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -24,26 +26,24 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Button
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -53,36 +53,36 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import kotlin.math.roundToInt
-import com.nuvio.app.core.ui.SolarIcons
-import com.nuvio.app.core.ui.Slider
-import com.nuvio.app.core.ui.CardDepthStyleRepository
+import com.nuvio.app.core.poster.CustomPosterUrlRepositoryWorkflow
+import com.nuvio.app.core.ui.AnimatedArtworkMode
+import com.nuvio.app.core.ui.CardDepthStyleRepositoryWorkflow
 import com.nuvio.app.core.ui.CardDepthStyleUiState
-import com.nuvio.app.core.poster.CustomPosterUrlRepository
 import com.nuvio.app.core.ui.DefaultCardDepthEdgeCoverage
 import com.nuvio.app.core.ui.DefaultCardDepthEdgeStrength
 import com.nuvio.app.core.ui.DefaultCardDepthSheenStrength
 import com.nuvio.app.core.ui.NuvioActionLabel
 import com.nuvio.app.core.ui.NuvioCardDepthSurface
 import com.nuvio.app.core.ui.NuvioModalBottomSheet
-import com.nuvio.app.core.ui.AnimatedArtworkMode
-import com.nuvio.app.core.ui.PosterCardStyleRepository
+import com.nuvio.app.core.ui.PosterCardStyleRepositoryWorkflow
 import com.nuvio.app.core.ui.PosterCardStyleUiState
+import com.nuvio.app.core.ui.Slider
+import com.nuvio.app.core.ui.SolarIcons
 import com.nuvio.app.core.ui.cardDepthVisual
+import kotlin.math.roundToInt
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.action_reset
 import nuvio.composeapp.generated.resources.settings_card_depth_apply_to
-import nuvio.composeapp.generated.resources.settings_card_depth_description
-import nuvio.composeapp.generated.resources.settings_card_depth_edge
-import nuvio.composeapp.generated.resources.settings_card_depth_edge_balanced
-import nuvio.composeapp.generated.resources.settings_card_depth_edge_bold
-import nuvio.composeapp.generated.resources.settings_card_depth_edge_subtle
-import nuvio.composeapp.generated.resources.settings_card_depth_edge_value
-import nuvio.composeapp.generated.resources.settings_card_depth_edge_coverage
 import nuvio.composeapp.generated.resources.settings_card_depth_coverage_full
 import nuvio.composeapp.generated.resources.settings_card_depth_coverage_half
 import nuvio.composeapp.generated.resources.settings_card_depth_coverage_top
 import nuvio.composeapp.generated.resources.settings_card_depth_coverage_value
+import nuvio.composeapp.generated.resources.settings_card_depth_description
+import nuvio.composeapp.generated.resources.settings_card_depth_edge
+import nuvio.composeapp.generated.resources.settings_card_depth_edge_balanced
+import nuvio.composeapp.generated.resources.settings_card_depth_edge_bold
+import nuvio.composeapp.generated.resources.settings_card_depth_edge_coverage
+import nuvio.composeapp.generated.resources.settings_card_depth_edge_subtle
+import nuvio.composeapp.generated.resources.settings_card_depth_edge_value
 import nuvio.composeapp.generated.resources.settings_card_depth_enabled
 import nuvio.composeapp.generated.resources.settings_card_depth_fine_tune
 import nuvio.composeapp.generated.resources.settings_card_depth_fine_tune_hint
@@ -92,28 +92,40 @@ import nuvio.composeapp.generated.resources.settings_card_depth_pad_sheen_axis
 import nuvio.composeapp.generated.resources.settings_card_depth_preview_meta
 import nuvio.composeapp.generated.resources.settings_card_depth_preview_title
 import nuvio.composeapp.generated.resources.settings_card_depth_sheen
-import nuvio.composeapp.generated.resources.settings_card_depth_sheen_value
 import nuvio.composeapp.generated.resources.settings_card_depth_sheen_bright
 import nuvio.composeapp.generated.resources.settings_card_depth_sheen_off
 import nuvio.composeapp.generated.resources.settings_card_depth_sheen_soft
+import nuvio.composeapp.generated.resources.settings_card_depth_sheen_value
 import nuvio.composeapp.generated.resources.settings_card_depth_surface_cast
 import nuvio.composeapp.generated.resources.settings_card_depth_surface_continue_watching
 import nuvio.composeapp.generated.resources.settings_card_depth_surface_episodes
 import nuvio.composeapp.generated.resources.settings_card_depth_surface_posters
 import nuvio.composeapp.generated.resources.settings_card_depth_surface_trailers
 import nuvio.composeapp.generated.resources.settings_card_depth_title
+import nuvio.composeapp.generated.resources.settings_custom_poster_active
+import nuvio.composeapp.generated.resources.settings_custom_poster_apply_to
+import nuvio.composeapp.generated.resources.settings_custom_poster_clear
+import nuvio.composeapp.generated.resources.settings_custom_poster_description
+import nuvio.composeapp.generated.resources.settings_custom_poster_placeholder
+import nuvio.composeapp.generated.resources.settings_custom_poster_save
+import nuvio.composeapp.generated.resources.settings_custom_poster_screen_collections
+import nuvio.composeapp.generated.resources.settings_custom_poster_screen_continue_watching
+import nuvio.composeapp.generated.resources.settings_custom_poster_screen_details
+import nuvio.composeapp.generated.resources.settings_custom_poster_screen_home
+import nuvio.composeapp.generated.resources.settings_custom_poster_screen_library
+import nuvio.composeapp.generated.resources.settings_custom_poster_screen_search
+import nuvio.composeapp.generated.resources.settings_custom_poster_title
+import nuvio.composeapp.generated.resources.settings_poster_always_show_landscape_clearlogo
+import nuvio.composeapp.generated.resources.settings_poster_animated_artwork
+import nuvio.composeapp.generated.resources.settings_poster_animated_artwork_always
+import nuvio.composeapp.generated.resources.settings_poster_animated_artwork_off
+import nuvio.composeapp.generated.resources.settings_poster_animated_artwork_on_hover
 import nuvio.composeapp.generated.resources.settings_poster_card_radius
 import nuvio.composeapp.generated.resources.settings_poster_card_style
 import nuvio.composeapp.generated.resources.settings_poster_card_width
 import nuvio.composeapp.generated.resources.settings_poster_custom
 import nuvio.composeapp.generated.resources.settings_poster_description
-import nuvio.composeapp.generated.resources.settings_poster_animated_artwork
-import nuvio.composeapp.generated.resources.settings_poster_animated_artwork_always
-import nuvio.composeapp.generated.resources.settings_poster_animated_artwork_off
-import nuvio.composeapp.generated.resources.settings_poster_animated_artwork_on_hover
 import nuvio.composeapp.generated.resources.settings_poster_hide_labels
-import nuvio.composeapp.generated.resources.settings_poster_always_show_landscape_clearlogo
-import nuvio.composeapp.generated.resources.settings_poster_show_library_badge
 import nuvio.composeapp.generated.resources.settings_poster_landscape_mode
 import nuvio.composeapp.generated.resources.settings_poster_live_preview
 import nuvio.composeapp.generated.resources.settings_poster_option_with_value
@@ -125,28 +137,19 @@ import nuvio.composeapp.generated.resources.settings_poster_radius_pill
 import nuvio.composeapp.generated.resources.settings_poster_radius_rounded
 import nuvio.composeapp.generated.resources.settings_poster_radius_sharp
 import nuvio.composeapp.generated.resources.settings_poster_radius_subtle
+import nuvio.composeapp.generated.resources.settings_poster_show_library_badge
 import nuvio.composeapp.generated.resources.settings_poster_width_balanced
 import nuvio.composeapp.generated.resources.settings_poster_width_comfort
 import nuvio.composeapp.generated.resources.settings_poster_width_compact
 import nuvio.composeapp.generated.resources.settings_poster_width_dense
 import nuvio.composeapp.generated.resources.settings_poster_width_large
 import nuvio.composeapp.generated.resources.settings_poster_width_standard
-import nuvio.composeapp.generated.resources.settings_custom_poster_title
-import nuvio.composeapp.generated.resources.settings_custom_poster_description
-import nuvio.composeapp.generated.resources.settings_custom_poster_placeholder
-import nuvio.composeapp.generated.resources.settings_custom_poster_active
-import nuvio.composeapp.generated.resources.settings_custom_poster_save
-import nuvio.composeapp.generated.resources.settings_custom_poster_clear
-import nuvio.composeapp.generated.resources.settings_custom_poster_apply_to
-import nuvio.composeapp.generated.resources.settings_custom_poster_screen_home
-import nuvio.composeapp.generated.resources.settings_custom_poster_screen_continue_watching
-import nuvio.composeapp.generated.resources.settings_custom_poster_screen_collections
-import nuvio.composeapp.generated.resources.settings_custom_poster_screen_library
-import nuvio.composeapp.generated.resources.settings_custom_poster_screen_search
-import nuvio.composeapp.generated.resources.settings_custom_poster_screen_details
 import org.jetbrains.compose.resources.stringResource
 
 internal fun LazyListScope.posterCustomizationSettingsContent(
+    cardDepthStyleRepository: CardDepthStyleRepositoryWorkflow,
+    customPosterUrlRepository: CustomPosterUrlRepositoryWorkflow,
+    posterCardStyleRepository: PosterCardStyleRepositoryWorkflow,
     isTablet: Boolean,
     uiState: PosterCardStyleUiState,
 ) {
@@ -157,7 +160,7 @@ internal fun LazyListScope.posterCustomizationSettingsContent(
             actions = {
                 NuvioActionLabel(
                     text = stringResource(Res.string.action_reset),
-                    onClick = PosterCardStyleRepository::resetToDefaults,
+                    onClick = posterCardStyleRepository::resetToDefaults,
                 )
             },
         ) {
@@ -171,20 +174,20 @@ internal fun LazyListScope.posterCustomizationSettingsContent(
                     alwaysShowLandscapeClearlogo = uiState.alwaysShowLandscapeClearlogo,
                     animatedArtworkMode = uiState.animatedArtworkMode,
                     showLibraryBadge = uiState.showLibraryBadge,
-                    onWidthSelected = PosterCardStyleRepository::setWidthDp,
-                    onCornerRadiusSelected = PosterCardStyleRepository::setCornerRadiusDp,
-                    onCatalogLandscapeModeChange = PosterCardStyleRepository::setCatalogLandscapeModeEnabled,
-                    onHideLabelsChange = PosterCardStyleRepository::setHideLabelsEnabled,
-                    onAlwaysShowLandscapeClearlogoChange = PosterCardStyleRepository::setAlwaysShowLandscapeClearlogo,
-                    onAnimatedArtworkModeSelected = PosterCardStyleRepository::setAnimatedArtworkMode,
-                    onShowLibraryBadgeChange = PosterCardStyleRepository::setShowLibraryBadge,
+                    onWidthSelected = posterCardStyleRepository::setWidthDp,
+                    onCornerRadiusSelected = posterCardStyleRepository::setCornerRadiusDp,
+                    onCatalogLandscapeModeChange = posterCardStyleRepository::setCatalogLandscapeModeEnabled,
+                    onHideLabelsChange = posterCardStyleRepository::setHideLabelsEnabled,
+                    onAlwaysShowLandscapeClearlogoChange = posterCardStyleRepository::setAlwaysShowLandscapeClearlogo,
+                    onAnimatedArtworkModeSelected = posterCardStyleRepository::setAnimatedArtworkMode,
+                    onShowLibraryBadgeChange = posterCardStyleRepository::setShowLibraryBadge,
                 )
             }
         }
     }
     item {
-        CustomPosterUrlRepository.ensureLoaded()
-        val currentPattern by CustomPosterUrlRepository.pattern.collectAsState()
+        customPosterUrlRepository.ensureLoaded()
+        val currentPattern by customPosterUrlRepository.pattern.collectAsState()
         var editingPattern by rememberSaveable(currentPattern) { mutableStateOf(currentPattern) }
         val isActive = currentPattern.isNotBlank()
 
@@ -197,7 +200,7 @@ internal fun LazyListScope.posterCustomizationSettingsContent(
                         text = stringResource(Res.string.settings_custom_poster_clear),
                         onClick = {
                             editingPattern = ""
-                            CustomPosterUrlRepository.clearPattern()
+                            customPosterUrlRepository.clearPattern()
                         },
                     )
                 }
@@ -234,7 +237,7 @@ internal fun LazyListScope.posterCustomizationSettingsContent(
                     ) {
                         Button(
                             onClick = {
-                                CustomPosterUrlRepository.setPattern(editingPattern)
+                                customPosterUrlRepository.setPattern(editingPattern)
                             },
                             enabled = editingPattern.trim() != currentPattern,
                         ) {
@@ -257,7 +260,7 @@ internal fun LazyListScope.posterCustomizationSettingsContent(
                             color = MaterialTheme.colorScheme.onSurface,
                             fontWeight = FontWeight.SemiBold,
                         )
-                        val enabledScreens by CustomPosterUrlRepository.enabledScreens.collectAsState()
+                        val enabledScreens by customPosterUrlRepository.enabledScreens.collectAsState()
                         val screenEntries = listOf(
                             com.nuvio.app.core.poster.CustomPosterScreen.HOME to stringResource(Res.string.settings_custom_poster_screen_home),
                             com.nuvio.app.core.poster.CustomPosterScreen.CONTINUE_WATCHING to stringResource(Res.string.settings_custom_poster_screen_continue_watching),
@@ -271,7 +274,7 @@ internal fun LazyListScope.posterCustomizationSettingsContent(
                                 title = label,
                                 checked = screen in enabledScreens,
                                 onCheckedChange = { enabled ->
-                                    CustomPosterUrlRepository.setScreenEnabled(screen, enabled)
+                                    customPosterUrlRepository.setScreenEnabled(screen, enabled)
                                 },
                             )
                         }
@@ -281,15 +284,15 @@ internal fun LazyListScope.posterCustomizationSettingsContent(
         }
     }
     item {
-        CardDepthStyleRepository.ensureLoaded()
-        val cardDepthState by CardDepthStyleRepository.uiState.collectAsState()
+        cardDepthStyleRepository.ensureLoaded()
+        val cardDepthState by cardDepthStyleRepository.uiState.collectAsState()
         SettingsSection(
             title = stringResource(Res.string.settings_card_depth_title),
             isTablet = isTablet,
             actions = {
                 NuvioActionLabel(
                     text = stringResource(Res.string.action_reset),
-                    onClick = CardDepthStyleRepository::resetToDefaults,
+                    onClick = cardDepthStyleRepository::resetToDefaults,
                 )
             },
         ) {

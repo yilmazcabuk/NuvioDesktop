@@ -2,11 +2,15 @@ package com.nuvio.app.features.servers
 
 import co.touchlab.kermit.Logger
 import com.nuvio.app.features.details.MetaDetails
-import com.nuvio.app.features.details.MetaDetailsRepository
-import com.nuvio.app.features.tmdb.TmdbMetadataService
-import com.nuvio.app.features.tmdb.TmdbService
+import com.nuvio.app.features.details.MetaDetailsRepositoryWorkflow
+import com.nuvio.app.features.tmdb.TmdbMetadataServiceWorkflow
+import com.nuvio.app.features.tmdb.TmdbServiceWorkflow
 import com.nuvio.app.features.tracking.TrackingExternalIds
 import com.nuvio.app.features.tracking.parseTrackingExternalIds
+import kotlin.concurrent.Volatile
+import kotlin.math.abs
+import kotlin.time.Clock
+import kotlin.time.Instant
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.CancellationException
@@ -16,14 +20,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.cancelChildren
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
-import kotlin.concurrent.Volatile
-import kotlin.math.abs
-import kotlin.time.Clock
-import kotlin.time.Instant
 
 data class MatchRequest(
     val kind: ServerMediaKind,
@@ -50,10 +50,14 @@ class LibraryIndex(entries: List<ServerIndexEntry>) {
 }
 
 class ServerMatcher(
-    private val cachedMeta: (String, String) -> MetaDetails? = MetaDetailsRepository::peek,
-    private val fetchMeta: suspend (String, String) -> MetaDetails? = { type, id -> MetaDetailsRepository.fetch(type, id) },
+    private val metaDetailsRepositoryRef: Lazy<MetaDetailsRepositoryWorkflow>,
+    private val serverRepositoryRef: Lazy<ServerRepositoryWorkflow>,
+    private val tmdbMetadataServiceRef: Lazy<TmdbMetadataServiceWorkflow>,
+    private val tmdbServiceRef: Lazy<TmdbServiceWorkflow>,
+    private val cachedMeta: (String, String) -> MetaDetails? = metaDetailsRepositoryRef.value::peek,
+    private val fetchMeta: suspend (String, String) -> MetaDetails? = { type, id -> metaDetailsRepositoryRef.value.fetch(type, id) },
     private val originalTitle: (Long, ServerMediaKind) -> String? = { id, kind ->
-        TmdbMetadataService.cachedOriginalTitle(id.toString(), kind.contentType)
+        tmdbMetadataServiceRef.value.cachedOriginalTitle(id.toString(), kind.contentType)
     },
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
     private val nowMs: () -> Long = { Clock.System.now().toEpochMilliseconds() },
@@ -91,7 +95,7 @@ class ServerMatcher(
 
     fun supports(connection: ServerConnection, kind: ServerMediaKind): Boolean =
         connection.selectedLibraries(kind).isNotEmpty() &&
-            ServerRepository.provider(connection)?.supports(ServerCapability.EXTERNAL_ID_LOOKUP) == true
+            serverRepositoryRef.value.provider(connection)?.supports(ServerCapability.EXTERNAL_ID_LOOKUP) == true
 
     suspend fun match(connection: ServerConnection, request: MatchRequest, forceRefresh: Boolean): List<ServerItemRef> {
         val itemIds = titleItemIds(connection, request, forceRefresh)
@@ -103,7 +107,7 @@ class ServerMatcher(
             ?.firstOrNull { it.season == season && it.episode == episode }
             ?.released
         return itemIds.mapNotNull { seriesId ->
-            val match = ServerRepository.call(connection.id) { provider, session ->
+            val match = serverRepositoryRef.value.call(connection.id) { provider, session ->
                 provider.findEpisode(session, seriesId, season, episode)
             } ?: return@mapNotNull null
             match.takeIf { datesCompatible(catalogDate, it.premiereDate) }?.let { ServerItemRef(connection.id, it.itemId) }
@@ -133,7 +137,7 @@ class ServerMatcher(
         forceRefresh: Boolean,
     ): List<String>? {
         val key = LookupKey(connection.id, kind, query)
-        val revision = ServerRepository.uiState.value.revision
+        val revision = serverRepositoryRef.value.uiState.value.revision
         val now = nowMs()
         val lookup = synchronized(lock) {
             lookups.remove(key)?.takeIf {
@@ -164,7 +168,7 @@ class ServerMatcher(
         libraries: List<ServerLibrary>,
     ): List<String>? = coroutineScope {
         val found = libraries.map { library ->
-            async { ServerRepository.call(connection.id) { provider, session -> provider.lookupTitle(session, library, query) } }
+            async { serverRepositoryRef.value.call(connection.id) { provider, session -> provider.lookupTitle(session, library, query) } }
         }.awaitAll()
         if (found.any { it == null }) return@coroutineScope null
         found.flatMap { verifiedTitleMatches(it.orEmpty(), query) }.distinct()
@@ -203,7 +207,7 @@ class ServerMatcher(
 
     private fun build(connection: ServerConnection, library: ServerLibrary, forceRefresh: Boolean): IndexBuild {
         val key = "${connection.id}:${library.id}"
-        val revision = ServerRepository.uiState.value.revision
+        val revision = serverRepositoryRef.value.uiState.value.revision
         val now = nowMs()
         val build = synchronized(lock) {
             indexes[key]?.takeIf { existing ->
@@ -229,7 +233,7 @@ class ServerMatcher(
     private suspend fun fetchEntries(connection: ServerConnection, library: ServerLibrary): List<ServerIndexEntry> {
         val entries = mutableListOf<ServerIndexEntry>()
         while (true) {
-            val page = ServerRepository.call(connection.id) { provider, session ->
+            val page = serverRepositoryRef.value.call(connection.id) { provider, session ->
                 provider.externalIdIndex(session, library, entries.size, INDEX_PAGE_SIZE)
             }
             entries += page.items
@@ -243,7 +247,7 @@ class ServerMatcher(
         if (ids.tmdb != null) return ids
         val imdb = ids.imdb ?: return ids
         val tmdb = withTimeoutOrNull(CONVERSION_TIMEOUT_MS) {
-            runCatching { TmdbService.ensureTmdbId(imdb, request.kind.contentType) }.getOrNull()
+            runCatching { tmdbServiceRef.value.ensureTmdbId(imdb, request.kind.contentType) }.getOrNull()
         }?.toLongOrNull() ?: return ids
         return ids.copy(tmdb = tmdb)
     }
@@ -254,7 +258,7 @@ class ServerMatcher(
         if (ids.imdb != null || tmdb == null) return ids
         synchronized(lock) { convertedImdb[tmdb] }?.let { return ids.copy(imdb = it) }
         val imdb = withTimeoutOrNull(CONVERSION_TIMEOUT_MS) {
-            runCatching { TmdbService.tmdbToImdb(tmdb.toInt(), request.kind.contentType) }.getOrNull()
+            runCatching { tmdbServiceRef.value.tmdbToImdb(tmdb.toInt(), request.kind.contentType) }.getOrNull()
         }?.takeIf { it.startsWith("tt") } ?: return ids
         synchronized(lock) { convertedImdb[tmdb] = imdb }
         return ids.copy(imdb = imdb)
@@ -287,7 +291,7 @@ class ServerMatcher(
     }
 
     companion object {
-        val shared = ServerMatcher()
+
         private val YEAR = Regex("""\b\d{4}\b""")
         private const val INDEX_PAGE_SIZE = 500
         private const val INDEX_TTL_MS = 10 * 60_000L

@@ -6,10 +6,12 @@ import com.nuvio.app.features.tracking.TrackingProviderId
 import com.nuvio.app.features.tracking.TrackingRefreshIntent
 import com.nuvio.app.features.watchprogress.WatchProgressEntry
 import com.nuvio.app.features.watchprogress.buildPlaybackVideoId
+import com.nuvio.app.text.Messages
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 
 class MdbListTrackingProgressProvider(
+    private val messages: Messages,
     private val sync: MdbListSyncRepository,
     private val scrobble: MdbListScrobbleService,
     private val episodeMappings: MdbListEpisodeMappingService,
@@ -50,7 +52,7 @@ class MdbListTrackingProgressProvider(
             },
             hiddenContentIds = projection.hiddenContentIds,
             hasLoadedRemoteProgress = state?.hasLoaded == true,
-            errorMessage = state?.error?.localizedMdbListMessage(),
+            errorMessage = state?.error?.localizedMdbListMessage(messages),
         )
     }
 

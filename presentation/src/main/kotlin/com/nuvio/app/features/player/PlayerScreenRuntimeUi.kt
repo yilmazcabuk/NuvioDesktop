@@ -1,5 +1,6 @@
 package com.nuvio.app.features.player
 
+import androidx.compose.runtime.getValue
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -7,53 +8,47 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.onSizeChanged
-import co.touchlab.kermit.Logger
-import com.nuvio.app.core.format.formatReleaseDateForDisplay
-import com.nuvio.app.core.ui.AppPresenceState
-import com.nuvio.app.core.ui.PresenceSnapshot
-import com.nuvio.app.core.ui.nuvio
-import com.nuvio.app.core.ui.themePalette
-import com.nuvio.app.features.debrid.DirectDebridPlaybackResolver
-import com.nuvio.app.features.details.MetaDetailsRepository
-import com.nuvio.app.features.details.MetaVideo
-import com.nuvio.app.features.details.numberedEpisodesInViewingOrder
-import com.nuvio.app.features.p2p.P2pSettingsRepository
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import co.touchlab.kermit.Logger
+import com.nuvio.app.core.format.formatReleaseDateForDisplay
+import com.nuvio.app.core.ui.AppPresenceState
 import com.nuvio.app.core.ui.LocalFold
+import com.nuvio.app.core.ui.PresenceSnapshot
+import com.nuvio.app.core.ui.nuvio
+import com.nuvio.app.core.ui.themePalette
+import com.nuvio.app.features.autosync.AutoSyncState
+import com.nuvio.app.features.autosync.AutoSyncSyncedSubtitle
+import com.nuvio.app.features.details.MetaVideo
+import com.nuvio.app.features.details.numberedEpisodesInViewingOrder
 import com.nuvio.app.features.p2p.P2pStreamingState
 import com.nuvio.app.features.p2p.formatP2pMegabytes
 import com.nuvio.app.features.p2p.formatP2pSpeed
-import com.nuvio.app.features.player.skip.SkipIntroRepository
+import com.nuvio.app.features.player.skip.internalSkipAction
 import com.nuvio.app.features.streams.AddonStreamGroup
 import com.nuvio.app.features.streams.StreamItem
 import com.nuvio.app.features.streams.isSelectableForPlayback
-import com.nuvio.app.features.watchprogress.buildPlaybackVideoId
-import com.nuvio.app.features.autosync.AutoSyncState
-import com.nuvio.app.features.autosync.AutoSyncSyncedSubtitle
-import com.nuvio.app.isDesktop
-import com.nuvio.app.features.player.skip.internalSkipAction
-import com.nuvio.app.features.servers.ServerStreams
 import com.nuvio.app.features.streams.streamAddonInstanceId
-import kotlinx.coroutines.launch
+import com.nuvio.app.features.watchprogress.buildPlaybackVideoId
+import com.nuvio.app.isDesktop
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
@@ -273,7 +268,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
     }
     val partyControls = if (isDesktop) rememberPartyControlsState() else PlayerControlPartyState()
     val playerBadges = if (isDesktop) rememberPlayerBadges() else emptyList()
-    val installedSubtitleFonts = remember(showSubtitleModal, subtitleFontsRevision) { if (isDesktop) SubtitleFonts.installed() else emptyList() }
+    val installedSubtitleFonts = remember(showSubtitleModal, subtitleFontsRevision) { if (isDesktop) services.subtitleFonts.installed() else emptyList() }
     if (isDesktop) {
         val importSubtitleFont = rememberSubtitleFontImporter { result ->
             subtitleFontImportFailed = result.isFailure
@@ -1038,7 +1033,7 @@ private fun PlayerScreenRuntime.handlePlayerControlsAction(action: PlayerControl
         PlayerControlsAction.VideoSettings -> {
         }
         PlayerControlsAction.PictureInPicture -> {
-            togglePlayerPictureInPicture()
+            togglePlayerPictureInPicture(services.desktopPlayerPictureInPicture)
         }
         PlayerControlsAction.DoubleTapSeekBack -> {
             prepareDoubleTapSeekForNativeFallback(PlayerSeekDirection.Backward)
@@ -1098,6 +1093,7 @@ internal fun PlayerScreenRuntime.handlePlayerControlsEvent(type: String, value: 
         "selectEpisode" -> {
             val episode = playerMetaVideos.getOrNull(value.toInt()) ?: return true
             if (selectDownloadedEpisodeForPlayback(
+                    services.downloadsRepository,
                     parentMetaId = parentMetaId,
                     episode = episode,
                     onDownloadedEpisodeSelected = { item, video -> switchToDownloadedEpisode(item, video) },
@@ -1117,7 +1113,7 @@ internal fun PlayerScreenRuntime.handlePlayerControlsEvent(type: String, value: 
         }
         "backToEpisodes" -> {
             episodeStreamsPanelState = EpisodeStreamsPanelState()
-            PlayerStreamsRepository.clearEpisodeStreams()
+            services.playerStreamsRepository.clearEpisodeStreams()
         }
         "reloadEpisodeStreams" -> {
             episodeStreamsPanelState.selectedEpisode?.let { requestEpisodeStreamsForPlayerControls(it, forceRefresh = true) }
@@ -1235,7 +1231,7 @@ internal fun PlayerScreenRuntime.handlePlayerControlsEvent(type: String, value: 
         "subtitleCustomStyleToggle" -> {
             if (isAssSubtitleStyleActive && playerController?.supportsAssStyleCustomization == true) {
                 val assStyle = playerSettingsUiState.assSubtitleStyle
-                PlayerSettingsRepository.setAssSubtitleStyle(
+                services.playerSettingsRepository.setAssSubtitleStyle(
                     assStyle.copy(appearance = assStyle.appearance.copy(customizeAss = !assStyle.appearance.customizeAss)),
                 )
             }
@@ -1280,16 +1276,16 @@ internal fun PlayerScreenRuntime.handlePlayerControlsEvent(type: String, value: 
             subtitleFontImportToken++
         }
         "subtitleFontRemove" -> {
-            val fonts = SubtitleFonts.installed()
+            val fonts = services.subtitleFonts.installed()
             fonts.getOrNull(value.toInt() - BuiltInSubtitleFonts.size)?.let { font ->
-                SubtitleFonts.remove(font.id)
+                services.subtitleFonts.remove(font.id)
                 subtitleFontsRevision++
                 if (subtitleStyle.appearance.fontId == font.id) {
-                    PlayerSettingsRepository.setSubtitleStyle(subtitleStyle.copy(appearance = subtitleStyle.appearance.copy(fontId = "default")))
+                    services.playerSettingsRepository.setSubtitleStyle(subtitleStyle.copy(appearance = subtitleStyle.appearance.copy(fontId = "default")))
                 }
                 val assStyle = playerSettingsUiState.assSubtitleStyle
                 if (assStyle.appearance.fontId == font.id) {
-                    PlayerSettingsRepository.setAssSubtitleStyle(assStyle.copy(appearance = assStyle.appearance.copy(fontId = "default")))
+                    services.playerSettingsRepository.setAssSubtitleStyle(assStyle.copy(appearance = assStyle.appearance.copy(fontId = "default")))
                 }
             }
         }
@@ -1298,7 +1294,7 @@ internal fun PlayerScreenRuntime.handlePlayerControlsEvent(type: String, value: 
             updateActiveSubtitleStyle { style -> style.copy(textColor = style.textColor.copy(alpha = alpha)) }
         }
         "subtitleFont" -> {
-            val fonts = BuiltInSubtitleFonts + SubtitleFonts.installed().map { it.id }
+            val fonts = BuiltInSubtitleFonts + services.subtitleFonts.installed().map { it.id }
             fonts.getOrNull(value.toInt())?.let { id ->
                 updateActiveSubtitleStyle { style -> style.copy(appearance = style.appearance.copy(fontId = id)) }
             }
@@ -1335,9 +1331,9 @@ private fun PlayerScreenRuntime.updateActiveSubtitleStyle(
 ) {
     val updated = transform(activeSubtitleStyle)
     if (isAssSubtitleStyleActive) {
-        PlayerSettingsRepository.setAssSubtitleStyle(updated)
+        services.playerSettingsRepository.setAssSubtitleStyle(updated)
     } else {
-        PlayerSettingsRepository.setSubtitleStyle(updated)
+        services.playerSettingsRepository.setSubtitleStyle(updated)
     }
 }
 
@@ -1412,9 +1408,9 @@ private fun PlayerScreenRuntime.requestP2pConsentForPlayerControls(
     episode: MetaVideo?,
 ): Boolean {    val shouldRequestConsent = shouldRequestP2pConsentForPlayerControls(
         isP2pStream = isP2pStream(stream),
-        shouldResolveToPlayableStream = DirectDebridPlaybackResolver.shouldResolveToPlayableStream(stream),
-        p2pSettingsVisible = P2pSettingsRepository.isVisible,
-        p2pEnabled = P2pSettingsRepository.uiState.value.p2pEnabled,
+        shouldResolveToPlayableStream = services.directDebridPlaybackResolver.shouldResolveToPlayableStream(stream),
+        p2pSettingsVisible = services.p2pSettingsRepository.isVisible,
+        p2pEnabled = services.p2pSettingsRepository.uiState.value.p2pEnabled,
     )
     if (!shouldRequestConsent) return false
     playerControlsPendingP2pSwitch = PendingPlayerP2pSwitch(
@@ -1439,7 +1435,7 @@ internal fun shouldRequestP2pConsentForPlayerControls(
 private fun PlayerScreenRuntime.enableP2pForPlayerControls() {
     val pending = playerControlsPendingP2pSwitch ?: return
     playerControlsPendingP2pSwitch = null
-    P2pSettingsRepository.setP2pEnabled(true)
+    services.p2pSettingsRepository.setP2pEnabled(true)
     val episode = pending.episode
     if (episode != null) {
         switchToP2pEpisodeStream(pending.stream, episode, pending.isAutoPlay)
@@ -1455,7 +1451,7 @@ private fun PlayerScreenRuntime.prepareSourcesForPlayerControls(forceRefresh: Bo
         return
     }
     val requestType = contentType ?: parentMetaType
-    PlayerStreamsRepository.loadSources(
+    services.playerStreamsRepository.loadSources(
         type = requestType,
         videoId = vid,
         season = activeSeasonNumber,
@@ -1481,7 +1477,7 @@ private fun PlayerScreenRuntime.prepareEpisodesForPlayerControls() {
     if (!isSeries) return
     if (playerMetaVideos.isEmpty()) {
         scope.launch {
-            playerMetaVideos = MetaDetailsRepository.fetch(parentMetaType, parentMetaId)?.videos ?: emptyList()
+            playerMetaVideos = services.metaDetailsRepository.fetch(parentMetaType, parentMetaId)?.videos ?: emptyList()
         }
     }
 }
@@ -1490,7 +1486,7 @@ private fun PlayerScreenRuntime.requestEpisodeStreamsForPlayerControls(
     episode: MetaVideo,
     forceRefresh: Boolean = false,
 ) {
-    PlayerStreamsRepository.loadEpisodeStreams(
+    services.playerStreamsRepository.loadEpisodeStreams(
         type = contentType ?: parentMetaType,
         videoId = episode.id,
         season = episode.season,
@@ -1514,7 +1510,7 @@ private fun PlayerScreenRuntime.submitIntroFromPlayerControls() {
     isSubmitIntroSubmitting = true
     submitIntroStatusMessage = null
     scope.launch {
-        val result = SkipIntroRepository.submitIntro(
+        val result = services.skipIntroRepository.submitIntro(
             imdbId = imdbId,
             season = season,
             episode = episode,
@@ -1598,7 +1594,7 @@ private fun String.shouldLogPlayerControlsEvent(): Boolean {
 
 private fun PlayerScreenRuntime.canOpenExternalPlayer(): Boolean =
     args.onOpenInExternalPlayer != null &&
-        !ServerStreams.isServerSourceId(activeProviderAddonId) &&
+        !services.serverStreams.isServerSourceId(activeProviderAddonId) &&
         activeStream?.behaviorHints?.clearKeys == null &&
         (!isDesktop || (
             !isPartySynced && activeTorrentInfoHash == null && activeSourceAudioUrl.isNullOrBlank() &&
@@ -1645,7 +1641,7 @@ private fun PlayerScreenRuntime.openInExternalPlayer() {
         return
     }
     externalLaunchJob = scope.launch {
-        val cached = subtitles?.let { SubtitleCacheProvider.cacheForExternalPlayer(it) }
+        val cached = subtitles?.let { services.subtitleCache.cacheForExternalPlayer(it) }
         if (activeSourceUrl != request.sourceUrl || !canOpenExternalPlayer()) return@launch
         val current = request.copy(subtitles = cached, resumePositionMs = playbackSnapshot.positionMs)
         if (openExternal(current)) requestBack()
@@ -1704,7 +1700,7 @@ private fun PlayerScreenRuntime.buildPlayerControlSourceItems(): List<PlayerCont
             addonLogo = stream.addonLogo.orEmpty(),
             showAddonLogo = showAddonLogo,
             isCurrent = isCurrentPlayerControlStream(stream),
-            isEnabled = stream.isSelectableForPlayback(canResolveDebrid),
+            isEnabled = stream.isSelectableForPlayback(services.usenetRepository, canResolveDebrid),
             badges = stream.badges.map {
                 PlayerControlSourceBadgeItem(
                     name = it.name,
@@ -1740,7 +1736,7 @@ private fun PlayerScreenRuntime.buildPlayerControlEpisodeStreamItems(): List<Pla
             addonLogo = stream.addonLogo.orEmpty(),
             showAddonLogo = showAddonLogo,
             isCurrent = false,
-            isEnabled = stream.isSelectableForPlayback(canResolveDebrid),
+            isEnabled = stream.isSelectableForPlayback(services.usenetRepository, canResolveDebrid),
             badges = stream.badges.map {
                 PlayerControlSourceBadgeItem(
                     name = it.name,
@@ -2269,6 +2265,7 @@ private fun PlayerScreenRuntime.RenderPlayerModals(displayedPositionMs: Long) {
         episodeStreamsRepoState = episodeStreamsRepoState,
         onEpisodeSelectedForDownload = { episode ->
             selectDownloadedEpisodeForPlayback(
+                services.downloadsRepository,
                 parentMetaId = parentMetaId,
                 episode = episode,
                 onDownloadedEpisodeSelected = { item, video -> switchToDownloadedEpisode(item, video) },

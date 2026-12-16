@@ -1,5 +1,7 @@
 package com.nuvio.app.core.ui
 
+import com.nuvio.app.setWindowContent
+
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -63,7 +65,7 @@ class ShelfRowTest {
     @Test
     fun hoveringCatalogTitleKeepsTheBackdropVisibleAndTitleClickable() {
         val title = "Featured - Movies"
-        compose.setContent {
+        compose.setWindowContent() {
             NuvioTheme {
                 NuvioShelfSection(
                     title = title,
@@ -212,7 +214,7 @@ class ShelfRowTest {
     }
 
     private fun showRow(count: Int, direction: LayoutDirection = LayoutDirection.Ltr, scrollbar: Boolean = false) {
-        compose.setContent {
+        compose.setWindowContent() {
             CompositionLocalProvider(
                 LocalLayoutDirection provides direction,
                 LocalIsControllerNavigationActive provides navigating,

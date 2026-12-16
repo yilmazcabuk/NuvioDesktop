@@ -12,7 +12,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
@@ -2118,7 +2117,6 @@ class AutomaticSubtitleSyncWorkflow(
             .sortedBy { it.key.lowercase() }
             .map { (key, value) -> key.lowercase() to value }
 
-
     private data class ParsedSubtitleCacheKey(
         val url: String,
         val headers: List<Pair<String, String>>,
@@ -2414,5 +2412,3 @@ object EmbeddedSubtitleCueStore {
         }
     }
 }
-
-val AutomaticSubtitleSync: AutomaticSubtitleSyncWorkflow get() = com.nuvio.app.workflows.automaticSubtitleSync

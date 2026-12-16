@@ -43,6 +43,7 @@ internal fun HomeHeroMetaRows(
     showImdbRating: Boolean,
     showMdbListRatings: Boolean,
 ) {
+    val screenGraph = com.nuvio.app.LocalGraph.current
     val type = item.type.trim().lowercase()
     val isSeries = type == "series" || type == "tv"
     val typeLabel = when (type) {
@@ -51,7 +52,7 @@ internal fun HomeHeroMetaRows(
         else -> item.type.replaceFirstChar(Char::uppercase)
     }
     val genre = item.genres.firstOrNull()?.takeIf { it.isNotBlank() }
-    val runtime = formatRuntimeForDisplay(item.runtime)?.takeIf { it.isNotBlank() }
+    val runtime = formatRuntimeForDisplay(screenGraph.ports.messages, item.runtime)?.takeIf { it.isNotBlank() }
     val release = item.releaseInfo?.takeIf { it.isNotBlank() }?.let(::formatReleaseDateForDisplay)
     val status = item.status?.trim()?.takeIf { it.isNotBlank() }
         ?.let { localizedMediaStatusLabel(it, isSeries).uppercase() }

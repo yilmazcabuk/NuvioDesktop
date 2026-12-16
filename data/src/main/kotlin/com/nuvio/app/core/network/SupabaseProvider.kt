@@ -21,7 +21,10 @@ import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 import kotlin.time.Duration.Companion.seconds
 
-object SupabaseProvider {
+class SupabaseProvider(
+    private val serverConfigurationRepositoryRef: Lazy<ServerConfigurationRepositoryWorkflow>,
+    private val supabaseEndpointConfigRef: Lazy<SupabaseEndpointConfigWorkflow>,
+) {
     private val clientLock = SynchronizedObject()
     private var cachedClient: SupabaseClient? = null
     private val rateLimitCoordinator = BackendRateLimitCoordinator()
@@ -34,7 +37,7 @@ object SupabaseProvider {
 
     @OptIn(SupabaseInternal::class)
     private fun createClient(): SupabaseClient {
-        val configuration = ServerConfigurationRepository.active.value
+        val configuration = serverConfigurationRepositoryRef.value.active.value
         val userAgent = "NuvioDesktop/${AppVersionConfig.VERSION_NAME.ifBlank { "dev" }}"
         lateinit var client: SupabaseClient
         client = createSupabaseClient(
@@ -50,7 +53,7 @@ object SupabaseProvider {
                         isSafeBackendRetryRequest(
                             method = request.method.value,
                             encodedPath = request.url.build().encodedPath,
-                        ) && SupabaseEndpointConfig.shouldRetryWithFallback(
+                        ) && supabaseEndpointConfigRef.value.shouldRetryWithFallback(
                             requestUrl = request.url.buildString(),
                             cause = cause,
                         )
@@ -61,7 +64,7 @@ object SupabaseProvider {
                             encodedPath = request.url.encodedPath,
                         )
                         val retryableResponse = isRetryableBackendResponse(response.status.value)
-                        val fallbackEligible = SupabaseEndpointConfig.shouldRetryWithFallback(
+                        val fallbackEligible = supabaseEndpointConfigRef.value.shouldRetryWithFallback(
                             requestUrl = request.url.toString(),
                             statusCode = response.status.value,
                         )
@@ -75,18 +78,18 @@ object SupabaseProvider {
                                 retryResponse.status.value,
                                 retryResponse.headers[HttpHeaders.RetryAfter],
                             ) -> false
-                            retryResponse != null -> SupabaseEndpointConfig.shouldRetryWithFallback(
+                            retryResponse != null -> supabaseEndpointConfigRef.value.shouldRetryWithFallback(
                                 requestUrl = request.url.buildString(),
                                 statusCode = retryResponse.status.value,
                             )
-                            retryCause != null -> SupabaseEndpointConfig.shouldRetryWithFallback(
+                            retryCause != null -> supabaseEndpointConfigRef.value.shouldRetryWithFallback(
                                 requestUrl = request.url.buildString(),
                                 cause = retryCause,
                             )
                             else -> false
                         }
                         if (shouldUseFallback) {
-                            SupabaseEndpointConfig.fallbackUrlFor(request.url.buildString())?.let { fallbackUrl ->
+                            supabaseEndpointConfigRef.value.fallbackUrlFor(request.url.buildString())?.let { fallbackUrl ->
                                 request.url.takeFrom(fallbackUrl)
                             }
                         }
@@ -115,7 +118,7 @@ object SupabaseProvider {
             install(Functions)
             install(Storage)
             install(Realtime) {
-                customUrl = SupabaseEndpointConfig.realtimeUrl(configuration.backendUrl)
+                customUrl = supabaseEndpointConfigRef.value.realtimeUrl(configuration.backendUrl)
                 reconnectDelay = 3.seconds
                 websocketFactory = RealtimeSocketFactory { url ->
                     KtorRealtimeWebsocketFactory(client.httpClient.httpClient).create(url)

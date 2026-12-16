@@ -1,5 +1,7 @@
 package com.nuvio.app.core.sync
 
+import com.nuvio.app.TestRemoteServices
+import com.nuvio.app.WindowsAdapters
 import com.nuvio.app.features.debrid.DebridSettings
 import com.nuvio.app.features.mdblist.MdbListSettings
 import com.nuvio.app.features.player.PlayerSettingsUiState
@@ -10,6 +12,8 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
 class ProviderCredentialModelsTest {
+    private val testApp by lazy { WindowsAdapters(::TestRemoteServices) }
+
     @Test
     fun `TMDB credential snapshot contains the personal override`() {
         val snapshot = credentialSnapshot(TmdbSettings(apiKey = " personal-key "))
@@ -127,7 +131,7 @@ class ProviderCredentialModelsTest {
         assertEquals("", local.mergeRemote(remote).values.single().value)
     }
 
-    private fun credentialSnapshot(tmdb: TmdbSettings) = ProviderCredentialSync.buildSnapshot(
+    private fun credentialSnapshot(tmdb: TmdbSettings) = testApp.graph.providerCredentialSync.buildSnapshot(
         profileId = 1,
         debrid = DebridSettings(),
         tmdb = tmdb,

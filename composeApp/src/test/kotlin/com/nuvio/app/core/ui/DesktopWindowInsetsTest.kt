@@ -1,5 +1,7 @@
 package com.nuvio.app.core.ui
 
+import com.nuvio.app.setWindowContent
+
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -49,7 +51,7 @@ class DesktopWindowInsetsTest {
     fun playerClearsTheRestoredCaptionAfterFullscreen() {
         assumeTrue(DesktopHostOs.current == DesktopHostOs.WINDOWS)
         val fullscreen = mutableStateOf(false)
-        compose.setContent {
+        compose.setWindowContent() {
             CompositionLocalProvider(LocalDensity provides Density(1.5f)) {
                 ProvideDesktopWindowInsets(isFullscreen = fullscreen.value, windowsTitleBar = true) {
                     Box(Modifier.fillMaxSize().playerCaptionPadding()) {
@@ -72,7 +74,7 @@ class DesktopWindowInsetsTest {
         assumeTrue(DesktopHostOs.current == DesktopHostOs.WINDOWS)
         val state = WindowState(placement = WindowPlacement.Floating, width = 900.dp)
         var closeRequests = 0
-        compose.setContent { WindowsTitleBar(0L, state) { closeRequests++ } }
+        compose.setWindowContent() { WindowsTitleBar(0L, state) { closeRequests++ } }
 
         compose.onNodeWithContentDescription("Maximize").performClick()
         compose.runOnIdle { assertEquals(WindowPlacement.Maximized, state.placement) }
@@ -90,7 +92,7 @@ class DesktopWindowInsetsTest {
         var opened = false
         search.openSearch = { opened = true }
         val state = WindowState(placement = WindowPlacement.Floating, width = 900.dp)
-        compose.setContent {
+        compose.setWindowContent() {
             Box(Modifier.fillMaxSize()) { WindowsTitleBar(0L, state, search) {} }
         }
         val input = compose.onNode(hasSetTextAction())
@@ -109,7 +111,7 @@ class DesktopWindowInsetsTest {
         val uiScale = mutableFloatStateOf(1f)
         var contentIdentity: Any? = null
 
-        compose.setContent {
+        compose.setWindowContent() {
             CompositionLocalProvider(LocalDensity provides Density(2f)) {
                 ProvideDesktopWindowInsets(isFullscreen = fullscreen.value, windowsTitleBar = windows) {
                     val identity = remember { Any() }

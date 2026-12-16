@@ -1,6 +1,5 @@
 package com.nuvio.app.features.p2p
 
-import com.nuvio.app.adapters
 import kotlinx.coroutines.flow.StateFlow
 
 interface StreamingEngine {
@@ -14,5 +13,3 @@ interface StreamingEngine {
     fun stopStream()
     fun shutdown()
 }
-
-val P2pStreamingEngine: StreamingEngine get() = adapters.streamingEngine

@@ -1,16 +1,17 @@
 package com.nuvio.app.features.player.skip
 
-import com.nuvio.app.features.addons.httpGetText
-import com.nuvio.app.features.addons.httpPostJsonWithHeaders
-import kotlinx.serialization.json.Json
+import com.nuvio.app.features.addons.AddonHttp
 import kotlinx.coroutines.CancellationException
+import kotlinx.serialization.json.Json
 
-object WindowsIntroSource : IntroSource {
+class WindowsIntroSource(
+    private val addonHttp: AddonHttp,
+) : IntroSource {
 
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
 
-    private const val ANISKIP_BASE = "https://api.aniskip.com/v2/"
-    private const val ANIMESKIP_BASE = "https://api.anime-skip.com/"
+    private val ANISKIP_BASE = "https://api.aniskip.com/v2/"
+    private val ANIMESKIP_BASE = "https://api.anime-skip.com/"
 
     // --- IntroDb ---
 
@@ -18,7 +19,7 @@ object WindowsIntroSource : IntroSource {
         val baseUrl = IntroDbConfig.URL.trimEnd('/')
         if (baseUrl.isBlank()) return null
         return try {
-            val text = httpGetText(introDbMovieSegmentsUrl(baseUrl, imdbId))
+            val text = addonHttp.httpGetText(introDbMovieSegmentsUrl(baseUrl, imdbId))
             json.decodeFromString<IntroDbSegmentsResponse>(text)
         } catch (cancelled: CancellationException) {
             throw cancelled
@@ -36,7 +37,7 @@ object WindowsIntroSource : IntroSource {
         if (baseUrl.isBlank()) return null
         val url = "$baseUrl/segments?imdb_id=$imdbId&season=$season&episode=$episode"
         return try {
-            val text = httpGetText(url)
+            val text = addonHttp.httpGetText(url)
             json.decodeFromString<IntroDbSegmentsResponse>(text)
         } catch (_: Exception) {
             null
@@ -56,7 +57,7 @@ object WindowsIntroSource : IntroSource {
             "Content-Type" to "application/json"
         )
         return try {
-            val response = com.nuvio.app.features.addons.httpRequestRaw(
+            val response = addonHttp.httpRequestRaw(
                 method = "POST",
                 url = url,
                 headers = headers,
@@ -77,22 +78,22 @@ object WindowsIntroSource : IntroSource {
             "Content-Type" to "application/json"
         )
         return try {
-            val response = com.nuvio.app.features.addons.httpRequestRaw(
+            val response = addonHttp.httpRequestRaw(
                 method = "POST",
                 url = url,
                 headers = headers,
                 body = "{}"
             )
-
+            
             // 400 means Auth passed but payload was empty/invalid -> Key is Valid
             if (response.status == 400) return true
-
+            
             // 200/201 would also mean valid (though unexpected with empty body)
             if (response.status == 200 || response.status == 201) return true
-
+            
             // Explicitly handle auth failures
             if (response.status == 401 || response.status == 403) return false
-
+            
             false
         } catch (_: Exception) {
             false
@@ -108,7 +109,7 @@ object WindowsIntroSource : IntroSource {
         val types = "types=op&types=ed&types=recap&types=mixed-op&types=mixed-ed"
         val url = "${ANISKIP_BASE}skip-times/$malId/$episode?$types&episodeLength=0"
         return try {
-            val text = httpGetText(url)
+            val text = addonHttp.httpGetText(url)
             json.decodeFromString<AniSkipResponse>(text)
         } catch (_: Exception) {
             null
@@ -129,7 +130,7 @@ object WindowsIntroSource : IntroSource {
             "Content-Type" to "application/json",
         )
         return try {
-            val text = httpPostJsonWithHeaders(ANIMESKIP_BASE + "graphql", body, headers)
+            val text = addonHttp.httpPostJsonWithHeaders(ANIMESKIP_BASE + "graphql", body, headers)
             json.decodeFromString<AnimeSkipGraphqlResponse>(text)
         } catch (_: Exception) {
             null

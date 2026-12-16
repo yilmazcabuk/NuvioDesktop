@@ -1,5 +1,7 @@
 package com.nuvio.app.features.settings
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,11 +21,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -56,6 +56,7 @@ internal fun MdbListLibraryListsPicker(
     onToggle: (MdbListLibraryListOption, onResult: (Throwable?) -> Unit) -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val screenGraph = com.nuvio.app.LocalGraph.current
     var pendingKey by remember { mutableStateOf<String?>(null) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     val toggle: (MdbListLibraryListOption) -> Unit = { option ->
@@ -64,7 +65,7 @@ internal fun MdbListLibraryListsPicker(
             errorMessage = null
             onToggle(option) { error ->
                 pendingKey = null
-                errorMessage = error?.localizedMdbListMessage()
+                errorMessage = error?.localizedMdbListMessage(screenGraph.ports.messages)
             }
         }
     }

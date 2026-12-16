@@ -1,10 +1,14 @@
 package com.nuvio.app.features.profiles
 
+import com.nuvio.app.TestRemoteServices
+import com.nuvio.app.WindowsAdapters
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 class AvatarAccessTest {
+    private val testApp by lazy { WindowsAdapters(::TestRemoteServices) }
+
     @Test
     fun supporterAvatarsAreOnlyPublishedWithAccess() {
         val standard = AvatarCatalogItem(id = "standard", storagePath = "standard.png")
@@ -34,7 +38,7 @@ class AvatarAccessTest {
             memberOnly = true,
         )
 
-        assertEquals("file:///cache/supporter-gold.png", avatarImageUrl(supporter))
-        assertNull(avatarImageUrl(supporter.copy(localImageUrl = null)))
+        assertEquals("file:///cache/supporter-gold.png", avatarImageUrl(testApp.graph.serverConfigurationRepository, supporter))
+        assertNull(avatarImageUrl(testApp.graph.serverConfigurationRepository, supporter.copy(localImageUrl = null)))
     }
 }

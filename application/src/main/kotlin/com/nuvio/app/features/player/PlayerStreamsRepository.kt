@@ -7,6 +7,7 @@ import com.nuvio.app.features.addons.enabledAddons
 import com.nuvio.app.features.debrid.DebridSettingsRepositoryWorkflow
 import com.nuvio.app.features.debrid.DebridStreamPresentation
 import com.nuvio.app.features.debrid.DirectDebridStreamPreparerWorkflow
+import com.nuvio.app.features.debrid.LocalDebridAvailabilityServiceWorkflow
 import com.nuvio.app.features.details.MetaDetailsRepositoryWorkflow
 import com.nuvio.app.features.plugins.PluginRepositoryWorkflow
 import com.nuvio.app.features.plugins.PluginsUiState
@@ -32,6 +33,7 @@ import com.nuvio.app.features.usenet.BuiltInUsenetOrder
 import com.nuvio.app.features.usenet.UsenetPlaybackWorkflow
 import com.nuvio.app.features.usenet.UsenetRepositoryWorkflow
 import com.nuvio.app.features.usenet.UsenetStreamSource
+import com.nuvio.app.text.Messages
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -48,6 +50,9 @@ import kotlinx.coroutines.launch
  * Uses its own state so it doesn't interfere with the main [StreamsRepository].
  */
 class PlayerStreamsRepositoryWorkflow(
+    private val localDebridAvailabilityServiceRef: Lazy<LocalDebridAvailabilityServiceWorkflow>,
+    private val messages: Messages,
+    private val streamSearchSessionsRef: Lazy<StreamSearchSessions>,
     addonRepositoryRef: Lazy<AddonRepositoryWorkflow>,
     debridSettingsRepositoryRef: Lazy<DebridSettingsRepositoryWorkflow>,
     directDebridStreamPreparerRef: Lazy<DirectDebridStreamPreparerWorkflow>,
@@ -315,11 +320,12 @@ class PlayerStreamsRepositoryWorkflow(
             emptyList()
         }
         val pluginProviderGroups = pluginScrapers.toPluginProviderGroups(
+            messages,
             repositories = pluginUiState.repositories,
             groupByRepository = pluginUiState.groupStreamsByRepository,
         )
         // The same targets as the stream screen, so both share one search.
-        val usenetSource = if (isNativeServerRequest) null else UsenetStreamSource.create(type, videoId, season, episode, parentMetaId)
+        val usenetSource = if (isNativeServerRequest) null else UsenetStreamSource.create(usenetRepository, type, videoId, season, episode, parentMetaId)
 
         if (installedAddons.isEmpty() && pluginProviderGroups.isEmpty() && serverSources.isEmpty() && usenetSource == null) {
             stateFlow.value = StreamsUiState(
@@ -336,7 +342,7 @@ class PlayerStreamsRepositoryWorkflow(
                 if (!manifest.supportsStream(type, videoId)) return@mapNotNull null
 
                 InstalledStreamAddonTarget(
-                    addonName = addon.displayTitle.ifBlank { manifest.name },
+                    addonName = addon.displayTitle(messages).ifBlank { manifest.name },
                     addonId = addon.streamAddonInstanceId(manifest.id),
                     manifest = manifest,
                     manifestUrl = addon.manifestUrl,
@@ -356,6 +362,7 @@ class PlayerStreamsRepositoryWorkflow(
         }
 
         val searchTargets = StreamSearchTargets(
+            lazy { localDebridAvailabilityServiceRef.value },
             type = type,
             videoId = videoId,
             season = season,
@@ -452,7 +459,7 @@ class PlayerStreamsRepositoryWorkflow(
                 }
             }
 
-            StreamSearchSessions.search(
+            streamSearchSessionsRef.value.search(
                 profileId = profileRepository.activeProfileId,
                 targets = searchTargets,
                 forceRefresh = forceRefresh,
@@ -560,6 +567,3 @@ private fun StreamsUiState.streamDiagnostics(): String {
 
 private fun com.nuvio.app.features.addons.ManagedAddon.streamAddonInstanceId(manifestId: String): String =
     "addon:$manifestId:$manifestUrl"
-
-
-val PlayerStreamsRepository: PlayerStreamsRepositoryWorkflow get() = com.nuvio.app.workflows.playerStreamsRepository

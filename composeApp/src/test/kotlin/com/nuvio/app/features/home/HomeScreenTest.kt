@@ -1,5 +1,7 @@
 package com.nuvio.app.features.home
 
+import com.nuvio.app.TestRemoteServices
+import com.nuvio.app.WindowsAdapters
 import com.nuvio.app.features.cloud.CloudLibraryFile
 import com.nuvio.app.features.cloud.CloudLibraryItem
 import com.nuvio.app.features.cloud.CloudLibraryItemType
@@ -7,6 +9,8 @@ import com.nuvio.app.features.cloud.CloudLibraryProviderState
 import com.nuvio.app.features.cloud.CloudLibraryUiState
 import com.nuvio.app.features.cloud.playbackVideoId
 import com.nuvio.app.features.debrid.DebridProviders
+import com.nuvio.app.features.watched.WatchedItem
+import com.nuvio.app.features.watching.domain.WatchingContentRef
 import com.nuvio.app.features.watchprogress.CachedInProgressItem
 import com.nuvio.app.features.watchprogress.CachedNextUpItem
 import com.nuvio.app.features.watchprogress.ContinueWatchingClickAction
@@ -18,16 +22,15 @@ import com.nuvio.app.features.watchprogress.nextUpDismissKey
 import com.nuvio.app.features.watchprogress.parseReleaseDateToEpochMs
 import com.nuvio.app.features.watchprogress.resolvedProgressKey
 import com.nuvio.app.features.watchprogress.toContinueWatchingItem
-import com.nuvio.app.features.watched.WatchedItem
-import com.nuvio.app.features.watching.domain.WatchingContentRef
-import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.serialization.json.Json
 
 class HomeScreenTest {
+    private val testApp by lazy { WindowsAdapters(::TestRemoteServices) }
 
     @Test
     fun `home remains loading while initial addon manifests are pending`() {
@@ -118,6 +121,7 @@ class HomeScreenTest {
         )
 
         val result = buildHomeContinueWatchingItems(
+            testApp.graph.ports.messages,
             visibleEntries = listOf(inProgress, movie),
             nextUpItemsBySeries = mapOf("tt0944947" to (200L to nextUp)),
         )
@@ -141,6 +145,7 @@ class HomeScreenTest {
         )
 
         val result = buildHomeContinueWatchingItems(
+            testApp.graph.ports.messages,
             visibleEntries = listOf(inProgress),
             nextUpItemsBySeries = mapOf("show" to (500L to nextUp)),
         )
@@ -165,6 +170,7 @@ class HomeScreenTest {
         }
 
         val result = buildHomeContinueWatchingItems(
+            testApp.graph.ports.messages,
             visibleEntries = emptyList(),
             nextUpItemsBySeries = nextUpItems,
         )
@@ -191,6 +197,7 @@ class HomeScreenTest {
         )
 
         val result = buildHomeContinueWatchingItems(
+            testApp.graph.ports.messages,
             visibleEntries = listOf(inProgress),
             nextUpItemsBySeries = mapOf("show" to (500L to nextUp)),
         )
@@ -209,7 +216,7 @@ class HomeScreenTest {
             seasonNumber = null,
             episodeNumber = null,
             episodeTitle = null,
-        ).toContinueWatchingItem()
+        ).toContinueWatchingItem(testApp.graph.ports.messages)
         val aired = continueWatchingItem(
             videoId = "aired:1:2",
             subtitle = "S1E2 • Aired",
@@ -253,7 +260,7 @@ class HomeScreenTest {
             seasonNumber = null,
             episodeNumber = null,
             episodeTitle = null,
-        ).toContinueWatchingItem()
+        ).toContinueWatchingItem(testApp.graph.ports.messages)
         val aired = continueWatchingItem(
             videoId = "aired:1:2",
             subtitle = "S1E2 • Aired",
@@ -321,6 +328,7 @@ class HomeScreenTest {
         )
 
         val result = buildHomeContinueWatchingItems(
+            testApp.graph.ports.messages,
             visibleEntries = listOf(progress),
             nextUpItemsBySeries = emptyMap(),
             cloudLibraryUiState = CloudLibraryUiState(
@@ -373,6 +381,7 @@ class HomeScreenTest {
         )
 
         val result = buildHomeContinueWatchingItems(
+            testApp.graph.ports.messages,
             visibleEntries = listOf(progress),
             cachedInProgressByProgressKey = mapOf(progress.resolvedProgressKey() to cached),
             nextUpItemsBySeries = emptyMap(),
@@ -402,7 +411,7 @@ class HomeScreenTest {
             episodeThumbnail = "",
         )
 
-        val item = progress.toContinueWatchingItem()
+        val item = progress.toContinueWatchingItem(testApp.graph.ports.messages)
 
         assertEquals("https://example.test/poster.jpg", item.imageUrl)
         assertEquals("https://example.test/poster.jpg", item.poster)
@@ -447,6 +456,7 @@ class HomeScreenTest {
         )
 
         val snapshot = buildHomeInProgressCacheSnapshot(
+            testApp.graph.ports.messages,
             visibleEntries = listOf(progress),
             cachedEntries = listOf(cached),
         ).single()
@@ -483,16 +493,17 @@ class HomeScreenTest {
             lastUpdatedEpochMs = 400L,
             progressKey = "opaque-b",
         )
-        val firstCached = firstProgress.toContinueWatchingItem().copy(
+        val firstCached = firstProgress.toContinueWatchingItem(testApp.graph.ports.messages).copy(
             imageUrl = "https://example.test/a.jpg",
             poster = "https://example.test/a.jpg",
         )
-        val secondCached = secondProgress.toContinueWatchingItem().copy(
+        val secondCached = secondProgress.toContinueWatchingItem(testApp.graph.ports.messages).copy(
             imageUrl = "https://example.test/b.jpg",
             poster = "https://example.test/b.jpg",
         )
 
         val result = buildHomeContinueWatchingItems(
+            testApp.graph.ports.messages,
             visibleEntries = listOf(firstProgress, secondProgress),
             cachedInProgressByProgressKey = mapOf(
                 "opaque-a" to firstCached,
@@ -579,6 +590,7 @@ class HomeScreenTest {
         )
 
         val result = buildHomeNextUpSeedCandidates(
+            testApp.graph.watchingState,
             progressEntries = listOf(completedProgress),
             watchedItems = listOf(olderWatchedItem),
             providerOwnsCompletedHistory = false,
@@ -610,6 +622,7 @@ class HomeScreenTest {
         )
 
         val result = buildHomeNextUpSeedCandidates(
+            testApp.graph.watchingState,
             progressEntries = listOf(olderCompletedProgress),
             watchedItems = listOf(newerWatchedItem),
             providerOwnsCompletedHistory = false,
@@ -639,6 +652,7 @@ class HomeScreenTest {
         )
 
         val result = buildHomeNextUpSeedCandidates(
+            testApp.graph.watchingState,
             progressEntries = listOf(traktProgress),
             watchedItems = listOf(watchedItem),
             providerOwnsCompletedHistory = true,
@@ -667,6 +681,7 @@ class HomeScreenTest {
         )
 
         val result = buildHomeNextUpSeedCandidates(
+            testApp.graph.watchingState,
             progressEntries = listOf(progress),
             watchedItems = listOf(watched),
             providerOwnsCompletedHistory = false,

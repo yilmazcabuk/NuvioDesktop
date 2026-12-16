@@ -1,15 +1,8 @@
 package com.nuvio.app.features.settings
 
-import androidx.compose.runtime.key
-import androidx.compose.ui.focus.FocusDirection
-import androidx.compose.ui.platform.LocalFocusManager
-import com.nuvio.app.controller.ControllerFocusEngine
-import com.nuvio.app.controller.ControllerManager
-import com.nuvio.app.core.build.AppFeaturePolicy
-import com.nuvio.app.core.ui.nuvioDesktopDragScroll
-import com.nuvio.app.isDesktop
-
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.stopScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -21,8 +14,8 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListState
@@ -31,76 +24,81 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.runtime.DisposableEffect
-import com.nuvio.app.LocalTitleBarSearch
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.foundation.gestures.stopScroll
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.nuvio.app.core.ui.ContentEntry
-import com.nuvio.app.core.ui.LocalScreenActive
-import com.nuvio.app.core.ui.ScreenActivityEffect
-import com.nuvio.app.core.ui.nuvioContentEntry
+import com.nuvio.app.LocalTitleBarSearch
+import com.nuvio.app.controller.ControllerFocusEngine
+import com.nuvio.app.controller.ControllerManager
+import com.nuvio.app.core.build.AppFeaturePolicy
 import com.nuvio.app.core.ui.AppTheme
+import com.nuvio.app.core.ui.ContentEntry
 import com.nuvio.app.core.ui.LocalNuvioBottomNavigationOverlayPadding
+import com.nuvio.app.core.ui.LocalScreenActive
 import com.nuvio.app.core.ui.NuvioDesktopVerticalScrollbar
 import com.nuvio.app.core.ui.NuvioReorderableLazyColumn
 import com.nuvio.app.core.ui.NuvioScreen
 import com.nuvio.app.core.ui.NuvioScreenHeader
 import com.nuvio.app.core.ui.PlatformBackHandler
-import com.nuvio.app.features.addons.AddonListRow
-import com.nuvio.app.features.details.MetaScreenSettingsUiState
 import com.nuvio.app.core.ui.PosterCardStyleUiState
+import com.nuvio.app.core.ui.ScreenActivityEffect
+import com.nuvio.app.core.ui.nuvioContentEntry
+import com.nuvio.app.core.ui.nuvioDesktopDragScroll
+import com.nuvio.app.features.addons.AddonListRow
 import com.nuvio.app.features.addons.enabledAddons
 import com.nuvio.app.features.addons.firstEnabledManifestError
 import com.nuvio.app.features.addons.hasPendingEnabledManifests
 import com.nuvio.app.features.addons.isWaitingForFirstEnabledManifest
 import com.nuvio.app.features.addons.rememberAddonListRows
 import com.nuvio.app.features.debrid.DebridSettings
+import com.nuvio.app.features.details.MetaScreenSettingsUiState
 import com.nuvio.app.features.home.HomeCatalogSettingsItem
 import com.nuvio.app.features.home.buildAddonCatalogRefreshSignature
 import com.nuvio.app.features.mdblist.MdbListSettings
 import com.nuvio.app.features.notifications.EpisodeReleaseNotificationsUiState
-
+import com.nuvio.app.features.p2p.P2pSettingsRepositoryWorkflow
 import com.nuvio.app.features.simkl.SimklAuthUiState
-import com.nuvio.app.features.trakt.TraktAuthUiState
-import com.nuvio.app.features.tracking.TrackingSettingsUiState
 import com.nuvio.app.features.tmdb.TmdbSettings
-import com.nuvio.app.features.usenet.UsenetRepository
+import com.nuvio.app.features.tracking.TrackingSettingsUiState
+import com.nuvio.app.features.trakt.TraktAuthUiState
+import com.nuvio.app.features.usenet.UsenetRepositoryWorkflow
 import com.nuvio.app.features.watchprogress.ContinueWatchingPreferencesUiState
+import com.nuvio.app.isDesktop
 import com.nuvio.app.navigation.LocalUseNativeNavigation
-import com.nuvio.app.features.p2p.P2pSettingsRepository
-import nuvio.composeapp.generated.resources.Res
-import nuvio.composeapp.generated.resources.compose_settings_page_root
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
+import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.compose_settings_page_root
 import org.jetbrains.compose.resources.stringResource
 
 private val SettingsSearchRevealThreshold = 28.dp
@@ -114,12 +112,12 @@ private fun watchPartyRow(onClick: () -> Unit): (() -> Unit)? {
     return onClick.takeIf { available }
 }
 
-private fun SettingsPage.isEnabledByPolicy(): Boolean =
+private fun SettingsPage.isEnabledByPolicy(p2pSettingsRepository: P2pSettingsRepositoryWorkflow, usenetRepository: UsenetRepositoryWorkflow): Boolean =
     when (this) {
         SettingsPage.SupportersContributors -> AppFeaturePolicy.supportersContributorsPageEnabled
-        SettingsPage.PlaybackP2p -> P2pSettingsRepository.isVisible
+        SettingsPage.PlaybackP2p -> p2pSettingsRepository.isVisible
         SettingsPage.Usenet, SettingsPage.UsenetSorting, SettingsPage.UsenetDiagnostics, SettingsPage.UsenetStats ->
-            UsenetRepository.isSupported
+            usenetRepository.isSupported
         SettingsPage.PlaybackPlayer -> playerSelectionAvailable
         SettingsPage.PlaybackBuffer -> false
         SettingsPage.Notifications -> AppFeaturePolicy.notificationsEnabled
@@ -270,7 +268,7 @@ fun SettingsScreen(
         val initialPage = remember(initialPageName) {
             runCatching { SettingsPage.valueOf(initialPageName) }
                 .getOrDefault(SettingsPage.Root)
-                .takeIf { it.isEnabledByPolicy() }
+                .takeIf { it.isEnabledByPolicy(graph.p2pSettingsRepository, graph.usenetRepository) }
                 ?: SettingsPage.Root
         }
         var currentPage by rememberSaveable(initialPageName) { mutableStateOf(initialPage.name) }
@@ -279,7 +277,7 @@ fun SettingsScreen(
         val page = remember(currentPage) {
             runCatching { SettingsPage.valueOf(currentPage) }
                 .getOrDefault(SettingsPage.Root)
-                .takeIf { it.isEnabledByPolicy() }
+                .takeIf { it.isEnabledByPolicy(graph.p2pSettingsRepository, graph.usenetRepository) }
                 ?: SettingsPage.Root
         }
         val titleSearch = LocalTitleBarSearch.current
@@ -312,7 +310,7 @@ fun SettingsScreen(
         }
 
         fun openPage(targetPage: SettingsPage) {
-            if (!targetPage.isEnabledByPolicy()) return
+            if (!targetPage.isEnabledByPolicy(graph.p2pSettingsRepository, graph.usenetRepository)) return
             val externalNavigator = onNavigatePage
             if (externalNavigator == null) {
                 if (searching && targetPage != SettingsPage.Root) searchResultPage = targetPage.name
@@ -409,7 +407,7 @@ fun SettingsScreen(
             if (!active || !rootActionsEnabled) return@ScreenActivityEffect
             val requestedPage = requestedPageName ?: return@ScreenActivityEffect
             val targetPage = runCatching { SettingsPage.valueOf(requestedPage) }.getOrNull()
-            if (targetPage == null || !targetPage.isEnabledByPolicy()) {
+            if (targetPage == null || !targetPage.isEnabledByPolicy(graph.p2pSettingsRepository, graph.usenetRepository)) {
                 onRequestedPageConsumed()
                 return@ScreenActivityEffect
             }
@@ -669,7 +667,7 @@ private fun MobileSettingsScreen(
             modifier = Modifier.nestedScroll(rootSearchRevealConnection),
             topPadding = if (topChromePadding != null) 0.dp else null,
             listState = listState,
-            onReorder = ::moveSettingsListRow,
+            onReorder = { from, to -> moveSettingsListRow(graph.addonRepository, graph.homeCatalogSettingsRepository, graph.usenetRepository, from, to) },
         ) {
             if (showInternalHeader) {
                 stickyHeader {
@@ -739,14 +737,18 @@ private fun MobileSettingsScreen(
                 SettingsPage.PlaybackVideo,
                 SettingsPage.PlaybackBuffer,
                 SettingsPage.PlaybackP2p -> playbackSettingsContent(
+                    graph.p2pSettingsRepository,
+                    graph.playerSettingsRepository,
                     isTablet = false,
                     page = page,
                     onPageChange = onPageChange,
                 )
                 SettingsPage.Streams -> streamsSettingsContent(
+                    graph.streamBadgeSettingsRepository,
                     isTablet = false,
                 )
                 SettingsPage.Appearance -> appearanceSettingsContent(
+                    graph.ports.icons,
                     isTablet = isTabletLayout,
                     selectedTheme = selectedTheme,
                     onThemeSelected = onThemeSelected,
@@ -759,6 +761,7 @@ private fun MobileSettingsScreen(
                     onAppLanguageSelected = onAppLanguageSelected,
                 )
                 SettingsPage.Layout -> layoutSettingsContent(
+                    graph.themeSettingsRepository,
                     isTablet = isTabletLayout,
                     onHomescreenClick = onHomescreenClick,
                     onMetaScreenClick = onMetaScreenClick,
@@ -768,6 +771,7 @@ private fun MobileSettingsScreen(
                     onHoverPreviewClick = { onPageChange(SettingsPage.HoverPreview) },
                 )
                 SettingsPage.HoverPreview -> hoverPreviewSettingsContent(
+                    graph.posterCardStyleRepository,
                     isTablet = isTabletLayout,
                     uiState = posterCardStyleUiState,
                 )
@@ -780,14 +784,25 @@ private fun MobileSettingsScreen(
                     showSupportersContributorsPage = AppFeaturePolicy.supportersContributorsPageEnabled,
                 )
                 SettingsPage.Advanced -> advancedSettingsContent(
+                    graph.calendarRepository,
+                    graph.continueWatchingEnrichmentCache,
+                    graph.controllerInput,
+                    graph.controllerSoundSettings,
+                    graph.desktopRendererSettings,
+                    graph.discordRichPresenceRepository,
+                    graph.profileRepository,
+                    graph.sentrySettingsRepository,
+                    graph.watchProgressRepository,
                     isTablet = false,
                     rememberLastProfileEnabled = rememberLastProfileEnabled,
                 )
                 SettingsPage.Notifications -> notificationsSettingsContent(
+                    graph.episodeReleaseNotificationsRepository,
                     isTablet = false,
                     uiState = episodeReleaseNotificationsUiState,
                 )
                 SettingsPage.ContinueWatching -> continueWatchingSettingsContent(
+                    graph.continueWatchingPreferencesRepository,
                     isTablet = false,
                     isVisible = continueWatchingPreferencesUiState.isVisible,
                     style = continueWatchingPreferencesUiState.style,
@@ -801,6 +816,9 @@ private fun MobileSettingsScreen(
                     clickAction = continueWatchingPreferencesUiState.clickAction,
                 )
                 SettingsPage.PosterCustomization -> posterCustomizationSettingsContent(
+                    graph.cardDepthStyleRepository,
+                    graph.customPosterUrlRepository,
+                    graph.posterCardStyleRepository,
                     isTablet = false,
                     uiState = posterCardStyleUiState,
                 )
@@ -814,25 +832,32 @@ private fun MobileSettingsScreen(
                     onCollectionsClick = onCollectionsClick,
                 )
                 SettingsPage.Usenet -> usenetSettingsContent(
+                    graph.usenetPlayback,
+                    graph.usenetRepository,
                     isTablet = false,
                     onSortingClick = { onPageChange(SettingsPage.UsenetSorting) },
                     onDiagnosticsClick = { onPageChange(SettingsPage.UsenetDiagnostics) },
                     onStatsClick = { onPageChange(SettingsPage.UsenetStats) },
                 )
-                SettingsPage.UsenetSorting -> usenetSortingContent(isTablet = false)
-                SettingsPage.UsenetDiagnostics -> usenetDiagnosticsContent(isTablet = false)
-                SettingsPage.UsenetStats -> usenetStatsContent(isTablet = false)
+                SettingsPage.UsenetSorting -> usenetSortingContent(graph.usenetRepository, isTablet = false)
+                SettingsPage.UsenetDiagnostics -> usenetDiagnosticsContent(graph.usenetPlayback, isTablet = false)
+                SettingsPage.UsenetStats -> usenetStatsContent(graph.usenetRepository, isTablet = false)
                 SettingsPage.Addons -> addonsSettingsContent(addonListRows)
                 SettingsPage.MediaServers -> mediaServersSettingsContent(
+                    graph.serverProviders,
+                    graph.serverRepository,
                     isTablet = false,
                     onServerClick = { onPageChange(SettingsPage.MediaServer) },
                 )
                 SettingsPage.MediaServer -> mediaServerSettingsContent(
+                    graph.serverRepository,
                     isTablet = false,
                     onBack = onNavigateBack,
                 )
                 SettingsPage.Plugins -> if (AppFeaturePolicy.pluginsEnabled) pluginsSettingsContent() else addonsSettingsContent(addonListRows)
                 SettingsPage.Homescreen -> homescreenSettingsContent(
+                    graph.homeCatalogSettingsRepository,
+                    graph.posterCardStyleRepository,
                     isTablet = false,
                     heroEnabled = homescreenHeroEnabled,
                     showCatalogType = homescreenShowCatalogType,
@@ -840,6 +865,8 @@ private fun MobileSettingsScreen(
                     items = homescreenItems,
                 )
                 SettingsPage.Catalogs -> catalogsSettingsContent(
+                    graph.addonRepository,
+                    graph.homeCatalogSettingsRepository,
                     isTablet = false,
                     followAddonsOrder = homescreenFollowAddonsOrder,
                     items = homescreenItems,
@@ -847,10 +874,13 @@ private fun MobileSettingsScreen(
                     catalogErrorMessage = homescreenCatalogErrorMessage,
                 )
                 SettingsPage.MetaScreen -> metaScreenSettingsContent(
+                    graph.episodeShuffleRepository,
+                    graph.metaScreenSettingsRepository,
                     isTablet = false,
                     uiState = metaScreenSettingsUiState,
                 )
                 SettingsPage.Integrations -> integrationsContent(
+                    graph.usenetRepository,
                     isTablet = false,
                     onTmdbClick = { onPageChange(SettingsPage.TmdbEnrichment) },
                     onMdbListClick = { onPageChange(SettingsPage.MdbListRatings) },
@@ -858,14 +888,17 @@ private fun MobileSettingsScreen(
                     onUsenetClick = { onPageChange(SettingsPage.Usenet) },
                 )
                 SettingsPage.TmdbEnrichment -> tmdbSettingsContent(
+                    graph.tmdbSettingsRepository,
                     isTablet = false,
                     settings = tmdbSettings,
                 )
                 SettingsPage.MdbListRatings -> mdbListSettingsContent(
+                    graph.mdbListSettingsRepository,
                     isTablet = false,
                     settings = mdbListSettings,
                 )
                 SettingsPage.Debrid -> debridSettingsContent(
+                    graph.debridSettingsRepository,
                     isTablet = false,
                     settings = debridSettings,
                 )
@@ -1060,7 +1093,7 @@ private fun TabletSettingsScreen(
             fun openSearchTarget(target: SettingsSearchTarget) {
                 when (target) {
                     is SettingsSearchTarget.Page -> {
-                        if (target.page.isEnabledByPolicy()) {
+                        if (target.page.isEnabledByPolicy(graph.p2pSettingsRepository, graph.usenetRepository)) {
                             openInlinePage(target.page)
                         }
                     }
@@ -1107,7 +1140,7 @@ private fun TabletSettingsScreen(
             Box(modifier = Modifier.fillMaxSize().nuvioContentEntry()) {
                 NuvioReorderableLazyColumn(
                     state = listState,
-                    onReorder = ::moveSettingsListRow,
+                    onReorder = { from, to -> moveSettingsListRow(graph.addonRepository, graph.homeCatalogSettingsRepository, graph.usenetRepository, from, to) },
                     itemSpacing = 18.dp,
                     modifier = Modifier
                         .fillMaxSize()
@@ -1195,14 +1228,18 @@ private fun TabletSettingsScreen(
                         SettingsPage.PlaybackVideo,
                         SettingsPage.PlaybackBuffer,
                         SettingsPage.PlaybackP2p -> playbackSettingsContent(
+                            graph.p2pSettingsRepository,
+                            graph.playerSettingsRepository,
                             isTablet = true,
                             page = page,
                             onPageChange = ::openInlinePage,
                         )
                         SettingsPage.Streams -> streamsSettingsContent(
+                            graph.streamBadgeSettingsRepository,
                             isTablet = true,
                         )
                         SettingsPage.Appearance -> appearanceSettingsContent(
+                            graph.ports.icons,
                             isTablet = true,
                             selectedTheme = selectedTheme,
                             onThemeSelected = onThemeSelected,
@@ -1215,6 +1252,7 @@ private fun TabletSettingsScreen(
                             onAppLanguageSelected = onAppLanguageSelected,
                         )
                         SettingsPage.Layout -> layoutSettingsContent(
+                            graph.themeSettingsRepository,
                             isTablet = true,
                             onHomescreenClick = { openInlinePage(SettingsPage.Homescreen) },
                             onMetaScreenClick = { openInlinePage(SettingsPage.MetaScreen) },
@@ -1224,6 +1262,7 @@ private fun TabletSettingsScreen(
                             onHoverPreviewClick = { openInlinePage(SettingsPage.HoverPreview) },
                         )
                         SettingsPage.HoverPreview -> hoverPreviewSettingsContent(
+                            graph.posterCardStyleRepository,
                             isTablet = true,
                             uiState = posterCardStyleUiState,
                         )
@@ -1236,14 +1275,25 @@ private fun TabletSettingsScreen(
                             showSupportersContributorsPage = AppFeaturePolicy.supportersContributorsPageEnabled,
                         )
                         SettingsPage.Advanced -> advancedSettingsContent(
+                            graph.calendarRepository,
+                            graph.continueWatchingEnrichmentCache,
+                            graph.controllerInput,
+                            graph.controllerSoundSettings,
+                            graph.desktopRendererSettings,
+                            graph.discordRichPresenceRepository,
+                            graph.profileRepository,
+                            graph.sentrySettingsRepository,
+                            graph.watchProgressRepository,
                             isTablet = true,
                             rememberLastProfileEnabled = rememberLastProfileEnabled,
                         )
                         SettingsPage.Notifications -> notificationsSettingsContent(
+                            graph.episodeReleaseNotificationsRepository,
                             isTablet = true,
                             uiState = episodeReleaseNotificationsUiState,
                         )
                         SettingsPage.ContinueWatching -> continueWatchingSettingsContent(
+                            graph.continueWatchingPreferencesRepository,
                             isTablet = true,
                             isVisible = continueWatchingPreferencesUiState.isVisible,
                             style = continueWatchingPreferencesUiState.style,
@@ -1257,6 +1307,9 @@ private fun TabletSettingsScreen(
                             clickAction = continueWatchingPreferencesUiState.clickAction,
                         )
                         SettingsPage.PosterCustomization -> posterCustomizationSettingsContent(
+                            graph.cardDepthStyleRepository,
+                            graph.customPosterUrlRepository,
+                            graph.posterCardStyleRepository,
                             isTablet = true,
                             uiState = posterCardStyleUiState,
                         )
@@ -1270,25 +1323,32 @@ private fun TabletSettingsScreen(
                             onCollectionsClick = onCollectionsClick,
                         )
                         SettingsPage.Usenet -> usenetSettingsContent(
+                            graph.usenetPlayback,
+                            graph.usenetRepository,
                             isTablet = true,
                             onSortingClick = { openInlinePage(SettingsPage.UsenetSorting) },
                             onDiagnosticsClick = { openInlinePage(SettingsPage.UsenetDiagnostics) },
                             onStatsClick = { openInlinePage(SettingsPage.UsenetStats) },
                         )
-                        SettingsPage.UsenetSorting -> usenetSortingContent(isTablet = true)
-                        SettingsPage.UsenetDiagnostics -> usenetDiagnosticsContent(isTablet = true)
-                        SettingsPage.UsenetStats -> usenetStatsContent(isTablet = true)
+                        SettingsPage.UsenetSorting -> usenetSortingContent(graph.usenetRepository, isTablet = true)
+                        SettingsPage.UsenetDiagnostics -> usenetDiagnosticsContent(graph.usenetPlayback, isTablet = true)
+                        SettingsPage.UsenetStats -> usenetStatsContent(graph.usenetRepository, isTablet = true)
                         SettingsPage.Addons -> addonsSettingsContent(addonListRows)
                         SettingsPage.MediaServers -> mediaServersSettingsContent(
+                            graph.serverProviders,
+                            graph.serverRepository,
                             isTablet = true,
                             onServerClick = { openInlinePage(SettingsPage.MediaServer) },
                         )
                         SettingsPage.MediaServer -> mediaServerSettingsContent(
+                            graph.serverRepository,
                             isTablet = true,
                             onBack = onNavigateBack,
                         )
                         SettingsPage.Plugins -> if (AppFeaturePolicy.pluginsEnabled) pluginsSettingsContent() else addonsSettingsContent(addonListRows)
                         SettingsPage.Homescreen -> homescreenSettingsContent(
+                            graph.homeCatalogSettingsRepository,
+                            graph.posterCardStyleRepository,
                             isTablet = true,
                             heroEnabled = homescreenHeroEnabled,
                             showCatalogType = homescreenShowCatalogType,
@@ -1296,6 +1356,8 @@ private fun TabletSettingsScreen(
                             items = homescreenItems,
                         )
                         SettingsPage.Catalogs -> catalogsSettingsContent(
+                            graph.addonRepository,
+                            graph.homeCatalogSettingsRepository,
                             isTablet = true,
                             followAddonsOrder = homescreenFollowAddonsOrder,
                             items = homescreenItems,
@@ -1303,10 +1365,13 @@ private fun TabletSettingsScreen(
                             catalogErrorMessage = homescreenCatalogErrorMessage,
                         )
                         SettingsPage.MetaScreen -> metaScreenSettingsContent(
+                            graph.episodeShuffleRepository,
+                            graph.metaScreenSettingsRepository,
                             isTablet = true,
                             uiState = metaScreenSettingsUiState,
                         )
                         SettingsPage.Integrations -> integrationsContent(
+                            graph.usenetRepository,
                             isTablet = true,
                             onTmdbClick = { onPageChange(SettingsPage.TmdbEnrichment) },
                             onMdbListClick = { onPageChange(SettingsPage.MdbListRatings) },
@@ -1314,14 +1379,17 @@ private fun TabletSettingsScreen(
                             onUsenetClick = { onPageChange(SettingsPage.Usenet) },
                         )
                         SettingsPage.TmdbEnrichment -> tmdbSettingsContent(
+                            graph.tmdbSettingsRepository,
                             isTablet = true,
                             settings = tmdbSettings,
                         )
                         SettingsPage.MdbListRatings -> mdbListSettingsContent(
+                            graph.mdbListSettingsRepository,
                             isTablet = true,
                             settings = mdbListSettings,
                         )
                         SettingsPage.Debrid -> debridSettingsContent(
+                            graph.debridSettingsRepository,
                             isTablet = true,
                             settings = debridSettings,
                         )

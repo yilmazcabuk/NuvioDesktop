@@ -24,7 +24,7 @@ class LaunchAnimationTest {
             }
         }
         val completions = AtomicInteger()
-        compose.setContent {
+        compose.setWindowContent() {
             CompositionLocalProvider(
                 LocalLifecycleOwner provides window,
                 LocalLaunchIcon provides AppIconOption.ARCTIC_BLUE,

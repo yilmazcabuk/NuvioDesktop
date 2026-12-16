@@ -2,7 +2,7 @@ package com.nuvio.app.features.servers.plex
 
 import com.nuvio.app.core.build.AppVersionConfig
 import com.nuvio.app.core.network.readBoundedResponseBody
-import com.nuvio.app.core.sync.SyncClientIdentity
+import com.nuvio.app.core.sync.SyncClientIdentityWorkflow
 import com.nuvio.app.features.servers.ServerException
 import com.nuvio.app.features.servers.ServerFailure
 import com.nuvio.app.features.servers.mediabrowser.buildUrl
@@ -17,8 +17,9 @@ import kotlinx.serialization.json.Json
 
 /** Requests to plex.tv and to Plex Media Server, with the X-Plex-* headers both expect. */
 class PlexClient(
+    private val syncClientIdentityRef: Lazy<SyncClientIdentityWorkflow>,
     private val http: HttpClient,
-    private val clientIdProvider: () -> String = SyncClientIdentity::currentClientId,
+    private val clientIdProvider: () -> String = syncClientIdentityRef.value::currentClientId,
 ) {
     /** Plex replies differ between versions: a tag id is a number in some and a string in others. */
     val json = Json {

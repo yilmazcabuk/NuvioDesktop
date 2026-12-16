@@ -78,5 +78,3 @@ class SupabaseEndpointConfigWorkflow(
         "closed",
     )
 }
-
-val SupabaseEndpointConfig: SupabaseEndpointConfigWorkflow get() = com.nuvio.app.workflows.supabaseEndpointConfig

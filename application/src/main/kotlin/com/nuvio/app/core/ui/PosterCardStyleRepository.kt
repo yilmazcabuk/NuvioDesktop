@@ -308,5 +308,3 @@ private fun normalizeHoverPreviewTrailerStartSeconds(startSeconds: Int): Int =
         MaxHoverPreviewTrailerStartSeconds,
     ) / HoverPreviewTrailerStartStepSeconds.toFloat()).roundToInt() * HoverPreviewTrailerStartStepSeconds)
         .coerceIn(MinHoverPreviewTrailerStartSeconds, MaxHoverPreviewTrailerStartSeconds)
-
-val PosterCardStyleRepository: PosterCardStyleRepositoryWorkflow get() = com.nuvio.app.workflows.posterCardStyleRepository

@@ -271,5 +271,3 @@ fun mergePartyChat(
     val merged = confirmed.values.sortedBy { it.id } + pending
     return PartyChatMerge(merged.takeLast(limit), added)
 }
-
-val PartyChat: PartyChatWorkflow get() = com.nuvio.app.workflows.partyChat

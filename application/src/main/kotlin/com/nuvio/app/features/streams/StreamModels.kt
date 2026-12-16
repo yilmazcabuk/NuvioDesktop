@@ -2,7 +2,7 @@ package com.nuvio.app.features.streams
 
 import com.nuvio.app.core.build.AppFeaturePolicy
 import com.nuvio.app.features.servers.ServerPlaybackTarget
-import com.nuvio.app.features.usenet.UsenetRepository
+import com.nuvio.app.features.usenet.UsenetRepositoryWorkflow
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -220,9 +220,9 @@ private fun String?.extractBtihInfoHash(): String? {
         .takeIf { it.isNotEmpty() }
 }
 
-fun StreamItem.isSelectableForPlayback(debridEnabled: Boolean): Boolean =
+fun StreamItem.isSelectableForPlayback(usenetRepository: UsenetRepositoryWorkflow, debridEnabled: Boolean): Boolean =
     playableDirectUrl != null ||
-        (isUsenet && UsenetRepository.isSupported) ||
+        (isUsenet && usenetRepository.isSupported) ||
         serverTarget != null ||
         shouldOpenExternally ||
         youTubeIdToResolve != null ||

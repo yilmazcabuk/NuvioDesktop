@@ -1,8 +1,5 @@
 package com.nuvio.app.features.simkl
 
-import com.nuvio.app.text.MessageKey
-import com.nuvio.app.text.messageText
-
 import com.nuvio.app.features.home.PosterShape
 import com.nuvio.app.features.library.LibraryItem
 import com.nuvio.app.features.library.LibraryMembershipLookup
@@ -10,7 +7,10 @@ import com.nuvio.app.features.library.LibrarySection
 import com.nuvio.app.features.tracking.TrackingExternalIds
 import com.nuvio.app.features.tracking.TrackingListStatus
 import com.nuvio.app.features.tracking.TrackingProviderId
+import com.nuvio.app.features.tracking.TrackingSettingsRepositoryWorkflow
 import com.nuvio.app.features.tracking.parseTrackingExternalIds
+import com.nuvio.app.text.MessageKey
+import com.nuvio.app.text.Messages
 import kotlinx.coroutines.runBlocking
 
 const val SIMKL_STATUS_SELECTION_GROUP = "simkl:status"
@@ -25,8 +25,8 @@ data class SimklLibraryStatusDefinition(
     val isMembershipDestination: Boolean = true,
 )
 
-fun SimklLibraryStatusDefinition.localizedTitle(): String =
-    runCatching { runBlocking { messageText(titleResource) } }.getOrDefault(title)
+fun SimklLibraryStatusDefinition.localizedTitle(messages: Messages): String =
+    runCatching { runBlocking { messages.resolve(titleResource) } }.getOrDefault(title)
 
 data class SimklLibraryProjection(
     val items: List<LibraryItem>,
@@ -77,12 +77,12 @@ val simklLibraryStatusDefinitions = listOf(
     ),
 )
 
-fun SimklSyncSnapshot.toSimklLibraryProjection(): SimklLibraryProjection {
+fun SimklSyncSnapshot.toSimklLibraryProjection(trackingSettingsRepository: TrackingSettingsRepositoryWorkflow): SimklLibraryProjection {
     val sections = simklLibraryStatusDefinitions.mapNotNull { definition ->
         val items = entries
             .asSequence()
             .filter { entry -> entry.status == definition.status }
-            .mapNotNull { entry -> entry.toLibraryItem(definition.key, lastSyncedAtEpochMs) }
+            .mapNotNull { entry -> entry.toLibraryItem(trackingSettingsRepository, definition.key, lastSyncedAtEpochMs) }
             .distinctBy { item -> "${item.type}:${item.id}" }
             .sortedByDescending(LibraryItem::savedAtEpochMs)
             .toList()
@@ -103,14 +103,14 @@ fun SimklSyncSnapshot.toSimklLibraryProjection(): SimklLibraryProjection {
     )
 }
 
-fun SimklSyncSnapshot.libraryMembershipLookup(): LibraryMembershipLookup {
+fun SimklSyncSnapshot.libraryMembershipLookup(trackingSettingsRepository: TrackingSettingsRepositoryWorkflow): LibraryMembershipLookup {
     val keys = HashSet<String>()
     entries.forEach { entry ->
         if (simklLibraryStatusDefinitions.none { definition -> definition.status == entry.status }) return@forEach
         if (entry.status == SimklListStatus.DROPPED) return@forEach
         val media = entry.media ?: return@forEach
         val type = if (entry.mediaType == SimklMediaType.MOVIES || entry.animeType == "movie") "movie" else "series"
-        media.canonicalContentId()?.let { contentId -> keys += "$type|${contentId.lowercase()}" }
+        media.canonicalContentId(trackingSettingsRepository)?.let { contentId -> keys += "$type|${contentId.lowercase()}" }
         media.toTrackingExternalIds().membershipAliases().forEach { alias -> keys += "$type|$alias" }
     }
     return LibraryMembershipLookup { itemId, itemType ->
@@ -138,11 +138,12 @@ fun simklLibraryStatusDefinition(status: TrackingListStatus): SimklLibraryStatus
     simklLibraryStatusDefinitions.firstOrNull { definition -> definition.trackingStatus == status }
 
 private fun SimklLibraryEntry.toLibraryItem(
+    trackingSettingsRepository: TrackingSettingsRepositoryWorkflow,
     listKey: String,
     lastSyncedAtEpochMs: Long?,
 ): LibraryItem? {
     val media = media ?: return null
-    val contentId = media.canonicalContentId() ?: return null
+    val contentId = media.canonicalContentId(trackingSettingsRepository) ?: return null
     val simklId = media.ids.simklIdValue()?.toLongOrNull()
     val entryType = when (mediaType) {
         SimklMediaType.MOVIES -> "movie"

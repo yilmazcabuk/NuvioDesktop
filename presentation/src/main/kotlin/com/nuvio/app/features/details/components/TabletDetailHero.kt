@@ -1,5 +1,7 @@
 package com.nuvio.app.features.details.components
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -30,10 +32,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
@@ -53,21 +53,21 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
-import com.nuvio.app.core.ui.SolarIcons
 import com.nuvio.app.core.format.extractReleaseYearForDisplay
 import com.nuvio.app.core.ui.ArtworkBackdrop
+import com.nuvio.app.core.ui.LocalVerticalBarPadding
 import com.nuvio.app.core.ui.NuvioTokens
+import com.nuvio.app.core.ui.SolarIcons
 import com.nuvio.app.core.ui.featherArtwork
 import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.details.formatRuntimeForDisplay
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.detail_logo_content_description
-import nuvio.composeapp.generated.resources.details_season_count
 import nuvio.composeapp.generated.resources.details_director
+import nuvio.composeapp.generated.resources.details_season_count
 import nuvio.composeapp.generated.resources.details_writer
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
-import com.nuvio.app.core.ui.LocalVerticalBarPadding
 
 @Composable
 fun TabletDetailBackdrop(
@@ -424,6 +424,7 @@ fun TabletDetailHero(
 
 @Composable
 private fun TabletHeroMetaRow(meta: MetaDetails, showImdbRating: Boolean) {
+    val screenGraph = com.nuvio.app.LocalGraph.current
     val colorScheme = MaterialTheme.colorScheme
     val seasonCount = remember(meta.videos) {
         meta.videos.mapNotNull { it.season }.filter { it > 0 }.toSet().size
@@ -431,7 +432,7 @@ private fun TabletHeroMetaRow(meta: MetaDetails, showImdbRating: Boolean) {
     val metaItems = buildList {
         meta.releaseInfo?.let(::extractReleaseYearForDisplay)?.let { add(it.toString()) }
         if (seasonCount > 0) add(pluralStringResource(Res.plurals.details_season_count, seasonCount, seasonCount))
-        formatRuntimeForDisplay(meta.runtime)?.let(::add)
+        formatRuntimeForDisplay(screenGraph.ports.messages, meta.runtime)?.let(::add)
     }
     val validImdbRating = meta.imdbRating
         ?.takeIf { showImdbRating }

@@ -1,7 +1,5 @@
 package com.nuvio.app.features.tracking
 
-
-
 import com.nuvio.app.features.profiles.ProfileRepositoryWorkflow
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
@@ -104,5 +102,3 @@ class TrackingRatingsWorkflow(
         }
     }
 }
-
-val TrackingRatings: TrackingRatingsWorkflow get() = com.nuvio.app.workflows.trackingRatings

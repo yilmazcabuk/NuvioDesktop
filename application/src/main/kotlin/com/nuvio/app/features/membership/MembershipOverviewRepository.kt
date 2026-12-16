@@ -82,5 +82,3 @@ class MembershipOverviewRepositoryWorkflow(
         }
     }
 }
-
-val MembershipOverviewRepository: MembershipOverviewRepositoryWorkflow get() = com.nuvio.app.workflows.membershipOverviewRepository

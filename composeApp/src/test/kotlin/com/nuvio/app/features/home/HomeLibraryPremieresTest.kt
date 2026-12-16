@@ -1,5 +1,7 @@
 package com.nuvio.app.features.home
 
+import com.nuvio.app.TestRemoteServices
+import com.nuvio.app.WindowsAdapters
 import com.nuvio.app.core.time.parseEpisodeReleaseEpochMs
 import com.nuvio.app.features.calendar.CalendarEpisode
 import com.nuvio.app.features.calendar.CalendarSeries
@@ -14,6 +16,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class HomeLibraryPremieresTest {
+    private val testApp by lazy { WindowsAdapters(::TestRemoteServices) }
 
     private val now = parseEpisodeReleaseEpochMs("2026-12-02T12:00:00.000Z")!!
 
@@ -43,6 +46,7 @@ class HomeLibraryPremieresTest {
     @Test
     fun unairedPremieresFollowTheUnairedSettingAndDismissedPremieresStayHidden() {
         val hidden = libraryPremiereItems(
+            testApp.graph.ports.messages,
             series = listOf(series("soon", "2026-12-06"), series("aired", "2026-11-28")),
             nowMs = now,
             dismissedNextUpKeys = setOf(nextUpDismissKey("aired", 1, 0)),
@@ -108,6 +112,7 @@ class HomeLibraryPremieresTest {
 
     private fun items(vararg series: CalendarSeries): Map<String, Pair<Long, ContinueWatchingItem>> =
         libraryPremiereItems(
+            testApp.graph.ports.messages,
             series = series.toList(),
             nowMs = now,
             dismissedNextUpKeys = emptySet(),

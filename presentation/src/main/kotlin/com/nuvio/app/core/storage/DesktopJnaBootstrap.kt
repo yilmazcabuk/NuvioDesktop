@@ -4,7 +4,9 @@ import co.touchlab.kermit.Logger
 import com.nuvio.app.features.player.desktop.DesktopHostOs
 import com.sun.jna.Platform
 
-object DesktopJnaBootstrap {
+class DesktopJnaBootstrap(
+    private val resourceCache: ResourceCache,
+) {
     private val log = Logger.withTag("DesktopJnaBootstrap")
 
     fun configure() {
@@ -15,7 +17,7 @@ object DesktopJnaBootstrap {
             val resource = Platform::class.java.classLoader
                 .getResource("com/sun/jna/${Platform.RESOURCE_PREFIX}/$libraryName")
                 ?: return
-            val directory = appCache.installVersionedResources(
+            val directory = resourceCache.installVersionedResources(
                 "jna/${Platform.RESOURCE_PREFIX}",
                 mapOf(libraryName to resource),
             )

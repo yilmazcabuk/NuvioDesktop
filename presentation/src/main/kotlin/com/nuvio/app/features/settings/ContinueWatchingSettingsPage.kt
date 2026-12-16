@@ -1,5 +1,7 @@
 package com.nuvio.app.features.settings
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,26 +19,27 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.nuvio.app.core.ui.SolarIcons
 import com.nuvio.app.core.ui.DialogOption
 import com.nuvio.app.core.ui.DialogSurface
+import com.nuvio.app.core.ui.SolarIcons
 import com.nuvio.app.features.home.components.ContinueWatchingStylePreview
 import com.nuvio.app.features.watchprogress.ContinueWatchingClickAction
-import com.nuvio.app.features.watchprogress.ContinueWatchingPreferencesRepository
+import com.nuvio.app.features.watchprogress.ContinueWatchingPreferencesRepositoryWorkflow
 import com.nuvio.app.features.watchprogress.ContinueWatchingSectionStyle
 import com.nuvio.app.features.watchprogress.ContinueWatchingSortMode
 import nuvio.composeapp.generated.resources.Res
-import nuvio.composeapp.generated.resources.settings_continue_watching_click_action_description
+import nuvio.composeapp.generated.resources.settings_continue_watching_blur_calendar_title
+import nuvio.composeapp.generated.resources.settings_continue_watching_blur_next_up_description
+import nuvio.composeapp.generated.resources.settings_continue_watching_blur_next_up_title
+import nuvio.composeapp.generated.resources.settings_continue_watching_calendar_only_description
 import nuvio.composeapp.generated.resources.settings_continue_watching_click_action_details
 import nuvio.composeapp.generated.resources.settings_continue_watching_click_action_details_desc
 import nuvio.composeapp.generated.resources.settings_continue_watching_click_action_details_upcoming
@@ -46,25 +49,23 @@ import nuvio.composeapp.generated.resources.settings_continue_watching_click_act
 import nuvio.composeapp.generated.resources.settings_continue_watching_click_action_title
 import nuvio.composeapp.generated.resources.settings_continue_watching_resume_prompt_description
 import nuvio.composeapp.generated.resources.settings_continue_watching_resume_prompt_title
-import nuvio.composeapp.generated.resources.settings_continue_watching_blur_calendar_title
-import nuvio.composeapp.generated.resources.settings_continue_watching_blur_next_up_description
-import nuvio.composeapp.generated.resources.settings_continue_watching_calendar_only_description
-import nuvio.composeapp.generated.resources.settings_continue_watching_blur_next_up_title
-import nuvio.composeapp.generated.resources.settings_continue_watching_show_unaired_next_up_description
-import nuvio.composeapp.generated.resources.settings_continue_watching_show_unaired_next_up_title
 import nuvio.composeapp.generated.resources.settings_continue_watching_section_card_style
 import nuvio.composeapp.generated.resources.settings_continue_watching_section_on_launch
 import nuvio.composeapp.generated.resources.settings_continue_watching_section_sort_order
 import nuvio.composeapp.generated.resources.settings_continue_watching_section_up_next_behavior
 import nuvio.composeapp.generated.resources.settings_continue_watching_section_visibility
 import nuvio.composeapp.generated.resources.settings_continue_watching_show_description
+import nuvio.composeapp.generated.resources.settings_continue_watching_show_premieres_description
+import nuvio.composeapp.generated.resources.settings_continue_watching_show_premieres_title
 import nuvio.composeapp.generated.resources.settings_continue_watching_show_title
+import nuvio.composeapp.generated.resources.settings_continue_watching_show_unaired_next_up_description
+import nuvio.composeapp.generated.resources.settings_continue_watching_show_unaired_next_up_title
 import nuvio.composeapp.generated.resources.settings_continue_watching_sort_mode_default
 import nuvio.composeapp.generated.resources.settings_continue_watching_sort_mode_default_desc
-import nuvio.composeapp.generated.resources.settings_continue_watching_sort_mode_streaming
-import nuvio.composeapp.generated.resources.settings_continue_watching_sort_mode_streaming_desc
 import nuvio.composeapp.generated.resources.settings_continue_watching_sort_mode_split_upcoming
 import nuvio.composeapp.generated.resources.settings_continue_watching_sort_mode_split_upcoming_desc
+import nuvio.composeapp.generated.resources.settings_continue_watching_sort_mode_streaming
+import nuvio.composeapp.generated.resources.settings_continue_watching_sort_mode_streaming_desc
 import nuvio.composeapp.generated.resources.settings_continue_watching_sort_mode_title
 import nuvio.composeapp.generated.resources.settings_continue_watching_style_card
 import nuvio.composeapp.generated.resources.settings_continue_watching_style_card_description
@@ -76,13 +77,12 @@ import nuvio.composeapp.generated.resources.settings_continue_watching_up_next_d
 import nuvio.composeapp.generated.resources.settings_continue_watching_up_next_title
 import nuvio.composeapp.generated.resources.settings_continue_watching_use_episode_thumbnails_calendar_title
 import nuvio.composeapp.generated.resources.settings_continue_watching_use_episode_thumbnails_description
-import nuvio.composeapp.generated.resources.settings_continue_watching_show_premieres_description
-import nuvio.composeapp.generated.resources.settings_continue_watching_show_premieres_title
 import nuvio.composeapp.generated.resources.settings_continue_watching_use_episode_thumbnails_title
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
 internal fun LazyListScope.continueWatchingSettingsContent(
+    continueWatchingPreferencesRepository: ContinueWatchingPreferencesRepositoryWorkflow,
     isTablet: Boolean,
     isVisible: Boolean,
     style: ContinueWatchingSectionStyle,
@@ -106,7 +106,7 @@ internal fun LazyListScope.continueWatchingSettingsContent(
                     description = stringResource(Res.string.settings_continue_watching_show_description),
                     checked = isVisible,
                     isTablet = isTablet,
-                    onCheckedChange = ContinueWatchingPreferencesRepository::setVisible,
+                    onCheckedChange = continueWatchingPreferencesRepository::setVisible,
                 )
             }
         }
@@ -119,7 +119,7 @@ internal fun LazyListScope.continueWatchingSettingsContent(
             ContinueWatchingStyleSelector(
                 isTablet = isTablet,
                 selectedStyle = style,
-                onStyleSelected = ContinueWatchingPreferencesRepository::setStyle,
+                onStyleSelected = continueWatchingPreferencesRepository::setStyle,
             )
         }
     }
@@ -148,7 +148,7 @@ internal fun LazyListScope.continueWatchingSettingsContent(
                     ),
                     checked = useEpisodeThumbnails,
                     isTablet = isTablet,
-                    onCheckedChange = ContinueWatchingPreferencesRepository::setUseEpisodeThumbnails,
+                    onCheckedChange = continueWatchingPreferencesRepository::setUseEpisodeThumbnails,
                 )
                 SettingsGroupDivider(isTablet = isTablet)
                 SettingsSwitchRow(
@@ -156,7 +156,7 @@ internal fun LazyListScope.continueWatchingSettingsContent(
                     description = stringResource(Res.string.settings_continue_watching_up_next_description),
                     checked = upNextFromFurthestEpisode,
                     isTablet = isTablet,
-                    onCheckedChange = ContinueWatchingPreferencesRepository::setUpNextFromFurthestEpisode,
+                    onCheckedChange = continueWatchingPreferencesRepository::setUpNextFromFurthestEpisode,
                 )
                 SettingsGroupDivider(isTablet = isTablet)
                 SettingsSwitchRow(
@@ -164,7 +164,7 @@ internal fun LazyListScope.continueWatchingSettingsContent(
                     description = stringResource(Res.string.settings_continue_watching_show_unaired_next_up_description),
                     checked = showUnairedNextUp,
                     isTablet = isTablet,
-                    onCheckedChange = ContinueWatchingPreferencesRepository::setShowUnairedNextUp,
+                    onCheckedChange = continueWatchingPreferencesRepository::setShowUnairedNextUp,
                 )
                 SettingsGroupDivider(isTablet = isTablet)
                 SettingsSwitchRow(
@@ -172,7 +172,7 @@ internal fun LazyListScope.continueWatchingSettingsContent(
                     description = stringResource(Res.string.settings_continue_watching_show_premieres_description),
                     checked = showPremieresInCw,
                     isTablet = isTablet,
-                    onCheckedChange = ContinueWatchingPreferencesRepository::setShowPremieresInCw,
+                    onCheckedChange = continueWatchingPreferencesRepository::setShowPremieresInCw,
                 )
                 if (useEpisodeThumbnails) {
                     SettingsGroupDivider(isTablet = isTablet)
@@ -193,7 +193,7 @@ internal fun LazyListScope.continueWatchingSettingsContent(
                         ),
                         checked = blurNextUp,
                         isTablet = isTablet,
-                        onCheckedChange = ContinueWatchingPreferencesRepository::setBlurNextUp,
+                        onCheckedChange = continueWatchingPreferencesRepository::setBlurNextUp,
                     )
                 }
                 SettingsGroupDivider(isTablet = isTablet)
@@ -210,7 +210,7 @@ internal fun LazyListScope.continueWatchingSettingsContent(
             ContinueWatchingClickActionDialog(
                 currentAction = clickAction,
                 onActionSelected = { action ->
-                    ContinueWatchingPreferencesRepository.setClickAction(action)
+                    continueWatchingPreferencesRepository.setClickAction(action)
                     showClickActionSheet = false
                 },
                 onDismiss = { showClickActionSheet = false },
@@ -228,7 +228,7 @@ internal fun LazyListScope.continueWatchingSettingsContent(
                     description = stringResource(Res.string.settings_continue_watching_resume_prompt_description),
                     checked = showResumePromptOnLaunch,
                     isTablet = isTablet,
-                    onCheckedChange = ContinueWatchingPreferencesRepository::setShowResumePromptOnLaunch,
+                    onCheckedChange = continueWatchingPreferencesRepository::setShowResumePromptOnLaunch,
                 )
             }
         }
@@ -260,7 +260,7 @@ internal fun LazyListScope.continueWatchingSettingsContent(
             ContinueWatchingSortModeDialog(
                 currentMode = sortMode,
                 onModeSelected = { mode ->
-                    ContinueWatchingPreferencesRepository.setSortMode(mode)
+                    continueWatchingPreferencesRepository.setSortMode(mode)
                     showSortModeSheet = false
                 },
                 onDismiss = { showSortModeSheet = false },

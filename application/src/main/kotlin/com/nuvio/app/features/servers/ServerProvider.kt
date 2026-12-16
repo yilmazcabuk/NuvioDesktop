@@ -135,5 +135,3 @@ fun verifiedTitleMatches(entries: List<ServerIndexEntry>, query: ServerTitleQuer
             query.year == null || entry.year == null || kotlin.math.abs(query.year - entry.year) <= 1
     }
 }
-
-val ServerProviders: ServerProvidersWorkflow get() = com.nuvio.app.workflows.serverProviders

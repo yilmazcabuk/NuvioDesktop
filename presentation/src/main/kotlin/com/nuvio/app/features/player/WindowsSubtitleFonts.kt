@@ -14,7 +14,9 @@ import java.awt.Frame
 import java.nio.file.Files
 import java.nio.file.Path
 
-internal object SubtitleFontStorage : SubtitleFontFiles by SubtitleFontResolver {
+internal class SubtitleFontStorage(
+    private val fontFiles: SubtitleFontFiles,
+) : SubtitleFontFiles by fontFiles {
     fun defaultFamily(): FontFamily = FontFamily.SansSerif
 
     fun lineHeightEm(id: String): Float? =
@@ -26,6 +28,7 @@ internal object SubtitleFontStorage : SubtitleFontFiles by SubtitleFontResolver 
 
 @Composable
 internal fun rememberSubtitleFontImporter(onResult: (Result<SubtitleFont>) -> Unit): () -> Unit {
+    val screenDesktop = com.nuvio.app.LocalDesktop.current
     val scope = rememberCoroutineScope()
     val latestResult = rememberUpdatedState(onResult)
     return {
@@ -43,7 +46,7 @@ internal fun rememberSubtitleFontImporter(onResult: (Result<SubtitleFont>) -> Un
                     val path = picked ?: return@runCatching null
                     val name = path.fileName.toString()
                     require(Files.size(path) <= MaxSubtitleFontBytes)
-                    SubtitleFonts.import(name, Files.readAllBytes(path))
+                    screenDesktop.subtitleFonts.import(name, Files.readAllBytes(path))
                 }
             }
             result.getOrNull()?.let { latestResult.value(Result.success(it)) }

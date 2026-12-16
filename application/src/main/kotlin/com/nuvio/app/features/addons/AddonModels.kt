@@ -1,8 +1,7 @@
 package com.nuvio.app.features.addons
 
 import com.nuvio.app.text.MessageKey
-import com.nuvio.app.text.messageText
-
+import com.nuvio.app.text.Messages
 import kotlinx.coroutines.runBlocking
 
 data class AddonManifest(
@@ -72,11 +71,10 @@ data class ManagedAddon(
     val isActive: Boolean
         get() = enabled && manifest != null
 
-    val displayTitle: String
-        get() = userSetName?.takeIf { it.isNotBlank() && it != manifest?.name }
+    fun displayTitle(messages: Messages): String = userSetName?.takeIf { it.isNotBlank() && it != manifest?.name }
             ?: manifest?.name
             ?: manifestUrl.substringBefore("?").substringAfterLast("/").ifBlank {
-                runBlocking { messageText(MessageKey.generic_addon) }
+                runBlocking { messages.resolve(MessageKey.generic_addon) }
             }
 }
 

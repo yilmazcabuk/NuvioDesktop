@@ -1,5 +1,7 @@
 package com.nuvio.app
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.core.MutableTransitionState
@@ -16,12 +18,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.graphics.Color
@@ -33,61 +33,61 @@ import com.nuvio.app.controller.ControllerScreenContext
 import com.nuvio.app.controller.ControllerScreenType
 import com.nuvio.app.core.auth.AuthState
 import com.nuvio.app.core.network.NetworkCondition
-import com.nuvio.app.core.sync.ProfileSettingsSync
+import com.nuvio.app.core.sync.ProfileSettingsSyncWorkflow
 import com.nuvio.app.core.ui.LocalVerticalBarPadding
 import com.nuvio.app.core.ui.NuvioTokens
 import com.nuvio.app.core.ui.PlatformBackHandler
 import com.nuvio.app.core.ui.nuvio
-import com.nuvio.app.features.addons.AddonRepository
+import com.nuvio.app.features.addons.AddonRepositoryWorkflow
 import com.nuvio.app.features.addons.enabledAddons
 import com.nuvio.app.features.auth.AuthScreen
-import com.nuvio.app.features.collection.CollectionRepository
-import com.nuvio.app.features.collection.CollectionSyncService
-import com.nuvio.app.features.downloads.DownloadsRepository
-import com.nuvio.app.features.home.HomeCatalogSettingsRepository
-import com.nuvio.app.features.library.LibraryRepository
-import com.nuvio.app.features.notifications.EpisodeReleaseNotificationsRepository
-import com.nuvio.app.features.p2p.P2pSettingsRepository
-import com.nuvio.app.features.player.PlayerSettingsRepository
-import com.nuvio.app.features.profiles.RememberedStartup
-import com.nuvio.app.features.profiles.rememberedStartup
+import com.nuvio.app.features.collection.CollectionRepositoryWorkflow
+import com.nuvio.app.features.collection.CollectionSyncServiceWorkflow
+import com.nuvio.app.features.downloads.DownloadsRepositoryWorkflow
+import com.nuvio.app.features.home.HomeCatalogSettingsRepositoryWorkflow
+import com.nuvio.app.features.library.LibraryRepositoryWorkflow
+import com.nuvio.app.features.notifications.EpisodeReleaseNotificationsRepositoryWorkflow
+import com.nuvio.app.features.p2p.P2pSettingsRepositoryWorkflow
+import com.nuvio.app.features.player.PlayerSettingsRepositoryWorkflow
 import com.nuvio.app.features.profiles.NuvioProfile
 import com.nuvio.app.features.profiles.ProfileEditScreen
-import com.nuvio.app.features.profiles.ProfileRepository
+import com.nuvio.app.features.profiles.ProfileRepositoryWorkflow
 import com.nuvio.app.features.profiles.ProfileSelectionScreen
+import com.nuvio.app.features.profiles.RememberedStartup
+import com.nuvio.app.features.profiles.rememberedStartup
 import com.nuvio.app.features.settings.rememberPreloadedWordmark
 import com.nuvio.app.features.settings.wordmarkResource
-import com.nuvio.app.features.trakt.TraktAuthRepository
-import com.nuvio.app.features.trakt.TraktSettingsRepository
-import com.nuvio.app.features.watched.WatchedRepository
-import com.nuvio.app.features.watchprogress.ContinueWatchingPreferencesRepository
-import com.nuvio.app.features.watchprogress.ContinueWatchingEnrichmentCache
-import com.nuvio.app.features.watchprogress.WatchProgressRepository
+import com.nuvio.app.features.trakt.TraktAuthRepositoryWorkflow
+import com.nuvio.app.features.trakt.TraktSettingsRepositoryWorkflow
+import com.nuvio.app.features.watched.WatchedRepositoryWorkflow
+import com.nuvio.app.features.watchprogress.ContinueWatchingEnrichmentCacheWorkflow
+import com.nuvio.app.features.watchprogress.ContinueWatchingPreferencesRepositoryWorkflow
+import com.nuvio.app.features.watchprogress.WatchProgressRepositoryWorkflow
 import com.nuvio.app.navigation.AppRoute
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-internal suspend fun warmProfileBoundRepositories() {
+internal suspend fun warmProfileBoundRepositories(addonRepository: AddonRepositoryWorkflow, collectionRepository: CollectionRepositoryWorkflow, collectionSyncService: CollectionSyncServiceWorkflow, continueWatchingEnrichmentCache: ContinueWatchingEnrichmentCacheWorkflow, continueWatchingPreferencesRepository: ContinueWatchingPreferencesRepositoryWorkflow, downloadsRepository: DownloadsRepositoryWorkflow, episodeReleaseNotificationsRepository: EpisodeReleaseNotificationsRepositoryWorkflow, homeCatalogSettingsRepository: HomeCatalogSettingsRepositoryWorkflow, libraryRepository: LibraryRepositoryWorkflow, p2pSettingsRepository: P2pSettingsRepositoryWorkflow, playerSettingsRepository: PlayerSettingsRepositoryWorkflow, profileRepository: ProfileRepositoryWorkflow, profileSettingsSync: ProfileSettingsSyncWorkflow, traktAuthRepository: TraktAuthRepositoryWorkflow, traktSettingsRepository: TraktSettingsRepositoryWorkflow, watchProgressRepository: WatchProgressRepositoryWorkflow, watchedRepository: WatchedRepositoryWorkflow) {
     withContext(Dispatchers.Default) {
-        AddonRepository.initialize()
-        CollectionRepository.initialize()
-        val enabledAddons = AddonRepository.uiState.value.addons.enabledAddons()
-        ContinueWatchingPreferencesRepository.ensureLoaded()
-        DownloadsRepository.ensureLoaded()
-        EpisodeReleaseNotificationsRepository.ensureLoaded()
-        HomeCatalogSettingsRepository.syncCatalogs(enabledAddons)
-        LibraryRepository.ensureLoaded()
-        P2pSettingsRepository.ensureLoaded()
-        PlayerSettingsRepository.ensureLoaded()
-        TraktAuthRepository.ensureLoaded()
-        TraktSettingsRepository.ensureLoaded()
-        WatchedRepository.ensureLoaded()
-        WatchProgressRepository.ensureLoaded()
-        ContinueWatchingEnrichmentCache.warm(ProfileRepository.activeProfileId)
-        CollectionSyncService.startObserving()
-        ProfileSettingsSync.startObserving()
+        addonRepository.initialize()
+        collectionRepository.initialize()
+        val enabledAddons = addonRepository.uiState.value.addons.enabledAddons()
+        continueWatchingPreferencesRepository.ensureLoaded()
+        downloadsRepository.ensureLoaded()
+        episodeReleaseNotificationsRepository.ensureLoaded()
+        homeCatalogSettingsRepository.syncCatalogs(enabledAddons)
+        libraryRepository.ensureLoaded()
+        p2pSettingsRepository.ensureLoaded()
+        playerSettingsRepository.ensureLoaded()
+        traktAuthRepository.ensureLoaded()
+        traktSettingsRepository.ensureLoaded()
+        watchedRepository.ensureLoaded()
+        watchProgressRepository.ensureLoaded()
+        continueWatchingEnrichmentCache.warm(profileRepository.activeProfileId)
+        collectionSyncService.startObserving()
+        profileSettingsSync.startObserving()
     }
 }
 
@@ -214,7 +214,7 @@ internal fun AppGate(
         switchingProfile = profile
         try {
             graph.profileRepository.switchToProfile(profile.profileIndex)
-            warmProfileBoundRepositories()
+            warmProfileBoundRepositories(graph.addonRepository, graph.collectionRepository, graph.collectionSyncService, graph.continueWatchingEnrichmentCache, graph.continueWatchingPreferencesRepository, graph.downloadsRepository, graph.episodeReleaseNotificationsRepository, graph.homeCatalogSettingsRepository, graph.libraryRepository, graph.p2pSettingsRepository, graph.playerSettingsRepository, graph.profileRepository, graph.profileSettingsSync, graph.traktAuthRepository, graph.traktSettingsRepository, graph.watchProgressRepository, graph.watchedRepository)
             if (sync) {
                 withContext(Dispatchers.Default) {
                     graph.syncManager.pullAllForProfile(profile.profileIndex)

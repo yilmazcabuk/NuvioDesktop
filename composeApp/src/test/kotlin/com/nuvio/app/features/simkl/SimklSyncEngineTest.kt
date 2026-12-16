@@ -1,19 +1,23 @@
 package com.nuvio.app.features.simkl
 
+import com.nuvio.app.TestRemoteServices
+import com.nuvio.app.WindowsAdapters
 import com.nuvio.app.features.addons.RawHttpResponse
-import kotlinx.coroutines.runBlocking
-import kotlinx.serialization.decodeFromString
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 
 class SimklSyncEngineTest {
+    private val testApp by lazy { WindowsAdapters(::TestRemoteServices) }
+
     private val json = Json { ignoreUnknownKeys = true }
 
     @Test
@@ -42,7 +46,7 @@ class SimklSyncEngineTest {
             Step.Activities(activities(all = "v1")),
         )
 
-        val result = SimklSyncEngine(remote) { 500L }.synchronize(SimklSyncSnapshot())
+        val result = SimklSyncEngine(lazy { testApp.graph.trackingSettingsRepository }, remote) { 500L }.synchronize(SimklSyncSnapshot())
 
         assertTrue(result.isInitialized)
         assertEquals("v1", result.watermark)
@@ -71,7 +75,7 @@ class SimklSyncEngineTest {
         )
         val remote = ScriptedRemote(Step.Activities(activities(all = "v1")))
 
-        val result = SimklSyncEngine(remote) { 20L }.synchronize(current)
+        val result = SimklSyncEngine(lazy { testApp.graph.trackingSettingsRepository }, remote) { 20L }.synchronize(current)
 
         assertEquals(current.entries, result.entries)
         assertEquals(20L, result.lastCheckedAtEpochMs)
@@ -92,7 +96,7 @@ class SimklSyncEngineTest {
             Step.Playback(listOf(playback("2"))),
         )
 
-        val result = SimklSyncEngine(remote) { 900L }.synchronize(current)
+        val result = SimklSyncEngine(lazy { testApp.graph.trackingSettingsRepository }, remote) { 900L }.synchronize(current)
 
         assertEquals(current.entries, result.entries)
         assertEquals("2", result.playback.single().media?.ids?.idValue("simkl"))
@@ -114,7 +118,7 @@ class SimklSyncEngineTest {
             Step.Activities(activities(all = "v2", library = "l1", settings = "s2")),
         )
 
-        val result = SimklSyncEngine(remote) { 900L }.synchronize(current)
+        val result = SimklSyncEngine(lazy { testApp.graph.trackingSettingsRepository }, remote) { 900L }.synchronize(current)
 
         assertEquals(current.entries, result.entries)
         assertEquals(current.playback, result.playback)
@@ -146,7 +150,7 @@ class SimklSyncEngineTest {
             Step.AllItems(null, authoritative),
         )
 
-        val result = SimklSyncEngine(remote) { 900L }.synchronize(current)
+        val result = SimklSyncEngine(lazy { testApp.graph.trackingSettingsRepository }, remote) { 900L }.synchronize(current)
 
         assertEquals(listOf("1"), result.entries.mapNotNull { it.media?.ids?.idValue("simkl") })
         assertEquals(
@@ -199,7 +203,7 @@ class SimklSyncEngineTest {
                 Step.AllItems(null, SimklAllItemsResponse()),
             )
 
-            SimklSyncEngine(remote) { 900L }.synchronize(current)
+            SimklSyncEngine(lazy { testApp.graph.trackingSettingsRepository }, remote) { 900L }.synchronize(current)
 
             assertEquals(
                 listOf<SimklAllItemsRequest>(SimklAllItemsRequest.Changes("v1")),
@@ -228,12 +232,12 @@ class SimklSyncEngineTest {
             ),
         )
 
-        val result = SimklSyncEngine(remote) { 900L }.synchronize(current)
+        val result = SimklSyncEngine(lazy { testApp.graph.trackingSettingsRepository }, remote) { 900L }.synchronize(current)
 
         assertTrue(result.playback.isEmpty())
-        assertTrue(result.toSimklProgressEntries().isEmpty())
+        assertTrue(result.toSimklProgressEntries(testApp.graph.trackingSettingsRepository).isEmpty())
         assertTrue(
-            result.toSimklWatchedProjection().items.any { watched ->
+            result.toSimklWatchedProjection(testApp.graph.trackingSettingsRepository).items.any { watched ->
                 watched.season == 1 && watched.episode == 5
             },
         )
@@ -257,10 +261,10 @@ class SimklSyncEngineTest {
             Step.Activities(activities(all = "v1", playback = "p1")),
         )
 
-        val result = SimklSyncEngine(remote) { 900L }.synchronize(SimklSyncSnapshot())
+        val result = SimklSyncEngine(lazy { testApp.graph.trackingSettingsRepository }, remote) { 900L }.synchronize(SimklSyncSnapshot())
 
         assertTrue(result.playback.isEmpty())
-        assertEquals(1, result.toSimklWatchedProjection().items.size)
+        assertEquals(1, result.toSimklWatchedProjection(testApp.graph.trackingSettingsRepository).items.size)
         assertTrue(remote.isExhausted)
     }
 
@@ -294,7 +298,7 @@ class SimklSyncEngineTest {
             Step.Playback(listOf(playback("3"))),
         )
 
-        val result = SimklSyncEngine(remote) { 900L }.synchronize(current)
+        val result = SimklSyncEngine(lazy { testApp.graph.trackingSettingsRepository }, remote) { 900L }.synchronize(current)
 
         assertEquals(setOf("2", "3"), result.entries.mapNotNull { it.media?.ids?.idValue("simkl") }.toSet())
         assertEquals(
@@ -332,12 +336,12 @@ class SimklSyncEngineTest {
             Step.AllItems(null, responseOf(canonical)),
         )
 
-        val result = SimklSyncEngine(remote) { 900L }.synchronize(current)
+        val result = SimklSyncEngine(lazy { testApp.graph.trackingSettingsRepository }, remote) { 900L }.synchronize(current)
 
         assertNull(result.entries.single().localPosterUrl)
         assertEquals(
             simklPosterUrl("12/canonical"),
-            result.toSimklLibraryProjection().items.single().poster,
+            result.toSimklLibraryProjection(testApp.graph.trackingSettingsRepository).items.single().poster,
         )
         assertEquals(
             listOf<SimklAllItemsRequest>(SimklAllItemsRequest.Changes("v1")),
@@ -360,7 +364,7 @@ class SimklSyncEngineTest {
         )
 
         assertFailsWith<IllegalStateException> {
-            SimklSyncEngine(remote) { 1_000L }.synchronize(current)
+            SimklSyncEngine(lazy { testApp.graph.trackingSettingsRepository }, remote) { 1_000L }.synchronize(current)
         }
         assertEquals("v1", current.watermark)
         assertEquals("1", current.entries.single().media?.ids?.idValue("simkl"))
@@ -382,7 +386,7 @@ class SimklSyncEngineTest {
             sleep = { duration -> now += duration },
             retryJitterMs = { 0L },
         )
-        val remote = SimklApiSyncRemote(client)
+        val remote = SimklApiSyncRemote(lazy { testApp.graph.simklApi }, client)
 
         remote.fetchAllItems(SimklAllItemsRequest.Bootstrap(SimklMediaType.SHOWS))
         remote.fetchAllItems(SimklAllItemsRequest.Changes("2026-05-08T14:23:11Z"))
@@ -416,7 +420,7 @@ class SimklSyncEngineTest {
                 retryJitterMs = { 0L },
             )
 
-            val response = SimklApiSyncRemote(client).fetchAllItems(
+            val response = SimklApiSyncRemote(lazy { testApp.graph.simklApi }, client).fetchAllItems(
                 SimklAllItemsRequest.Bootstrap(SimklMediaType.ANIME),
             )
 

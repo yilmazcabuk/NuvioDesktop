@@ -5,7 +5,7 @@ import com.nuvio.app.core.auth.AccountSession
 import com.nuvio.app.core.auth.AuthState
 import com.nuvio.app.core.sync.AccountSync
 import com.nuvio.app.core.sync.HOME_CATALOG_SHARED_SYNC_PLATFORM
-import com.nuvio.app.core.sync.accountSync
+import com.nuvio.app.core.sync.SyncClientIdentityWorkflow
 import com.nuvio.app.core.sync.putSyncOriginClientId
 import com.nuvio.app.features.profiles.ProfileRepositoryWorkflow
 import kotlin.concurrent.Volatile
@@ -68,6 +68,7 @@ fun mergeHomeCatalogSettingsJson(
 }
 
 class HomeCatalogSettingsSyncServiceWorkflow(
+    private val syncClientIdentityRef: Lazy<SyncClientIdentityWorkflow>,
     private val authRepository: AccountSession,
     homeCatalogSettingsRepositoryRef: Lazy<HomeCatalogSettingsRepositoryWorkflow>,
     profileRepositoryRef: Lazy<ProfileRepositoryWorkflow>,
@@ -162,7 +163,7 @@ class HomeCatalogSettingsSyncServiceWorkflow(
                 put("p_profile_id", token.profileId)
                 put("p_platform", HOME_CATALOG_SHARED_SYNC_PLATFORM)
                 put("p_settings_json", jsonElement)
-                putSyncOriginClientId()
+                putSyncOriginClientId(syncClientIdentityRef.value)
             }
             accountSync.pushHomeCatalogSettings(params)
             cachedSharedSettings = CachedSharedSettings(token = token, settingsJson = jsonElement)
@@ -240,5 +241,3 @@ class HomeCatalogSettingsSyncServiceWorkflow(
         return mergeHomeCatalogSettingsJson(remoteJson = remoteJson, localJson = localJson)
     }
 }
-
-val HomeCatalogSettingsSyncService: HomeCatalogSettingsSyncServiceWorkflow get() = com.nuvio.app.workflows.homeCatalogSettingsSyncService

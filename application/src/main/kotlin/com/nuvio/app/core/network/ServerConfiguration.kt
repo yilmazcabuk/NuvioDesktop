@@ -76,5 +76,3 @@ fun isPublicServerHost(url: String): Boolean {
     }
     return true
 }
-
-val ServerConfigurationRepository: ServerConfigurationRepositoryWorkflow get() = com.nuvio.app.workflows.serverConfigurationRepository

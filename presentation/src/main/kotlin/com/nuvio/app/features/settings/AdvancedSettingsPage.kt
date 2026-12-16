@@ -1,5 +1,7 @@
 package com.nuvio.app.features.settings
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.lazy.LazyListScope
@@ -7,53 +9,28 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.text.font.FontWeight
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.nuvio.app.controller.audio.ControllerSoundSettings
-import com.nuvio.app.controller.controllerInputEnabled
-import com.nuvio.app.isDesktop
+import com.nuvio.app.controller.ControllerInputSettings
+import com.nuvio.app.controller.audio.ControllerSoundSettingsWorkflow
 import com.nuvio.app.core.ui.DialogButton
-import com.nuvio.app.core.ui.DialogButtons
 import com.nuvio.app.core.ui.DialogButtonStyle
+import com.nuvio.app.core.ui.DialogButtons
 import com.nuvio.app.core.ui.DialogSurface
 import com.nuvio.app.core.ui.NuvioTokens
 import com.nuvio.app.core.ui.nuvio
-import com.nuvio.app.features.calendar.CalendarRepository
-import com.nuvio.app.features.profiles.ProfileRepository
-import com.nuvio.app.features.watchprogress.ContinueWatchingEnrichmentCache
-import com.nuvio.app.features.watchprogress.WatchProgressRepository
+import com.nuvio.app.features.calendar.CalendarRepositoryWorkflow
+import com.nuvio.app.features.profiles.ProfileRepositoryWorkflow
+import com.nuvio.app.features.watchprogress.ContinueWatchingEnrichmentCacheWorkflow
+import com.nuvio.app.features.watchprogress.WatchProgressRepositoryWorkflow
+import com.nuvio.app.isDesktop
 import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.action_cancel
-import nuvio.composeapp.generated.resources.settings_advanced_clear_cw_cache
-import nuvio.composeapp.generated.resources.settings_advanced_clear_cw_cache_done
-import nuvio.composeapp.generated.resources.settings_advanced_clear_cw_cache_subtitle
-import nuvio.composeapp.generated.resources.settings_advanced_discord_rich_presence
-import nuvio.composeapp.generated.resources.settings_advanced_discord_rich_presence_description
-import nuvio.composeapp.generated.resources.settings_advanced_opengl_renderer
-import nuvio.composeapp.generated.resources.settings_advanced_opengl_renderer_description
-import nuvio.composeapp.generated.resources.settings_advanced_opengl_renderer_external_description
-import nuvio.composeapp.generated.resources.settings_advanced_remember_last_profile
-import nuvio.composeapp.generated.resources.settings_advanced_remember_last_profile_description
-import nuvio.composeapp.generated.resources.settings_advanced_section_cache
-import nuvio.composeapp.generated.resources.settings_advanced_section_diagnostics
-import nuvio.composeapp.generated.resources.settings_advanced_section_discord
-import nuvio.composeapp.generated.resources.settings_advanced_section_controller
-import nuvio.composeapp.generated.resources.settings_advanced_section_startup
-import nuvio.composeapp.generated.resources.settings_advanced_section_windows_graphics
-import nuvio.composeapp.generated.resources.settings_advanced_controller_input
-import nuvio.composeapp.generated.resources.settings_advanced_controller_input_description
-import nuvio.composeapp.generated.resources.settings_advanced_controller_sounds
-import nuvio.composeapp.generated.resources.settings_advanced_controller_sounds_description
-import nuvio.composeapp.generated.resources.settings_advanced_sentry_reports
-import nuvio.composeapp.generated.resources.settings_advanced_sentry_reports_subtitle
-import nuvio.composeapp.generated.resources.settings_advanced_sentry_reports_subtitle_desktop
 import nuvio.composeapp.generated.resources.sentry_disable_dialog_subtitle
 import nuvio.composeapp.generated.resources.sentry_disable_dialog_subtitle_desktop
 import nuvio.composeapp.generated.resources.sentry_disable_dialog_title
@@ -70,9 +47,41 @@ import nuvio.composeapp.generated.resources.sentry_sent_body_desktop
 import nuvio.composeapp.generated.resources.sentry_sent_title
 import nuvio.composeapp.generated.resources.sentry_turn_off
 import nuvio.composeapp.generated.resources.sentry_turn_on
+import nuvio.composeapp.generated.resources.settings_advanced_clear_cw_cache
+import nuvio.composeapp.generated.resources.settings_advanced_clear_cw_cache_done
+import nuvio.composeapp.generated.resources.settings_advanced_clear_cw_cache_subtitle
+import nuvio.composeapp.generated.resources.settings_advanced_controller_input
+import nuvio.composeapp.generated.resources.settings_advanced_controller_input_description
+import nuvio.composeapp.generated.resources.settings_advanced_controller_sounds
+import nuvio.composeapp.generated.resources.settings_advanced_controller_sounds_description
+import nuvio.composeapp.generated.resources.settings_advanced_discord_rich_presence
+import nuvio.composeapp.generated.resources.settings_advanced_discord_rich_presence_description
+import nuvio.composeapp.generated.resources.settings_advanced_opengl_renderer
+import nuvio.composeapp.generated.resources.settings_advanced_opengl_renderer_description
+import nuvio.composeapp.generated.resources.settings_advanced_opengl_renderer_external_description
+import nuvio.composeapp.generated.resources.settings_advanced_remember_last_profile
+import nuvio.composeapp.generated.resources.settings_advanced_remember_last_profile_description
+import nuvio.composeapp.generated.resources.settings_advanced_section_cache
+import nuvio.composeapp.generated.resources.settings_advanced_section_controller
+import nuvio.composeapp.generated.resources.settings_advanced_section_diagnostics
+import nuvio.composeapp.generated.resources.settings_advanced_section_discord
+import nuvio.composeapp.generated.resources.settings_advanced_section_startup
+import nuvio.composeapp.generated.resources.settings_advanced_section_windows_graphics
+import nuvio.composeapp.generated.resources.settings_advanced_sentry_reports
+import nuvio.composeapp.generated.resources.settings_advanced_sentry_reports_subtitle
+import nuvio.composeapp.generated.resources.settings_advanced_sentry_reports_subtitle_desktop
 import org.jetbrains.compose.resources.stringResource
 
 internal fun LazyListScope.advancedSettingsContent(
+    calendarRepository: CalendarRepositoryWorkflow,
+    continueWatchingEnrichmentCache: ContinueWatchingEnrichmentCacheWorkflow,
+    controllerInput: ControllerInputSettings,
+    controllerSoundSettings: ControllerSoundSettingsWorkflow,
+    desktopRendererSettings: DesktopRendererSettingsWorkflow,
+    discordRichPresenceRepository: DiscordRichPresenceRepositoryWorkflow,
+    profileRepository: ProfileRepositoryWorkflow,
+    sentrySettingsRepository: SentrySettingsRepositoryWorkflow,
+    watchProgressRepository: WatchProgressRepositoryWorkflow,
     isTablet: Boolean,
     rememberLastProfileEnabled: Boolean,
 ) {
@@ -87,15 +96,15 @@ internal fun LazyListScope.advancedSettingsContent(
                     description = stringResource(Res.string.settings_advanced_remember_last_profile_description),
                     checked = rememberLastProfileEnabled,
                     isTablet = isTablet,
-                    onCheckedChange = ProfileRepository::setRememberLastProfileEnabled,
+                    onCheckedChange = profileRepository::setRememberLastProfileEnabled,
                 )
             }
         }
     }
-    if (DesktopRendererSettings.isSupported) {
+    if (desktopRendererSettings.isSupported) {
         item {
-            val externallyControlled = remember { DesktopRendererSettings.isExternallyControlled }
-            var useOpenGl by remember { mutableStateOf(DesktopRendererSettings.useOpenGl) }
+            val externallyControlled = remember { desktopRendererSettings.isExternallyControlled }
+            var useOpenGl by remember { mutableStateOf(desktopRendererSettings.useOpenGl) }
 
             SettingsSection(
                 title = stringResource(Res.string.settings_advanced_section_windows_graphics),
@@ -115,7 +124,7 @@ internal fun LazyListScope.advancedSettingsContent(
                         enabled = !externallyControlled,
                         isTablet = isTablet,
                         onCheckedChange = { enabled ->
-                            DesktopRendererSettings.setUseOpenGl(enabled)
+                            desktopRendererSettings.setUseOpenGl(enabled)
                             useOpenGl = enabled
                         },
                     )
@@ -123,11 +132,11 @@ internal fun LazyListScope.advancedSettingsContent(
             }
         }
     }
-    if (SentrySettingsRepository.isSupported) {
+    if (sentrySettingsRepository.isSupported) {
         item {
             val sentryEnabledFlow = remember {
-                SentrySettingsRepository.ensureLoaded()
-                SentrySettingsRepository.enabled
+                sentrySettingsRepository.ensureLoaded()
+                sentrySettingsRepository.enabled
             }
             val sentryEnabled by sentryEnabledFlow.collectAsStateWithLifecycle()
             var showSentryDialog by rememberSaveable { mutableStateOf(false) }
@@ -157,7 +166,7 @@ internal fun LazyListScope.advancedSettingsContent(
                 SentrySettingsDialog(
                     enabled = sentryEnabled,
                     onConfirm = {
-                        SentrySettingsRepository.setEnabled(!sentryEnabled)
+                        sentrySettingsRepository.setEnabled(!sentryEnabled)
                     },
                     onDismiss = {
                         showSentryDialog = false
@@ -166,11 +175,11 @@ internal fun LazyListScope.advancedSettingsContent(
             }
         }
     }
-    if (DiscordRichPresenceRepository.isSupported) {
+    if (discordRichPresenceRepository.isSupported) {
         item {
             val discordEnabledFlow = remember {
-                DiscordRichPresenceRepository.ensureLoaded()
-                DiscordRichPresenceRepository.enabled
+                discordRichPresenceRepository.ensureLoaded()
+                discordRichPresenceRepository.enabled
             }
             val discordEnabled by discordEnabledFlow.collectAsStateWithLifecycle()
 
@@ -184,17 +193,17 @@ internal fun LazyListScope.advancedSettingsContent(
                         description = stringResource(Res.string.settings_advanced_discord_rich_presence_description),
                         checked = discordEnabled,
                         isTablet = isTablet,
-                        onCheckedChange = DiscordRichPresenceRepository::setEnabled,
+                        onCheckedChange = discordRichPresenceRepository::setEnabled,
                     )
                 }
             }
         }
     }
-    if (ControllerSoundSettings.isSupported) {
+    if (controllerSoundSettings.isSupported) {
         item {
             val soundsEnabledFlow = remember {
-                ControllerSoundSettings.ensureLoaded()
-                ControllerSoundSettings.enabled
+                controllerSoundSettings.ensureLoaded()
+                controllerSoundSettings.enabled
             }
             val soundsEnabled by soundsEnabledFlow.collectAsStateWithLifecycle()
 
@@ -204,14 +213,14 @@ internal fun LazyListScope.advancedSettingsContent(
             ) {
                 SettingsGroup(isTablet = isTablet) {
                     if (isDesktop) {
-                        var inputEnabled by remember { mutableStateOf(controllerInputEnabled) }
+                        var inputEnabled by remember { mutableStateOf(controllerInput.enabled) }
                         SettingsSwitchRow(
                             title = stringResource(Res.string.settings_advanced_controller_input),
                             description = stringResource(Res.string.settings_advanced_controller_input_description),
                             checked = inputEnabled,
                             isTablet = isTablet,
                             onCheckedChange = {
-                                controllerInputEnabled = it
+                                controllerInput.enabled = it
                                 inputEnabled = it
                             },
                         )
@@ -221,7 +230,7 @@ internal fun LazyListScope.advancedSettingsContent(
                         description = stringResource(Res.string.settings_advanced_controller_sounds_description),
                         checked = soundsEnabled,
                         isTablet = isTablet,
-                        onCheckedChange = ControllerSoundSettings::setEnabled,
+                        onCheckedChange = controllerSoundSettings::setEnabled,
                     )
                 }
             }
@@ -245,14 +254,14 @@ internal fun LazyListScope.advancedSettingsContent(
                     isTablet = isTablet,
                     onClick = {
                         if (!cleared) {
-                            ContinueWatchingEnrichmentCache.clearAll(ProfileRepository.activeProfileId)
+                            continueWatchingEnrichmentCache.clearAll(profileRepository.activeProfileId)
                             cleared = true
                             scope.launch {
-                                CalendarRepository.expireAll()
+                                calendarRepository.expireAll()
                             }
                             scope.launch {
-                                WatchProgressRepository.clearLocalAndForceSnapshotRefreshFromServer(
-                                    ProfileRepository.activeProfileId,
+                                watchProgressRepository.clearLocalAndForceSnapshotRefreshFromServer(
+                                    profileRepository.activeProfileId,
                                 )
                             }
                         }

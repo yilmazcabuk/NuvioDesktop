@@ -1,7 +1,7 @@
 package com.nuvio.app.features.player.desktop
 
 import co.touchlab.kermit.Logger
-import com.nuvio.app.core.storage.appCache
+import com.nuvio.app.core.storage.ResourceCache
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -10,7 +10,9 @@ interface NativePlayerEventSink {
     fun onPlayerLog(prefix: String, level: Int, text: String)
 }
 
-object NativePlayerBridge {
+class NativePlayerBridge(
+    private val resourceCache: ResourceCache,
+) {
     private val windowsNativeRuntimeDependencyNames = listOf(
         "vcruntime140.dll",
         "vcruntime140_1.dll",
@@ -45,7 +47,6 @@ object NativePlayerBridge {
             failure,
         )
     }
-
 
     external fun create(
         hostViewPtr: Long,
@@ -185,7 +186,7 @@ object NativePlayerBridge {
             }
             .toMap()
         require(libraryName in resources) { "Missing native player resource: /native/$platformDir/$libraryName" }
-        val directory = appCache.installVersionedResources("native-player-bridge/$platformDir", resources).toFile()
+        val directory = resourceCache.installVersionedResources("native-player-bridge/$platformDir", resources).toFile()
         loadNativeRuntimeDependencies(platform, directory)
         System.load(directory.resolve(libraryName).absolutePath)
         nativeLibraryDirectory = directory
@@ -285,7 +286,7 @@ object NativePlayerBridge {
                 "/composeResources/nuvio.composeapp.generated.resources/font/jetbrains_sans_bold.ttf",
             ),
         )
-        val root = appCache.installVersionedFiles("player-ui", files).toFile()
+        val root = resourceCache.installVersionedFiles("player-ui", files).toFile()
         return ControlsPageAssets(
             url = root.resolve("controls.html").toURI().toASCIIString(),
         )
@@ -330,6 +331,6 @@ object NativePlayerBridge {
     )
 }
 
-fun preloadNativePlayerBridgeAsync() {
-    runCatching { NativePlayerBridge.preloadAsync() }
+fun preloadNativePlayerBridgeAsync(nativePlayerBridge: NativePlayerBridge) {
+    runCatching { nativePlayerBridge.preloadAsync() }
 }

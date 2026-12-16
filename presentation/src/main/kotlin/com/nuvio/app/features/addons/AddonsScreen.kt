@@ -1,5 +1,7 @@
 package com.nuvio.app.features.addons
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,12 +25,10 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -40,10 +40,9 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.nuvio.app.core.ui.SolarIcons
 import com.nuvio.app.core.build.AppFeaturePolicy
-import com.nuvio.app.core.ui.NuvioAsyncImage as AsyncImage
 import com.nuvio.app.core.ui.LocalNuvioReorderSession
+import com.nuvio.app.core.ui.NuvioAsyncImage as AsyncImage
 import com.nuvio.app.core.ui.NuvioDragHandle
 import com.nuvio.app.core.ui.NuvioIconActionButton
 import com.nuvio.app.core.ui.NuvioInfoBadge
@@ -55,11 +54,12 @@ import com.nuvio.app.core.ui.NuvioScreenHeader
 import com.nuvio.app.core.ui.NuvioSectionLabel
 import com.nuvio.app.core.ui.NuvioStatusModal
 import com.nuvio.app.core.ui.NuvioSurfaceCard
+import com.nuvio.app.core.ui.SolarIcons
 import com.nuvio.app.core.ui.nuvio
-import kotlinx.coroutines.launch
-import nuvio.composeapp.generated.resources.*
 import com.nuvio.app.features.usenet.UsenetNoticeDialog
 import com.nuvio.app.features.usenet.UsenetSourceConfiguration
+import kotlinx.coroutines.launch
+import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
 import sh.calvin.reorderable.ReorderableCollectionItemScope
 
@@ -69,10 +69,11 @@ fun AddonsScreen(
     title: String? = null,
     onBack: (() -> Unit)? = null,
 ) {
+    val screenGraph = com.nuvio.app.LocalGraph.current
     val rows = rememberAddonListRows()
     NuvioScreen(
         modifier = modifier,
-        onReorder = ::moveAddonListRow,
+        onReorder = { from, to -> moveAddonListRow(screenGraph.addonRepository, screenGraph.usenetRepository, from, to) },
     ) {
         stickyHeader {
             NuvioScreenHeader(
@@ -221,7 +222,6 @@ private fun AddonsPageHeader(
         )
     }
 }
-
 
 @Composable
 private fun LazyItemScope.AddonListRowItem(row: AddonListRow) {
@@ -528,6 +528,7 @@ private fun InstalledAddonCard(
     modifier: Modifier = Modifier,
     compact: Boolean = false,
 ) {
+    val screenGraph = com.nuvio.app.LocalGraph.current
     val manifest = addon.manifest
 
     NuvioSurfaceCard(modifier = modifier) {
@@ -543,7 +544,7 @@ private fun InstalledAddonCard(
             Spacer(modifier = Modifier.width(16.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = addon.displayTitle,
+                    text = addon.displayTitle(screenGraph.ports.messages),
                     style = MaterialTheme.typography.headlineLarge,
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 2,

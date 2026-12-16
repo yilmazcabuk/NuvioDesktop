@@ -1,5 +1,7 @@
 package com.nuvio.app.features.watching.domain
 
+import com.nuvio.app.TestRemoteServices
+import com.nuvio.app.WindowsAdapters
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -8,6 +10,8 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class SeriesContinuityTest {
+    private val testApp by lazy { WindowsAdapters(::TestRemoteServices) }
+
     private val show = WatchingContentRef(type = "series", id = "show")
     private val episodes = listOf(
         WatchingReleasedEpisode(videoId = "ep1", seasonNumber = 1, episodeNumber = 1, title = "Episode 1", releasedDate = "2026-03-01"),
@@ -25,6 +29,7 @@ class SeriesContinuityTest {
     @Test
     fun decideSeriesPrimaryAction_restarts_completed_series_from_first_episode() {
         val action = decideSeriesPrimaryAction(
+            testApp.graph.ports.messages,
             content = show,
             episodes = episodes,
             progressRecords = listOf(
@@ -52,6 +57,7 @@ class SeriesContinuityTest {
     @Test
     fun decideSeriesPrimaryAction_has_no_next_up_after_final_episode() {
         val action = decideSeriesPrimaryAction(
+            testApp.graph.ports.messages,
             content = show,
             episodes = episodes,
             progressRecords = emptyList(),
@@ -67,6 +73,7 @@ class SeriesContinuityTest {
     @Test
     fun decideSeriesPrimaryAction_does_not_rewatch_unavailable_episodes() {
         val action = decideSeriesPrimaryAction(
+            testApp.graph.ports.messages,
             content = show,
             episodes = episodes.map { it.copy(available = false, releasedDate = null) },
             progressRecords = emptyList(),
@@ -207,6 +214,7 @@ class SeriesContinuityTest {
     @Test
     fun decideSeriesPrimaryAction_prefers_up_next_when_completed_is_newer_than_resume() {
         val action = decideSeriesPrimaryAction(
+            testApp.graph.ports.messages,
             content = show,
             episodes = episodes,
             progressRecords = listOf(
@@ -240,6 +248,7 @@ class SeriesContinuityTest {
     @Test
     fun decideSeriesPrimaryAction_prefers_resume_when_resume_is_newer_than_completed() {
         val action = decideSeriesPrimaryAction(
+            testApp.graph.ports.messages,
             content = show,
             episodes = episodes,
             progressRecords = listOf(
@@ -279,6 +288,7 @@ class SeriesContinuityTest {
             WatchingReleasedEpisode(videoId = "ep3", seasonNumber = 2, episodeNumber = 1, title = "S2 Premiere", releasedDate = "2026-03-01"),
         )
         val action = decideSeriesPrimaryAction(
+            testApp.graph.ports.messages,
             content = show,
             episodes = episodesWithSpecials,
             progressRecords = emptyList(),
@@ -381,6 +391,7 @@ class SeriesContinuityTest {
             WatchingReleasedEpisode(videoId = "sp2", seasonNumber = 0, episodeNumber = 2, title = "Special 2", releasedDate = "2026-01-15"),
         )
         val action = decideSeriesPrimaryAction(
+            testApp.graph.ports.messages,
             content = show,
             episodes = specialsOnly,
             progressRecords = emptyList(),
@@ -402,6 +413,7 @@ class SeriesContinuityTest {
             WatchingReleasedEpisode(videoId = "ep5", seasonNumber = 2, episodeNumber = 2, title = "S2E2", releasedDate = "2026-03-08"),
         )
         val action = decideSeriesPrimaryAction(
+            testApp.graph.ports.messages,
             content = show,
             episodes = twoSeasons,
             progressRecords = listOf(

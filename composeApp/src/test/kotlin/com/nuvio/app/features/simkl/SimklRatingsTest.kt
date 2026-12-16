@@ -1,24 +1,26 @@
 package com.nuvio.app.features.simkl
 
-import com.nuvio.app.workflows
-
+import com.nuvio.app.TestRemoteServices
+import com.nuvio.app.WindowsAdapters
 import com.nuvio.app.features.tracking.TrackingCatalogReference
 import com.nuvio.app.features.tracking.TrackingEpisode
 import com.nuvio.app.features.tracking.TrackingExternalIds
 import com.nuvio.app.features.tracking.TrackingMediaKind
 import com.nuvio.app.features.tracking.TrackingMediaReference
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 
 class SimklRatingsTest {
+    private val testApp by lazy { WindowsAdapters(::TestRemoteServices) }
+
     @Test
     fun `rating body puts each kind in its own bucket`() {
         val movie = body(buildSimklRatingBody(movie(), entry = null, rating = 8))
@@ -46,20 +48,20 @@ class SimklRatingsTest {
             ),
         )
 
-        assertEquals(6, snapshot.ratingEntry(movie())?.userRating)
-        assertNull(snapshot.ratingEntry(movie().copy(kind = TrackingMediaKind.SHOW, catalog = null)))
+        assertEquals(6, snapshot.ratingEntry(testApp.graph.trackingSettingsRepository, movie())?.userRating)
+        assertNull(snapshot.ratingEntry(testApp.graph.trackingSettingsRepository, movie().copy(kind = TrackingMediaKind.SHOW, catalog = null)))
 
-        val updated = snapshot.withRating(movie(), rating = 9, ratedAt = "2026-11-06T10:00:00Z")
-        assertEquals(9, updated?.ratingEntry(movie())?.userRating)
-        assertEquals("2026-11-06T10:00:00Z", updated?.ratingEntry(movie())?.userRatedAt)
-        assertNull(updated?.withRating(movie(), rating = null, ratedAt = "x")?.ratingEntry(movie())?.userRating)
-        assertNull(SimklSyncSnapshot().withRating(movie(), rating = 9, ratedAt = null))
+        val updated = snapshot.withRating(testApp.graph.trackingSettingsRepository, movie(), rating = 9, ratedAt = "2026-11-06T10:00:00Z")
+        assertEquals(9, updated?.ratingEntry(testApp.graph.trackingSettingsRepository, movie())?.userRating)
+        assertEquals("2026-11-06T10:00:00Z", updated?.ratingEntry(testApp.graph.trackingSettingsRepository, movie())?.userRatedAt)
+        assertNull(updated?.withRating(testApp.graph.trackingSettingsRepository, movie(), rating = null, ratedAt = "x")?.ratingEntry(testApp.graph.trackingSettingsRepository, movie())?.userRating)
+        assertNull(SimklSyncSnapshot().withRating(testApp.graph.trackingSettingsRepository, movie(), rating = 9, ratedAt = null))
     }
 
     @Test
     fun `episodes are left to other trackers`() {
-        assertFalse(workflows.simklRatings.supports(movie().copy(episode = TrackingEpisode(season = 1, number = 1))))
-        assertTrue(workflows.simklRatings.supports(movie()))
+        assertFalse(testApp.graph.simklRatings.supports(movie().copy(episode = TrackingEpisode(season = 1, number = 1))))
+        assertTrue(testApp.graph.simklRatings.supports(movie()))
     }
 
     @Test

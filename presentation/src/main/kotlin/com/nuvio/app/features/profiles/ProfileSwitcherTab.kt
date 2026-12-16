@@ -1,5 +1,7 @@
 package com.nuvio.app.features.profiles
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -29,12 +31,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -52,8 +52,8 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.key.utf16CodePoint
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -66,25 +66,25 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.nuvio.app.core.ui.SolarIcons
 import com.nuvio.app.controller.ControllerFocusEngine
 import com.nuvio.app.controller.ControllerFocusZone
 import com.nuvio.app.controller.ControllerManager
 import com.nuvio.app.controller.RegisterControllerHandler
 import com.nuvio.app.controller.controllerFocusable
-import com.nuvio.app.core.ui.NuvioDesktopAnimation
 import com.nuvio.app.core.ui.NuvioAsyncImage as AsyncImage
+import com.nuvio.app.core.ui.NuvioDesktopAnimation
 import com.nuvio.app.core.ui.NuvioTokens
+import com.nuvio.app.core.ui.SolarIcons
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.core.ui.platformTouchScroll
 import dev.chrisbanes.haze.HazeState
+import kotlin.math.max
+import kotlin.math.min
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.*
-import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.resources.getString
-import kotlin.math.max
-import kotlin.math.min
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun ProfileSwitcherTab(
@@ -787,6 +787,7 @@ fun ActiveProfileMiniAvatar(
     selected: Boolean,
     size: Int = 24,
 ) {
+    val screenGraph = com.nuvio.app.LocalGraph.current
     val tokens = MaterialTheme.nuvio
     if (profile == null) {
         Icon(
@@ -802,7 +803,7 @@ fun ActiveProfileMiniAvatar(
         profile.avatarId?.let { id -> avatars.find { it.id == id } }
     }
     val avatarImageUrl = remember(profile.avatarUrl, avatarItem) {
-        profileAvatarImageUrl(profile, avatarItem)
+        profileAvatarImageUrl(screenGraph.serverConfigurationRepository, profile, avatarItem)
     }
 
     val borderColor = if (selected) {

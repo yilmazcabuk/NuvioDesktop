@@ -64,6 +64,7 @@ internal fun LibrarySavedControls(
     onSortSelected: (LibrarySortOption) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val screenGraph = com.nuvio.app.LocalGraph.current
     val sortOptions = availableLibrarySortOptions(sourceMode)
     val allTypesLabel = stringResource(Res.string.library_filter_all_types)
     val allLabel = stringResource(Res.string.library_type_all)
@@ -101,7 +102,7 @@ internal fun LibrarySavedControls(
                         verticalProjection.availableTypes.map { type ->
                             NuvioDropdownOption(
                                 key = type,
-                                label = "${localizedMediaTypeLabel(type)} (${verticalProjection.typeCounts[type] ?: 0})",
+                                label = "${localizedMediaTypeLabel(screenGraph.ports.messages, type)} (${verticalProjection.typeCounts[type] ?: 0})",
                             )
                         },
                     )
@@ -109,7 +110,7 @@ internal fun LibrarySavedControls(
                 NuvioDropdownChip(
                     title = stringResource(Res.string.library_filter_type),
                     label = verticalProjection.selectedType
-                        ?.let(::localizedMediaTypeLabel)
+                        ?.let({ localizedMediaTypeLabel(screenGraph.ports.messages, it) })
                         ?: allTypesLabel,
                     selectedKey = verticalProjection.selectedType.orEmpty(),
                     options = typeOptions,

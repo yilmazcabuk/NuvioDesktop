@@ -3,17 +3,18 @@ package com.nuvio.app.features.settings
 import com.nuvio.app.features.servers.ServerConnection
 import com.nuvio.app.features.servers.ServerException
 import com.nuvio.app.features.servers.ServerFailure
-import com.nuvio.app.features.servers.ServerRepository
-import com.nuvio.app.features.servers.ServerStorage
+import com.nuvio.app.features.servers.ServerRepositoryWorkflow
+import com.nuvio.app.features.servers.ServerStore
 import com.nuvio.app.features.servers.serverFailure
 import com.nuvio.app.features.servers.silo.SiloCode
 import com.nuvio.app.features.servers.silo.SiloCodeEnd
 import com.nuvio.app.features.servers.silo.SiloCodeStatus
-import com.nuvio.app.features.servers.silo.SiloProfile
 import com.nuvio.app.features.servers.silo.SiloMediaServer
+import com.nuvio.app.features.servers.silo.SiloProfile
 import com.nuvio.app.features.servers.silo.SiloServer
 import com.nuvio.app.features.servers.silo.SiloSignInProblem
 import com.nuvio.app.features.servers.silo.SiloTokens
+import kotlin.time.Clock
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -28,7 +29,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import kotlin.time.Clock
 
 enum class SiloSignInStep { ADDRESS, FINDING, CODE, PASSWORD, SIGNING_IN, PROFILES, PIN, FAILED }
 
@@ -52,12 +52,14 @@ data class SiloSignInState(
  * password, then a Silo profile.
  */
 class SiloSignInFlow(
+    private val serverRepositoryRef: Lazy<ServerRepositoryWorkflow>,
+    private val serverStore: ServerStore,
     private val provider: SiloMediaServer,
     private val scope: CoroutineScope,
     private val onConnected: (ServerConnection) -> Unit,
     private val cleanup: CoroutineScope = CleanupScope,
     private val clock: () -> Long = { Clock.System.now().toEpochMilliseconds() },
-    private val pending: PendingSiloCode = PendingSiloCode(),
+    private val pending: PendingSiloCode = PendingSiloCode(serverStore),
 ) {
     private val mutableState = MutableStateFlow(SiloSignInState())
     val state: StateFlow<SiloSignInState> = mutableState.asStateFlow()
@@ -324,7 +326,7 @@ class SiloSignInFlow(
         val signedIn = tokens ?: return
         mutableState.update { it.copy(step = SiloSignInStep.SIGNING_IN, busy = true, error = null) }
         val connection = try {
-            ServerRepository.connect(provider) { provider.signIn(server, signedIn, profile, profileToken, state.profiles.size) }
+            serverRepositoryRef.value.connect(provider) { provider.signIn(server, signedIn, profile, profileToken, state.profiles.size) }
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {
@@ -386,11 +388,13 @@ class SiloSignInFlow(
 private val CleanupScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
 /** A code still waiting for approval, kept so it survives the app being closed while the browser is open. */
-open class PendingSiloCode {
+open class PendingSiloCode(
+    private val serverStore: ServerStore,
+) {
     class Saved(val address: String, val code: SiloCode)
 
     open fun load(): Saved? = runCatching {
-        ServerStorage.read(KEY)?.let { json.decodeFromString(Wire.serializer(), it) }?.let { wire ->
+        serverStore.read(KEY)?.let { json.decodeFromString(Wire.serializer(), it) }?.let { wire ->
             Saved(
                 address = wire.address,
                 code = SiloCode(
@@ -417,11 +421,11 @@ open class PendingSiloCode {
             serverExpiresAt = code.serverExpiresAt,
             pollEveryMs = code.pollEveryMs,
         )
-        runCatching { ServerStorage.write(KEY, json.encodeToString(Wire.serializer(), wire)) }
+        runCatching { serverStore.write(KEY, json.encodeToString(Wire.serializer(), wire)) }
     }
 
     open fun clear() {
-        runCatching { ServerStorage.write(KEY, null) }
+        runCatching { serverStore.write(KEY, null) }
     }
 
     @Serializable

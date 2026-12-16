@@ -1,5 +1,7 @@
 package com.nuvio.app.core.ui
 
+import com.nuvio.app.setWindowContent
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
@@ -31,7 +33,7 @@ class PosterZoomActionOverlayTest {
     @Test
     fun wideRowCardIsLiftedWithoutStretching() {
         var anchor by mutableStateOf<PosterZoomAnchor?>(null)
-        compose.setContent {
+        compose.setWindowContent() {
             Box(Modifier.size(900.dp, 600.dp).testTag("root")) {
                 Box(
                     modifier = Modifier

@@ -1,8 +1,10 @@
 package com.nuvio.app.features.simkl
 
 import com.nuvio.app.features.tracking.TrackingExternalIds
+import com.nuvio.app.features.tracking.TrackingSettingsRepositoryWorkflow
 
 fun SimklSyncSnapshot.applyScrobbleResult(
+    trackingSettingsRepository: TrackingSettingsRepositoryWorkflow,
     result: SimklScrobbleResult,
     committedAtEpochMs: Long,
 ): SimklSyncSnapshot {
@@ -17,7 +19,7 @@ fun SimklSyncSnapshot.applyScrobbleResult(
                 ?.takeIf { value -> parseSimklUtcEpochMs(value) != null }
                 ?: localCommittedAt,
         )
-    }.reconcileWatchedPlayback()
+    }.reconcileWatchedPlayback(trackingSettingsRepository)
 }
 
 private fun SimklSyncSnapshot.withPausedScrobble(

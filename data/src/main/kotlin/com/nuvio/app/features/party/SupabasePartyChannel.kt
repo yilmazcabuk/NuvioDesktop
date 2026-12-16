@@ -14,6 +14,7 @@ import kotlinx.coroutines.yield
 import kotlinx.serialization.json.JsonObject
 
 class SupabasePartyChannel(
+    private val supabaseProviderRef: Lazy<SupabaseProvider>,
     private val partyId: String,
     private val memberId: String,
     private val events: List<String>,
@@ -30,7 +31,7 @@ class SupabasePartyChannel(
         onConnected: (Boolean) -> Unit,
         onPresence: ((joins: Map<String, JsonElement>, leaves: Map<String, JsonElement>) -> Unit)?,
     ) {
-        val created = SupabaseProvider.client.channel("watch-party:$partyId") {
+        val created = supabaseProviderRef.value.client.channel("watch-party:$partyId") {
             isPrivate = true
             broadcast {
                 receiveOwnBroadcasts = false
@@ -80,7 +81,7 @@ class SupabasePartyChannel(
         jobs = emptyList()
         val current = channel ?: return
         channel = null
-        runCatching { SupabaseProvider.client.realtime.removeChannel(current) }
+        runCatching { supabaseProviderRef.value.client.realtime.removeChannel(current) }
     }
 
 }

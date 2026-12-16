@@ -19,8 +19,10 @@ import io.github.jan.supabase.postgrest.rpc
 import io.github.jan.supabase.storage.storage
 import kotlin.time.Duration.Companion.days
 
-object SupabaseAccountSync : AccountSync {
-    private val client get() = SupabaseProvider.client
+class SupabaseAccountSync(
+    private val supabaseProviderRef: Lazy<SupabaseProvider>,
+) : AccountSync {
+    private val client get() = supabaseProviderRef.value.client
 
     override suspend fun addons(profileId: Int): List<AddonRow> =
         client.postgrest

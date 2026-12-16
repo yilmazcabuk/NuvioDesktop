@@ -2,7 +2,6 @@ package com.nuvio.app.features.mdblist
 
 import co.touchlab.kermit.Logger
 import com.nuvio.app.features.addons.AddonHttp
-import com.nuvio.app.features.addons.httpGetText
 import com.nuvio.app.features.tmdb.TmdbServiceWorkflow
 import com.nuvio.app.features.tmdb.TmdbSettingsRepositoryWorkflow
 import com.nuvio.app.features.tmdb.buildTmdbUrl
@@ -10,7 +9,7 @@ import com.nuvio.app.features.tracking.TrackingMediaKind
 import com.nuvio.app.features.tracking.TrackingMediaReference
 import com.nuvio.app.features.tracking.parseTrackingExternalIds
 import com.nuvio.app.features.trakt.EpisodeMappingEntry
-import com.nuvio.app.features.trakt.TraktEpisodeMappingService
+import com.nuvio.app.features.trakt.TraktEpisodeMappingServiceWorkflow
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -40,11 +39,13 @@ import kotlinx.serialization.json.Json
  * two-parters do not shift every later season.
  */
 class MdbListEpisodeMappingService internal constructor(
+    private val tmdbMdbListEpisodesRef: Lazy<TmdbMdbListEpisodesWorkflow>,
+    private val traktEpisodeMappingServiceRef: Lazy<TraktEpisodeMappingServiceWorkflow>,
     private val coroutineScope: CoroutineScope,
     private val addonEpisodes: suspend (contentId: String) -> List<EpisodeMappingEntry> = { contentId ->
-        TraktEpisodeMappingService.getAddonEpisodes(contentId, "series")
+        traktEpisodeMappingServiceRef.value.getAddonEpisodes(contentId, "series")
     },
-    private val tmdb: MdbListTmdbEpisodes = TmdbMdbListEpisodes,
+    private val tmdb: MdbListTmdbEpisodes = tmdbMdbListEpisodesRef.value,
 ) {
     private val log = Logger.withTag("MdbListEpMap")
     private val mutableResolved = MutableStateFlow<Map<String, MdbListEpisodeMapping>>(emptyMap())
@@ -303,5 +304,3 @@ private data class TmdbEpisodeDto(
     val name: String? = null,
     @SerialName("episode_number") val episodeNumber: Int? = null,
 )
-
-val TmdbMdbListEpisodes: TmdbMdbListEpisodesWorkflow get() = com.nuvio.app.workflows.tmdbMdbListEpisodes

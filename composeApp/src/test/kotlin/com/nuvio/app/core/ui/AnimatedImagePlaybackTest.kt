@@ -1,5 +1,7 @@
 package com.nuvio.app.core.ui
 
+import com.nuvio.app.setWindowContent
+
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.getValue
@@ -42,7 +44,7 @@ class AnimatedImagePlaybackTest {
 
     @Test
     fun animatedGifPlaysWhenAlwaysIsRequested() = withServer(Asset("/badge.gif", "image/gif", LOOPING_GIF)) { server ->
-        compose.setContent {
+        compose.setWindowContent() {
             NuvioAsyncImage(
                 model = server.url("/badge.gif?v=2"),
                 contentDescription = null,
@@ -60,7 +62,7 @@ class AnimatedImagePlaybackTest {
 
     @Test
     fun animatedWebpPlaysWhenAlwaysIsRequested() = withServer(Asset("/art.webp", "image/webp", ANIMATED_WEBP)) { server ->
-        compose.setContent {
+        compose.setWindowContent() {
             NuvioAsyncImage(
                 model = server.url("/art.webp"),
                 contentDescription = null,
@@ -77,7 +79,7 @@ class AnimatedImagePlaybackTest {
 
     @Test
     fun oneShotGifStopsOnItsLastFrame() = withServer(Asset("/once.gif", "image/gif", ONE_SHOT_GIF)) { server ->
-        compose.setContent {
+        compose.setWindowContent() {
             NuvioAsyncImage(
                 model = server.url("/once.gif"),
                 contentDescription = null,
@@ -100,7 +102,7 @@ class AnimatedImagePlaybackTest {
 
     @Test
     fun gifStaysOnItsFirstFrameWhenAnimationIsOff() = withServer(Asset("/badge.gif", "image/gif", LOOPING_GIF)) { server ->
-        compose.setContent {
+        compose.setWindowContent() {
             NuvioAsyncImage(
                 model = server.url("/badge.gif"),
                 contentDescription = null,
@@ -117,7 +119,7 @@ class AnimatedImagePlaybackTest {
 
     @Test
     fun onHoverPlaysOnlyWhileTheImageIsHovered() = withServer(Asset("/art.gif", "image/gif", LOOPING_GIF)) { server ->
-        compose.setContent {
+        compose.setWindowContent() {
             NuvioAsyncImage(
                 model = server.url("/art.gif"),
                 contentDescription = null,
@@ -150,7 +152,7 @@ class AnimatedImagePlaybackTest {
     @Test
     fun staticWebpIsLeftToTheDefaultDecoder() = withServer(Asset("/poster.webp", "image/webp", staticWebp())) { server ->
         val decoded = AtomicReference<Image?>()
-        compose.setContent {
+        compose.setWindowContent() {
             NuvioAsyncImage(
                 model = server.url("/poster.webp"),
                 contentDescription = null,
@@ -196,7 +198,7 @@ class AnimatedImagePlaybackTest {
         val assets = (0 until count).map { Asset("/g$it.gif", "image/gif", distinctGif(it)) }.toTypedArray()
         withServer(*assets) { server ->
             var hidden by mutableStateOf(emptySet<Int>())
-            compose.setContent {
+            compose.setWindowContent() {
                 val loader = gifLoader()
                 Column {
                     for (i in 0 until count) {

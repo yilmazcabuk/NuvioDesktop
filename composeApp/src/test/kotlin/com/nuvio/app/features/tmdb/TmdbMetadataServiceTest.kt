@@ -1,5 +1,7 @@
 package com.nuvio.app.features.tmdb
 
+import com.nuvio.app.TestRemoteServices
+import com.nuvio.app.WindowsAdapters
 import com.nuvio.app.features.details.MetaCompany
 import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.details.MetaPerson
@@ -12,6 +14,8 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class TmdbMetadataServiceTest {
+    private val testApp by lazy { WindowsAdapters(::TestRemoteServices) }
+
     @Test
     fun `buildStandaloneMeta maps tmdb enrichment without addon meta`() {
         val enrichment = TmdbEnrichment(
@@ -35,7 +39,7 @@ class TmdbMetadataServiceTest {
             networks = emptyList(),
         )
 
-        val result = TmdbMetadataService.buildStandaloneMeta(
+        val result = testApp.graph.tmdbMetadataService.buildStandaloneMeta(
             type = "movie",
             id = "tmdb:123",
             tmdbId = 123,
@@ -100,7 +104,7 @@ class TmdbMetadataServiceTest {
             ),
         )
 
-        val result = TmdbMetadataService.applyEnrichment(
+        val result = testApp.graph.tmdbMetadataService.applyEnrichment(
             meta = base,
             enrichment = enrichment,
             episodeMap = episodes,
@@ -148,7 +152,7 @@ class TmdbMetadataServiceTest {
             ),
         )
 
-        val result = TmdbMetadataService.applyEnrichment(
+        val result = testApp.graph.tmdbMetadataService.applyEnrichment(
             meta = base,
             enrichment = null,
             episodeMap = episodes,
@@ -189,7 +193,7 @@ class TmdbMetadataServiceTest {
             networks = emptyList(),
         )
 
-        val result = TmdbMetadataService.applyEnrichment(
+        val result = testApp.graph.tmdbMetadataService.applyEnrichment(
             meta = base,
             enrichment = enrichment,
             episodeMap = emptyMap(),
@@ -219,7 +223,7 @@ class TmdbMetadataServiceTest {
             trailers = listOf(addonYouTube, addonDirect),
         )
 
-        val result = TmdbMetadataService.applyEnrichment(
+        val result = testApp.graph.tmdbMetadataService.applyEnrichment(
             meta = base,
             enrichment = TmdbEnrichment(
                 localizedTitle = null,
@@ -284,7 +288,7 @@ class TmdbMetadataServiceTest {
             networks = emptyList(),
         )
 
-        val result = TmdbMetadataService.applyEnrichment(
+        val result = testApp.graph.tmdbMetadataService.applyEnrichment(
             meta = base,
             enrichment = enrichment,
             episodeMap = emptyMap(),

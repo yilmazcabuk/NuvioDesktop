@@ -11,7 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.core.ui.NuvioTokens
-import com.nuvio.app.features.notifications.EpisodeReleaseNotificationsRepository
+import com.nuvio.app.features.notifications.EpisodeReleaseNotificationsRepositoryWorkflow
 import com.nuvio.app.features.notifications.EpisodeReleaseNotificationsUiState
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.settings_notifications_episode_release_alerts
@@ -21,6 +21,7 @@ import nuvio.composeapp.generated.resources.settings_notifications_section_alert
 import org.jetbrains.compose.resources.stringResource
 
 internal fun LazyListScope.notificationsSettingsContent(
+    episodeReleaseNotificationsRepository: EpisodeReleaseNotificationsRepositoryWorkflow,
     isTablet: Boolean,
     uiState: EpisodeReleaseNotificationsUiState,
 ) {
@@ -36,7 +37,7 @@ internal fun LazyListScope.notificationsSettingsContent(
                     checked = uiState.isEnabled,
                     enabled = !uiState.isLoading,
                     isTablet = isTablet,
-                    onCheckedChange = EpisodeReleaseNotificationsRepository::setEnabled,
+                    onCheckedChange = episodeReleaseNotificationsRepository::setEnabled,
                 )
             }
             NotificationWarnings(uiState = uiState)

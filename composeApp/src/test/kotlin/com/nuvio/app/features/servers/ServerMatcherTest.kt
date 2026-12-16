@@ -1,30 +1,34 @@
 package com.nuvio.app.features.servers
 
+import com.nuvio.app.TestRemoteServices
+import com.nuvio.app.WindowsAdapters
 import com.nuvio.app.features.tracking.TrackingExternalIds
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.withContext
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 
 class ServerMatcherTest {
+    private val testApp by lazy { WindowsAdapters(::TestRemoteServices) }
+
     @AfterTest
     fun tearDown() {
-        removeFakeServer()
-        ServerMatcher.shared.clear()
+        testApp.removeFakeServer()
+        testApp.graph.serverMatcher.clear()
     }
 
     @Test
     fun buildsRequestsFromCatalogIds() {
-        val movie = ServerMatcher.shared.request("movie", "tt0111161", null, null)!!
+        val movie = testApp.graph.serverMatcher.request("movie", "tt0111161", null, null)!!
         assertEquals(ServerMediaKind.MOVIE, movie.kind)
         assertEquals("tt0111161", movie.ids.imdb)
 
-        val episode = ServerMatcher.shared.request("series", "tmdb:1399:2:5", null, null)!!
+        val episode = testApp.graph.serverMatcher.request("series", "tmdb:1399:2:5", null, null)!!
         assertEquals(1399L, episode.ids.tmdb)
         assertEquals("tmdb:1399", episode.parentId)
         assertEquals(2, episode.season)
@@ -33,9 +37,9 @@ class ServerMatcherTest {
 
     @Test
     fun acceptsEveryCatalogIdNamespace() {
-        assertEquals(123L, ServerMatcher.shared.request("movie", "kitsu:123", null, null)!!.ids.kitsu)
-        assertNull(ServerMatcher.shared.request("series", "kitsu:123:5", null, null))
-        val episode = ServerMatcher.shared.request("series", "kitsu:123:5", 1, 5)!!
+        assertEquals(123L, testApp.graph.serverMatcher.request("movie", "kitsu:123", null, null)!!.ids.kitsu)
+        assertNull(testApp.graph.serverMatcher.request("series", "kitsu:123:5", null, null))
+        val episode = testApp.graph.serverMatcher.request("series", "kitsu:123:5", 1, 5)!!
         assertEquals(1, episode.season)
         assertEquals(5, episode.episode)
         val index = LibraryIndex(listOf(ServerIndexEntry("a", TrackingExternalIds(kitsu = 123, anilist = 9))))
@@ -45,9 +49,9 @@ class ServerMatcherTest {
 
     @Test
     fun skipsRequestsWithoutExactIds() {
-        assertNull(ServerMatcher.shared.request("movie", "someaddon:123", null, null))
-        assertNull(ServerMatcher.shared.request("movie", ServerItemRef("c1", "x").encode(), null, null))
-        assertNull(ServerMatcher.shared.request("channel", "tt0111161", null, null))
+        assertNull(testApp.graph.serverMatcher.request("movie", "someaddon:123", null, null))
+        assertNull(testApp.graph.serverMatcher.request("movie", ServerItemRef("c1", "x").encode(), null, null))
+        assertNull(testApp.graph.serverMatcher.request("channel", "tt0111161", null, null))
     }
 
     @Test
@@ -77,11 +81,11 @@ class ServerMatcherTest {
             indexedIds["42"] = TrackingExternalIds(imdb = "tt0111161")
             indexedIds["43"] = TrackingExternalIds(imdb = "tt0068646")
         }
-        val connection = installFakeServer(provider)
-        val request = ServerMatcher.shared.request("movie", "tt0111161", null, null)!!
+        val connection = testApp.installFakeServer(provider)
+        val request = testApp.graph.serverMatcher.request("movie", "tt0111161", null, null)!!
 
-        assertTrue(ServerMatcher.shared.supports(connection, ServerMediaKind.MOVIE))
-        assertEquals(listOf(ServerItemRef(connection.id, "42")), ServerMatcher.shared.match(connection, request, forceRefresh = false))
+        assertTrue(testApp.graph.serverMatcher.supports(connection, ServerMediaKind.MOVIE))
+        assertEquals(listOf(ServerItemRef(connection.id, "42")), testApp.graph.serverMatcher.match(connection, request, forceRefresh = false))
     } }
 
     @Test
@@ -90,24 +94,24 @@ class ServerMatcherTest {
             indexedIds[FakeServerProvider.SHOW_ID] = TrackingExternalIds(imdb = "tt0944947")
             episodes[1 to 1] = ServerEpisode("901", "2011-04-17")
         }
-        val connection = installFakeServer(provider)
+        val connection = testApp.installFakeServer(provider)
 
-        val hit = ServerMatcher.shared.request("series", "tt0944947:1:1", 1, 1)!!
-        assertEquals(listOf(ServerItemRef(connection.id, "901")), ServerMatcher.shared.match(connection, hit, forceRefresh = false))
+        val hit = testApp.graph.serverMatcher.request("series", "tt0944947:1:1", 1, 1)!!
+        assertEquals(listOf(ServerItemRef(connection.id, "901")), testApp.graph.serverMatcher.match(connection, hit, forceRefresh = false))
 
-        val miss = ServerMatcher.shared.request("series", "tt0944947:1:2", 1, 2)!!
-        assertTrue(ServerMatcher.shared.match(connection, miss, forceRefresh = false).isEmpty())
+        val miss = testApp.graph.serverMatcher.request("series", "tt0944947:1:2", 1, 2)!!
+        assertTrue(testApp.graph.serverMatcher.match(connection, miss, forceRefresh = false).isEmpty())
     } }
 
     @Test
     fun sharedLookupAddsServerGroupsForCatalogItems() = runTest { withContext(Dispatchers.Default) {
         val provider = FakeServerProvider().apply { indexedIds["42"] = TrackingExternalIds(imdb = "tt0111161") }
-        val connection = installFakeServer(provider)
+        val connection = testApp.installFakeServer(provider)
 
-        val group = ServerStreams.sources("movie", "tt0111161", null, null).single().load()
+        val group = testApp.graph.serverStreams.sources("movie", "tt0111161", null, null).single().load()
         assertEquals(ServerItemRef(connection.id, "42"), group.streams.single().serverTarget?.item)
 
-        val empty = ServerStreams.sources("movie", "tt0068646", null, null).single().load()
+        val empty = testApp.graph.serverStreams.sources("movie", "tt0068646", null, null).single().load()
         assertTrue(empty.streams.isEmpty())
         assertNull(empty.error)
     } }

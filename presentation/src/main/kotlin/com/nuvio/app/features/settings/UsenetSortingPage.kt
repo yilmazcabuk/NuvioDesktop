@@ -1,5 +1,7 @@
 package com.nuvio.app.features.settings
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -22,10 +24,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -36,10 +36,10 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.nuvio.app.core.ui.SolarIcons
 import com.nuvio.app.core.ui.NuvioPrimaryButton
 import com.nuvio.app.core.ui.NuvioToastController
 import com.nuvio.app.core.ui.NuvioTokens
+import com.nuvio.app.core.ui.SolarIcons
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.features.usenet.RankingPreview
 import com.nuvio.app.features.usenet.StreamRankingAction
@@ -57,7 +57,7 @@ import com.nuvio.app.features.usenet.StreamRankingRule
 import com.nuvio.app.features.usenet.StreamRankingTier
 import com.nuvio.app.features.usenet.StreamReleaseQuality
 import com.nuvio.app.features.usenet.UsenetPlatform
-import com.nuvio.app.features.usenet.UsenetRepository
+import com.nuvio.app.features.usenet.UsenetRepositoryWorkflow
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.usenet_ranking_action
 import nuvio.composeapp.generated.resources.usenet_ranking_add_condition
@@ -163,11 +163,11 @@ private sealed interface SortingChoice {
  * The custom sorting editor: NuvioTV's phone editor as a settings page. Edits stay a draft until
  * Save, which validates the profile and makes it the active sorting of this profile's results.
  */
-internal fun LazyListScope.usenetSortingContent(isTablet: Boolean) {
+internal fun LazyListScope.usenetSortingContent(usenetRepository: UsenetRepositoryWorkflow, isTablet: Boolean) {
     item {
         val uiState by remember {
-            UsenetRepository.ensureLoaded()
-            UsenetRepository.uiState
+            usenetRepository.ensureLoaded()
+            usenetRepository.uiState
         }.collectAsStateWithLifecycle()
         val sources = uiState.sources
         var draft by remember(uiState.loaded) { mutableStateOf(StreamRankingEditing.startingDraft(sources.ranking, sources.sort)) }
@@ -207,7 +207,7 @@ internal fun LazyListScope.usenetSortingContent(isTablet: Boolean) {
             val profile = draft
             runCatching {
                 profile.validate()
-                UsenetRepository.updateSources { it.copy(ranking = it.ranking.copy(preset = StreamRankingPreset.CUSTOM, custom = profile)) }
+                usenetRepository.updateSources { it.copy(ranking = it.ranking.copy(preset = StreamRankingPreset.CUSTOM, custom = profile)) }
                     .getOrThrow()
             }.onSuccess {
                 dirty = false

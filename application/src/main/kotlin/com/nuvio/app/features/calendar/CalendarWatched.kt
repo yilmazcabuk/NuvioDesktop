@@ -1,6 +1,6 @@
 package com.nuvio.app.features.calendar
 
-import com.nuvio.app.features.simkl.SimklAnimeWatchedFallback
+import com.nuvio.app.features.simkl.SimklAnimeWatchedFallbackWorkflow
 import com.nuvio.app.features.watched.watchedItemKeys
 import com.nuvio.app.features.watchprogress.WatchProgressEntry
 
@@ -8,12 +8,12 @@ data class CalendarWatched(
     val watchedKeys: Set<String> = emptySet(),
     val completedEpisodes: Set<String> = emptySet(),
 ) {
-    fun contains(entry: CalendarEntry): Boolean {
+    fun contains(simklAnimeWatchedFallback: SimklAnimeWatchedFallbackWorkflow, entry: CalendarEntry): Boolean {
         val episode = entry.episode
         return watchedItemKeys(entry.contentType, entry.contentId, episode.season, episode.episode)
             .any(watchedKeys::contains) ||
             episodeKey(entry.contentId, episode.season, episode.episode) in completedEpisodes ||
-            SimklAnimeWatchedFallback.isWatched(episode.videoId, episode.episode)
+            simklAnimeWatchedFallback.isWatched(episode.videoId, episode.episode)
     }
 }
 

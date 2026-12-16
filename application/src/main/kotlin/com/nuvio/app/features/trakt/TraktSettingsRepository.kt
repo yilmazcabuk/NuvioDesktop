@@ -253,5 +253,3 @@ fun shouldUseTraktMoreLikeThis(
     isAuthenticated: Boolean,
     source: MoreLikeThisSourcePreference,
 ): Boolean = isAuthenticated && source == MoreLikeThisSourcePreference.TRAKT
-
-val TraktSettingsRepository: TraktSettingsRepositoryWorkflow get() = com.nuvio.app.workflows.traktSettingsRepository

@@ -6,9 +6,10 @@ import kotlin.time.TimeSource
 import kotlinx.coroutines.sync.Mutex
 
 class TrailerPlaybackResolverWorkflow(
+    private val trailerExtraction: TrailerExtraction,
     private val trailerExtractionPlatform: TrailerExtraction,
 ) {
-    private val extractor by lazy { InAppYouTubeExtractor() }
+    private val extractor by lazy { InAppYouTubeExtractor(trailerExtraction) }
     private val cacheMutex = Mutex()
     private var playbackCache = emptyMap<String, CachedPlaybackSource>()
 
@@ -58,5 +59,3 @@ class TrailerPlaybackResolverWorkflow(
 }
 
 private val PlaybackCacheTtl = 10.minutes
-
-val TrailerPlaybackResolver: TrailerPlaybackResolverWorkflow get() = com.nuvio.app.workflows.trailerPlaybackResolver

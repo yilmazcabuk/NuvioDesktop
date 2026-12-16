@@ -1,5 +1,7 @@
 package com.nuvio.app.features.home.components
 
+import com.nuvio.app.setWindowContent
+
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.getValue
@@ -53,7 +55,7 @@ class CollectionCardRemoteImageTest {
             val baseUrl = "http://127.0.0.1:${server.address.port}"
             var visible by mutableStateOf(true)
             compose.mainClock.autoAdvance = false
-            compose.setContent {
+            compose.setWindowContent() {
                 Row {
                     if (visible) {
                         repeat(6) { index ->
@@ -127,7 +129,7 @@ class CollectionCardRemoteImageTest {
         server.start()
         try {
             val baseUrl = "http://127.0.0.1:${server.address.port}"
-            compose.setContent {
+            compose.setWindowContent() {
                 CollectionCardRemoteImage(
                     imageUrl = "$baseUrl/$path",
                     staticImageUrl = "$baseUrl/cover.png",

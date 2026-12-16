@@ -1,5 +1,7 @@
 package com.nuvio.app.features.search
 
+import com.nuvio.app.TestRemoteServices
+import com.nuvio.app.WindowsAdapters
 import com.nuvio.app.features.addons.AddonManifest
 import com.nuvio.app.features.addons.AddonResource
 import com.nuvio.app.features.addons.ManagedAddon
@@ -9,6 +11,8 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class SearchRequestStateTest {
+    private val testApp by lazy { WindowsAdapters(::TestRemoteServices) }
+
     @Test
     fun `matching request reuses completed state`() {
         assertTrue(
@@ -77,29 +81,29 @@ class SearchRequestStateTest {
         )
 
         try {
-            SearchRepository.reset()
-            SearchRepository.search(query = "movie", addons = listOf(pendingAddon))
-            SearchRepository.refreshDiscover(addons = listOf(pendingAddon))
+            testApp.graph.searchRepository.reset()
+            testApp.graph.searchRepository.search(query = "movie", addons = listOf(pendingAddon))
+            testApp.graph.searchRepository.refreshDiscover(addons = listOf(pendingAddon))
 
-            assertTrue(SearchRepository.uiState.value.isLoading)
-            assertEquals(null, SearchRepository.uiState.value.emptyStateReason)
-            assertTrue(SearchRepository.discoverUiState.value.isLoading)
-            assertEquals(null, SearchRepository.discoverUiState.value.emptyStateReason)
+            assertTrue(testApp.graph.searchRepository.uiState.value.isLoading)
+            assertEquals(null, testApp.graph.searchRepository.uiState.value.emptyStateReason)
+            assertTrue(testApp.graph.searchRepository.discoverUiState.value.isLoading)
+            assertEquals(null, testApp.graph.searchRepository.discoverUiState.value.emptyStateReason)
 
-            SearchRepository.search(query = "movie", addons = listOf(failedAddon))
-            SearchRepository.refreshDiscover(addons = listOf(failedAddon))
+            testApp.graph.searchRepository.search(query = "movie", addons = listOf(failedAddon))
+            testApp.graph.searchRepository.refreshDiscover(addons = listOf(failedAddon))
 
-            assertFalse(SearchRepository.uiState.value.isLoading)
-            assertEquals(SearchEmptyStateReason.RequestFailed, SearchRepository.uiState.value.emptyStateReason)
-            assertEquals("Timed out", SearchRepository.uiState.value.errorMessage)
-            assertFalse(SearchRepository.discoverUiState.value.isLoading)
+            assertFalse(testApp.graph.searchRepository.uiState.value.isLoading)
+            assertEquals(SearchEmptyStateReason.RequestFailed, testApp.graph.searchRepository.uiState.value.emptyStateReason)
+            assertEquals("Timed out", testApp.graph.searchRepository.uiState.value.errorMessage)
+            assertFalse(testApp.graph.searchRepository.discoverUiState.value.isLoading)
             assertEquals(
                 DiscoverEmptyStateReason.RequestFailed,
-                SearchRepository.discoverUiState.value.emptyStateReason,
+                testApp.graph.searchRepository.discoverUiState.value.emptyStateReason,
             )
-            assertEquals("Timed out", SearchRepository.discoverUiState.value.errorMessage)
+            assertEquals("Timed out", testApp.graph.searchRepository.discoverUiState.value.errorMessage)
         } finally {
-            SearchRepository.reset()
+            testApp.graph.searchRepository.reset()
         }
     }
 
@@ -128,25 +132,25 @@ class SearchRequestStateTest {
         )
 
         try {
-            SearchRepository.reset()
-            SearchRepository.search(query = "movie", addons = listOf(loadedAddon, pendingAddon))
-            SearchRepository.refreshDiscover(addons = listOf(loadedAddon, pendingAddon))
+            testApp.graph.searchRepository.reset()
+            testApp.graph.searchRepository.search(query = "movie", addons = listOf(loadedAddon, pendingAddon))
+            testApp.graph.searchRepository.refreshDiscover(addons = listOf(loadedAddon, pendingAddon))
 
-            assertTrue(SearchRepository.uiState.value.isLoading)
-            assertTrue(SearchRepository.discoverUiState.value.isLoading)
+            assertTrue(testApp.graph.searchRepository.uiState.value.isLoading)
+            assertTrue(testApp.graph.searchRepository.discoverUiState.value.isLoading)
 
-            SearchRepository.search(query = "movie", addons = listOf(loadedAddon, failedAddon))
-            SearchRepository.refreshDiscover(addons = listOf(loadedAddon, failedAddon))
+            testApp.graph.searchRepository.search(query = "movie", addons = listOf(loadedAddon, failedAddon))
+            testApp.graph.searchRepository.refreshDiscover(addons = listOf(loadedAddon, failedAddon))
 
-            assertFalse(SearchRepository.uiState.value.isLoading)
-            assertEquals(SearchEmptyStateReason.NoSearchCatalogs, SearchRepository.uiState.value.emptyStateReason)
-            assertFalse(SearchRepository.discoverUiState.value.isLoading)
+            assertFalse(testApp.graph.searchRepository.uiState.value.isLoading)
+            assertEquals(SearchEmptyStateReason.NoSearchCatalogs, testApp.graph.searchRepository.uiState.value.emptyStateReason)
+            assertFalse(testApp.graph.searchRepository.discoverUiState.value.isLoading)
             assertEquals(
                 DiscoverEmptyStateReason.NoDiscoverCatalogs,
-                SearchRepository.discoverUiState.value.emptyStateReason,
+                testApp.graph.searchRepository.discoverUiState.value.emptyStateReason,
             )
         } finally {
-            SearchRepository.reset()
+            testApp.graph.searchRepository.reset()
         }
     }
 

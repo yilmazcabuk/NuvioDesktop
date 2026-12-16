@@ -1,51 +1,52 @@
 package com.nuvio.app.features.streams
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.hoverable
-import com.nuvio.app.core.ui.SolarIcons
-import com.nuvio.app.core.ui.nuvioDesktopDragScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
@@ -56,61 +57,59 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsHoveredAsState
-import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.core.build.AppFeaturePolicy
+import com.nuvio.app.core.i18n.localizedEpisodeTitle
 import com.nuvio.app.core.ui.ArtworkBackdrop
 import com.nuvio.app.core.ui.LocalOnBackdrop
+import com.nuvio.app.core.ui.LocalVerticalBarPadding
+import com.nuvio.app.core.ui.NuvioAsyncImage as AsyncImage
 import com.nuvio.app.core.ui.NuvioBackButton
-import com.nuvio.app.core.ui.desktopPageHorizontalPaddingForWidth
 import com.nuvio.app.core.ui.NuvioBottomSheetActionRow
 import com.nuvio.app.core.ui.NuvioBottomSheetDivider
 import com.nuvio.app.core.ui.NuvioDesktopVerticalScrollbar
 import com.nuvio.app.core.ui.NuvioModalBottomSheet
 import com.nuvio.app.core.ui.NuvioToastController
+import com.nuvio.app.core.ui.SolarIcons
 import com.nuvio.app.core.ui.backdropControlColor
-import com.nuvio.app.core.ui.dismissNuvioBottomSheet
-import com.nuvio.app.core.ui.withDuplicateSafeLazyKeys
-import com.nuvio.app.core.ui.featherArtwork
-import com.nuvio.app.core.ui.rememberArtworkBackdrop
-import com.nuvio.app.core.ui.platformTouchScroll
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.rememberModalBottomSheetState
-import com.nuvio.app.core.ui.NuvioAsyncImage as AsyncImage
-import com.nuvio.app.core.ui.nuvioSafeBottomPadding
-import com.nuvio.app.core.ui.shimmer
-import com.nuvio.app.core.ui.LocalVerticalBarPadding
 import com.nuvio.app.core.ui.centeredVerticalBarPadding
+import com.nuvio.app.core.ui.desktopPageHorizontalPaddingForWidth
+import com.nuvio.app.core.ui.dismissNuvioBottomSheet
+import com.nuvio.app.core.ui.featherArtwork
+import com.nuvio.app.core.ui.nuvioDesktopDragScroll
+import com.nuvio.app.core.ui.nuvioSafeBottomPadding
+import com.nuvio.app.core.ui.platformTouchScroll
+import com.nuvio.app.core.ui.rememberArtworkBackdrop
+import com.nuvio.app.core.ui.shimmer
+import com.nuvio.app.core.ui.withDuplicateSafeLazyKeys
 import com.nuvio.app.features.debrid.DirectDebridPlayableResult
 import com.nuvio.app.features.debrid.toastMessage
 import com.nuvio.app.features.details.MetaScreenBackgroundMode
 import com.nuvio.app.features.servers.serverDownloadMessage
-import com.nuvio.app.features.watchprogress.WatchProgressEntry
+import com.nuvio.app.features.usenet.UsenetRepositoryWorkflow
 import com.nuvio.app.features.watched.watchedItemKeys
+import com.nuvio.app.features.watchprogress.WatchProgressEntry
 import com.nuvio.app.isDesktop
-import com.nuvio.app.navigation.LocalUseNativeNavigation
+import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
-import kotlin.math.roundToInt
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
-import com.nuvio.app.core.i18n.localizedEpisodeTitle
 
 // ---------------------------------------------------------------------------
 // Streams Screen
@@ -342,7 +341,6 @@ fun StreamsScreen(
 
         }
 
-
         StreamActionsHost(
             target = streamActionsTarget,
             useDesktopContextMenu = isDesktop,
@@ -374,7 +372,7 @@ fun StreamsScreen(
                                 }
                             }
                             else -> {
-                                val message = resolved.toastMessage()
+                                val message = resolved.toastMessage(graph.ports.messages)
                                 if (message != null) {
                                     NuvioToastController.show(message)
                                 }
@@ -402,7 +400,7 @@ fun StreamsScreen(
                         episodeThumbnail = episodeThumbnail,
                         stream = downloadStream,
                     )
-                    NuvioToastController.show(result.toastMessage())
+                    NuvioToastController.show(result.toastMessage(graph.ports.messages))
                 }
                 if (stream.needsServerPreparation) {
                     downloadScope.launch {
@@ -411,7 +409,7 @@ fun StreamsScreen(
                         } catch (error: CancellationException) {
                             throw error
                         } catch (error: Throwable) {
-                            NuvioToastController.show(error.serverDownloadMessage())
+                            NuvioToastController.show(error.serverDownloadMessage(graph.ports.messages))
                             return@launch
                         }
                         enqueueDownload(prepared)
@@ -426,7 +424,7 @@ fun StreamsScreen(
                         when (resolved) {
                             is DirectDebridPlayableResult.Success -> enqueueDownload(resolved.stream)
                             else -> {
-                                val message = resolved.toastMessage()
+                                val message = resolved.toastMessage(graph.ports.messages)
                                 if (message != null) {
                                     NuvioToastController.show(message)
                                 }
@@ -684,6 +682,7 @@ private fun EpisodeHeroBlock(
     showTitle: String,
     modifier: Modifier = Modifier,
 ) {
+    val screenGraph = com.nuvio.app.LocalGraph.current
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -704,7 +703,7 @@ private fun EpisodeHeroBlock(
         )
         Spacer(modifier = Modifier.height(2.dp))
         Text(
-            text = localizedEpisodeTitle(episodeTitle, episodeNumber) ?: episodeTitle,
+            text = localizedEpisodeTitle(screenGraph.ports.messages, episodeTitle, episodeNumber) ?: episodeTitle,
             style = MaterialTheme.typography.titleLarge.copy(
                 fontSize = 24.sp,
                 fontWeight = FontWeight.Bold,
@@ -855,6 +854,7 @@ internal fun StreamList(
                 else -> {
                     streamSections.forEach { section ->
                         streamSection(
+                            graph.usenetRepository,
                             section = section,
                             showHeader = uiState.selectedFilter == null,
                             debridEnabled = debridEnabled,
@@ -937,6 +937,7 @@ private fun buildStreamSectionRenderModels(groups: List<AddonStreamGroup>): List
         }
 
 private fun LazyListScope.streamSection(
+    usenetRepository: UsenetRepositoryWorkflow,
     section: StreamSectionRenderModel,
     showHeader: Boolean,
     debridEnabled: Boolean,
@@ -984,7 +985,7 @@ private fun LazyListScope.streamSection(
             contentType = { STREAM_CONTENT_TYPE_STREAM },
         ) { renderItem ->
             val stream = renderItem.stream
-            val isSelectable = stream.isSelectableForPlayback(debridEnabled)
+            val isSelectable = stream.isSelectableForPlayback(usenetRepository, debridEnabled)
             val isUnsupportedTorrentStream =
                 stream.needsLocalDebridResolve &&
                     !AppFeaturePolicy.p2pEnabled &&

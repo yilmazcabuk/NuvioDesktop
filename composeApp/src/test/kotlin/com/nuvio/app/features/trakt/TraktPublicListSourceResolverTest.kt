@@ -1,5 +1,7 @@
 package com.nuvio.app.features.trakt
 
+import com.nuvio.app.TestRemoteServices
+import com.nuvio.app.WindowsAdapters
 import com.nuvio.app.features.collection.TraktListSort
 import com.nuvio.app.features.collection.TraktSortHow
 import kotlin.test.Test
@@ -7,13 +9,15 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 class TraktPublicListSourceResolverTest {
+    private val testApp by lazy { WindowsAdapters(::TestRemoteServices) }
+
     @Test
     fun parsesNumericTraktListIdsFromInputs() {
-        assertEquals(123456L, TraktPublicListSourceResolver.parseTraktListId("123456"))
-        assertEquals(123456L, TraktPublicListSourceResolver.parseTraktListId("https://trakt.tv/lists/123456"))
-        assertEquals(123456L, TraktPublicListSourceResolver.parseTraktListId("https://trakt.tv/users/nuvio/lists/123456"))
-        assertEquals(123456L, TraktPublicListSourceResolver.parseTraktListId("https://example.com/import?id=123456"))
-        assertNull(TraktPublicListSourceResolver.parseTraktListId(""))
+        assertEquals(123456L, testApp.graph.traktPublicListSourceResolver.parseTraktListId("123456"))
+        assertEquals(123456L, testApp.graph.traktPublicListSourceResolver.parseTraktListId("https://trakt.tv/lists/123456"))
+        assertEquals(123456L, testApp.graph.traktPublicListSourceResolver.parseTraktListId("https://trakt.tv/users/nuvio/lists/123456"))
+        assertEquals(123456L, testApp.graph.traktPublicListSourceResolver.parseTraktListId("https://example.com/import?id=123456"))
+        assertNull(testApp.graph.traktPublicListSourceResolver.parseTraktListId(""))
     }
 
     @Test

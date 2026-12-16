@@ -268,5 +268,3 @@ class ServerPlaybackWorkflow(
     private val REPORT_TIMEOUT_MS = 10_000L
     private val RESUME_TIMEOUT_MS = 2_000L
 }
-
-val ServerPlayback: ServerPlaybackWorkflow get() = com.nuvio.app.workflows.serverPlayback

@@ -1,6 +1,5 @@
 package com.nuvio.app.core.storage
 
-import com.nuvio.app.adapters
 import java.net.URL
 import java.nio.file.Path
 
@@ -32,6 +31,3 @@ interface ResourceCache {
     fun installVersionedFiles(namespace: String, files: Map<String, ByteArray>): Path
     fun installVersionedResources(namespace: String, resources: Map<String, URL>): Path
 }
-
-val appStorage: Storage get() = adapters.storage
-val appCache: ResourceCache get() = adapters.cache

@@ -1,12 +1,12 @@
 package com.nuvio.app.features.audiosync
 
 import com.nuvio.app.features.autosync.AutoSyncMpvAudioFallback
-import com.nuvio.app.features.autosync.AutoSyncPreferencesRepository
+import com.nuvio.app.features.autosync.AutoSyncPreferencesRepositoryWorkflow
 import com.nuvio.app.features.autosync.AutoSyncState
 import com.nuvio.app.features.autosync.AutoSyncSubtitleCandidate
 import com.nuvio.app.features.autosync.AutoSyncSubtitleTextRetimer
 import com.nuvio.app.features.autosync.AutoSyncSyncedSubtitle
-import com.nuvio.app.features.autosync.AutomaticSubtitleSync
+import com.nuvio.app.features.autosync.AutomaticSubtitleSyncWorkflow
 import com.nuvio.app.features.autosync.LIBMPV_AUTOSYNC_FILE_PREFIX
 import com.nuvio.app.features.autosync.SubtitleTimeMapping
 import kotlin.concurrent.Volatile
@@ -50,6 +50,9 @@ internal class SyncModelTimeMapping(private val model: SubtitleSyncModel) : Subt
 }
 
 internal class MpvSpotAudioSyncFallback(
+    private val autoSyncPreferencesRepositoryRef: Lazy<AutoSyncPreferencesRepositoryWorkflow>,
+    private val automaticSubtitleSyncRef: Lazy<AutomaticSubtitleSyncWorkflow>,
+    private val sileroVadBundleRef: Lazy<SileroVadBundleWorkflow>,
     private val scope: CoroutineScope,
     private val host: MpvSpotAudioSyncHost,
     reader: AudioSyncSpotReader,
@@ -68,6 +71,8 @@ internal class MpvSpotAudioSyncFallback(
     }
 
     private val engine = SpotAudioSyncEngine(
+        lazy { automaticSubtitleSyncRef.value },
+        lazy { sileroVadBundleRef.value },
         reader = reader,
         recognizers = recognizers,
         log = log,
@@ -114,7 +119,7 @@ internal class MpvSpotAudioSyncFallback(
         settingsJob = scope.launch {
             combine(
                 AudioSyncSettings.fallbackEnabled,
-                AutoSyncPreferencesRepository.preferredSubtitleAutoSyncOnStart,
+                autoSyncPreferencesRepositoryRef.value.preferredSubtitleAutoSyncOnStart,
             ) { audio, auto -> audio && auto }
                 .collect { enabled ->
                     if (!enabled) {
@@ -220,7 +225,7 @@ internal class MpvSpotAudioSyncFallback(
         val headers = candidate?.headers?.ifEmpty { getSubtitleHeaders(url) } ?: getSubtitleHeaders(url)
         val body = try {
             withContext(Dispatchers.IO) {
-                AutomaticSubtitleSync.downloadSubtitleBody(url = url, headers = headers, languageHint = candidate?.language)
+                automaticSubtitleSyncRef.value.downloadSubtitleBody(url = url, headers = headers, languageHint = candidate?.language)
             }
         } catch (cancel: CancellationException) {
             throw cancel
@@ -345,7 +350,7 @@ internal class MpvSpotAudioSyncFallback(
             val headers = candidate?.headers?.ifEmpty { getSubtitleHeaders(url) } ?: getSubtitleHeaders(url)
             val body = try {
                 withContext(Dispatchers.IO) {
-                    AutomaticSubtitleSync.downloadSubtitleBody(
+                    automaticSubtitleSyncRef.value.downloadSubtitleBody(
                         url = url,
                         headers = headers,
                         languageHint = candidate?.language,

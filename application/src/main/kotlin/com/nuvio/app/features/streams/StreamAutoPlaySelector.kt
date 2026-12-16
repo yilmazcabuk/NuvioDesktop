@@ -11,7 +11,6 @@ class StreamAutoPlaySelectorWorkflow(
     private val usenetPlayback by usenetPlaybackRef
     private val usenetRepository by usenetRepositoryRef
 
-
     fun orderAddonStreams(
         groups: List<AddonStreamGroup>,
         installedOrder: List<String>,
@@ -257,5 +256,3 @@ data class StreamAutoPlayEvaluation(
     val readyStreams: List<StreamItem> = emptyList(),
     val hasPendingDebridCandidate: Boolean = false,
 )
-
-val StreamAutoPlaySelector: StreamAutoPlaySelectorWorkflow get() = com.nuvio.app.workflows.streamAutoPlaySelector

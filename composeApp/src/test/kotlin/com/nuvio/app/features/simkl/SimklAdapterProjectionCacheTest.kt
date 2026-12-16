@@ -1,20 +1,24 @@
 package com.nuvio.app.features.simkl
 
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
+import com.nuvio.app.TestRemoteServices
+import com.nuvio.app.WindowsAdapters
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotSame
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 
 class SimklAdapterProjectionCacheTest {
+    private val testApp by lazy { WindowsAdapters(::TestRemoteServices) }
+
     @Test
     fun `reopening library and changing request status reuse the snapshot projection`() {
         var projections = 0
         val cache = SimklSnapshotProjectionCache { snapshot ->
             projections++
-            snapshot.toSimklLibraryProjection()
+            snapshot.toSimklLibraryProjection(testApp.graph.trackingSettingsRepository)
         }
         val state = SimklSyncUiState(snapshot = snapshot("tt0000001"), hasLoaded = true)
         val initial = cache.get(state)
@@ -31,7 +35,7 @@ class SimklAdapterProjectionCacheTest {
         var projections = 0
         val cache = SimklSnapshotProjectionCache { snapshot ->
             projections++
-            snapshot.toSimklProgressEntries()
+            snapshot.toSimklProgressEntries(testApp.graph.trackingSettingsRepository)
         }
         val state = SimklSyncUiState(snapshot = snapshot("tt0000001"), hasLoaded = true)
         val initial = cache.get(state)
@@ -55,7 +59,7 @@ class SimklAdapterProjectionCacheTest {
         var projections = 0
         val cache = SimklSnapshotProjectionCache { snapshot ->
             projections++
-            snapshot.toSimklLibraryProjection()
+            snapshot.toSimklLibraryProjection(testApp.graph.trackingSettingsRepository)
         }
         val state = SimklSyncUiState(snapshot = snapshot("tt0000001"), hasLoaded = true)
         val initial = cache.get(state)
@@ -69,8 +73,8 @@ class SimklAdapterProjectionCacheTest {
 
     @Test
     fun `reset and profile replacement discard the previous library and progress`() {
-        val library = SimklSnapshotProjectionCache(SimklSyncSnapshot::toSimklLibraryProjection)
-        val progress = SimklSnapshotProjectionCache(SimklSyncSnapshot::toSimklProgressEntries)
+        val library = SimklSnapshotProjectionCache({ it.toSimklLibraryProjection(testApp.graph.trackingSettingsRepository) })
+        val progress = SimklSnapshotProjectionCache({ it.toSimklProgressEntries(testApp.graph.trackingSettingsRepository) })
         val firstProfile = SimklSyncUiState(snapshot = snapshot("tt0000001"), hasLoaded = true)
         library.get(firstProfile)
         progress.get(firstProfile)

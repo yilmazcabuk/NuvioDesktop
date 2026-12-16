@@ -3,11 +3,9 @@ package com.nuvio.app.features.profiles
 import co.touchlab.kermit.Logger
 import com.nuvio.app.core.network.ServerConfigurationRepositoryWorkflow
 import com.nuvio.app.core.sync.AccountSync
-import com.nuvio.app.core.sync.accountSync
 import com.nuvio.app.features.membership.CosmeticEntitlement
 import com.nuvio.app.features.membership.MemberAccessRepositoryWorkflow
 import com.nuvio.app.features.membership.MemberAssetStore
-import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.TimeMark
 import kotlin.time.TimeSource
@@ -88,7 +86,7 @@ class AvatarRepositoryWorkflow(
         val storage = "${serverConfigurationRepository.active.value.backendUrl}/storage/v1/object/"
         normalizedAvatarUrl(profile.avatarUrl)?.let { url -> return url.takeIf { it.startsWith(storage) } }
         val avatar = profile.avatarId?.let { id -> avatars.value.firstOrNull { it.id == id } } ?: return null
-        if (!avatar.memberOnly) return avatar.storagePath.takeIf { it.isNotBlank() }?.let(::avatarStorageUrl)
+        if (!avatar.memberOnly) return avatar.storagePath.takeIf { it.isNotBlank() }?.let({ avatarStorageUrl(serverConfigurationRepository, it) })
         return try {
             accountSync.avatarUrl(MemberAvatarBucket, avatar.storagePath)
         } catch (error: CancellationException) {
@@ -271,5 +269,3 @@ class AvatarRepositoryWorkflow(
         )
     }
 }
-
-val AvatarRepository: AvatarRepositoryWorkflow get() = com.nuvio.app.workflows.avatarRepository

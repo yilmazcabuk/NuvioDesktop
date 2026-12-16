@@ -1,5 +1,7 @@
 package com.nuvio.app.features.player.desktop
 
+import com.nuvio.app.TestRemoteServices
+import com.nuvio.app.WindowsAdapters
 import com.nuvio.app.features.player.MpvErrorLog
 import com.nuvio.app.features.player.mpvHttpStatusCode
 import kotlin.test.Test
@@ -8,6 +10,8 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class NativePlayerErrorsTest {
+    private val testApp by lazy { WindowsAdapters(::TestRemoteServices) }
+
     @Test
     fun namesLoadingFailedForErrorThirteen() {
         assertEquals("loading failed", mpvErrorText(-13))
@@ -30,7 +34,7 @@ class NativePlayerErrorsTest {
         log.onLog("ffmpeg", 20, "https: HTTP error 403 Forbidden\n")
         log.onLog("stream", 20, "Failed to open https://cdn.example.com/video.m3u8.\n")
 
-        val message = mpvEndFileErrorMessage(-13, log.logLine())
+        val message = mpvEndFileErrorMessage(testApp.graph.ports.messages, -13, log.logLine())
 
         assertEquals(403, mpvHttpStatusCode(log.logLine()))
         assertTrue(message.contains("HTTP 403 Forbidden"), message)
@@ -46,7 +50,7 @@ class NativePlayerErrorsTest {
         log.onLog("ytdl_hook", 20, "ERROR: [generic] Unable to download webpage: HTTP Error 502: Bad Gateway (caused by <HTTPError 502: Bad Gateway>)\n")
         log.onLog("ytdl_hook", 20, "youtube-dl failed: unexpected error occurred\n")
 
-        val message = mpvEndFileErrorMessage(-13, log.logLine())
+        val message = mpvEndFileErrorMessage(testApp.graph.ports.messages, -13, log.logLine())
 
         assertTrue(message.contains("HTTP 502 Bad Gateway [loading failed]"), message)
         assertTrue(!message.contains("software-fallback"), message)

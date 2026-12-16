@@ -42,8 +42,6 @@ class SyncClientIdentityWorkflow(
         length in 16..96 && all { it.isLetterOrDigit() || it == '-' || it == '_' }
 }
 
-fun JsonObjectBuilder.putSyncOriginClientId() {
-    put(ORIGIN_CLIENT_ID_PARAM, SyncClientIdentity.currentClientId())
+fun JsonObjectBuilder.putSyncOriginClientId(syncClientIdentity: SyncClientIdentityWorkflow) {
+    put(ORIGIN_CLIENT_ID_PARAM, syncClientIdentity.currentClientId())
 }
-
-val SyncClientIdentity: SyncClientIdentityWorkflow get() = com.nuvio.app.workflows.syncClientIdentity

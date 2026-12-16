@@ -1894,8 +1894,6 @@ data class IndexedEmbeddedTimeline(
     val noSubtitleTracks: Boolean = false,
 )
 
-val EmbeddedSubtitleTimelineLoader: EmbeddedSubtitleTimelineLoaderWorkflow get() = com.nuvio.app.workflows.embeddedSubtitleTimelineLoader
-
 private const val MATROSKA_ASS_CODEC_ID = "S_TEXT/ASS"
 private const val MATROSKA_SSA_CODEC_ID = "S_TEXT/SSA"
 private const val MATROSKA_LEGACY_ASS_CODEC_ID = "S_ASS"

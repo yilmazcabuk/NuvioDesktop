@@ -1,21 +1,25 @@
 package com.nuvio.app.features.servers.plex
 
+import com.nuvio.app.TestRemoteServices
+import com.nuvio.app.WindowsAdapters
 import io.ktor.client.request.HttpRequestData
 import io.ktor.http.HttpMethod
 import io.ktor.http.Url
-import kotlinx.coroutines.awaitCancellation
-import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.test.runTest
 
 class PlexAccountClientTest {
+    private val testApp by lazy { WindowsAdapters(::TestRemoteServices) }
+
     private var clock = 1_000_000L
 
     private fun account(route: (HttpRequestData) -> Pair<Int, String>): Pair<PlexAccountClient, PlexTestHttp> {
         val http = PlexTestHttp(route)
-        return PlexAccountClient(PlexClient(http.client) { "device-1" }, now = { clock }) to http
+        return PlexAccountClient(PlexClient(lazy { testApp.graph.syncClientIdentity }, http.client) { "device-1" }, now = { clock }) to http
     }
 
     private val owner = PlexAccount("account-token", "1", "uuid-owner", "Paul")

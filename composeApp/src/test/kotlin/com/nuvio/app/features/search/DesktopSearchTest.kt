@@ -1,5 +1,7 @@
 package com.nuvio.app.features.search
 
+import com.nuvio.app.setWindowContent
+
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -29,7 +31,7 @@ class DesktopSearchTest {
     @Test
     fun openingSearchAcceptsTypingImmediately() {
         var tab by mutableStateOf(AppScreenTab.Home)
-        compose.setContent {
+        compose.setWindowContent() {
             NuvioTheme {
                 RootTabHost(selectedTab = tab) {
                     if (it == AppScreenTab.Search) SearchScreen()
@@ -42,7 +44,7 @@ class DesktopSearchTest {
 
     @Test
     fun controllerCanFocusAndClearSearch() {
-        compose.setContent { NuvioTheme { SearchScreen() } }
+        compose.setWindowContent() { NuvioTheme { SearchScreen() } }
         compose.runOnIdle { assertTrue(ControllerFocusEngine.handleEvent(ControllerEvent.ButtonPressed(XboxButton.Y))) }
         val field = compose.onNode(hasSetTextAction())
         field.performTextInput("Test")
@@ -53,7 +55,7 @@ class DesktopSearchTest {
     @Test
     fun typingDoesNotTrapTabFocus() {
         lateinit var focus: FocusManager
-        compose.setContent {
+        compose.setWindowContent() {
             NuvioTheme {
                 focus = LocalFocusManager.current
                 SearchScreen(searchFocusRequestCount = 1)

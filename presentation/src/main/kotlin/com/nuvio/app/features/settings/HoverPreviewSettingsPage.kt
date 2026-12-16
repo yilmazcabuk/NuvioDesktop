@@ -1,5 +1,7 @@
 package com.nuvio.app.features.settings
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -13,8 +15,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -28,9 +28,12 @@ import com.nuvio.app.core.ui.MaxHoverPreviewOpenDelayMillis
 import com.nuvio.app.core.ui.MaxHoverPreviewTrailerStartSeconds
 import com.nuvio.app.core.ui.MinHoverPreviewOpenDelayMillis
 import com.nuvio.app.core.ui.MinHoverPreviewTrailerStartSeconds
-import com.nuvio.app.core.ui.PosterCardStyleRepository
+import com.nuvio.app.core.ui.PosterCardStyleRepositoryWorkflow
 import com.nuvio.app.core.ui.PosterCardStyleUiState
+import kotlin.math.roundToInt
 import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.settings_home_hero_trailer_enabled
+import nuvio.composeapp.generated.resources.settings_home_hero_trailer_enabled_description
 import nuvio.composeapp.generated.resources.settings_hover_preview_delay
 import nuvio.composeapp.generated.resources.settings_hover_preview_delay_description
 import nuvio.composeapp.generated.resources.settings_hover_preview_delay_value
@@ -38,8 +41,6 @@ import nuvio.composeapp.generated.resources.settings_hover_preview_enabled
 import nuvio.composeapp.generated.resources.settings_hover_preview_enabled_description
 import nuvio.composeapp.generated.resources.settings_hover_preview_section_behavior
 import nuvio.composeapp.generated.resources.settings_hover_preview_section_trailer
-import nuvio.composeapp.generated.resources.settings_home_hero_trailer_enabled
-import nuvio.composeapp.generated.resources.settings_home_hero_trailer_enabled_description
 import nuvio.composeapp.generated.resources.settings_hover_preview_trailer_enabled
 import nuvio.composeapp.generated.resources.settings_hover_preview_trailer_enabled_description
 import nuvio.composeapp.generated.resources.settings_hover_preview_trailer_sound_enabled
@@ -48,9 +49,9 @@ import nuvio.composeapp.generated.resources.settings_hover_preview_trailer_start
 import nuvio.composeapp.generated.resources.settings_hover_preview_trailer_start_time_description
 import nuvio.composeapp.generated.resources.settings_hover_preview_trailer_start_time_value
 import org.jetbrains.compose.resources.stringResource
-import kotlin.math.roundToInt
 
 internal fun LazyListScope.hoverPreviewSettingsContent(
+    posterCardStyleRepository: PosterCardStyleRepositoryWorkflow,
     isTablet: Boolean,
     uiState: PosterCardStyleUiState,
 ) {
@@ -65,7 +66,7 @@ internal fun LazyListScope.hoverPreviewSettingsContent(
                     description = stringResource(Res.string.settings_hover_preview_enabled_description),
                     checked = uiState.hoverPreviewEnabled,
                     isTablet = isTablet,
-                    onCheckedChange = PosterCardStyleRepository::setHoverPreviewEnabled,
+                    onCheckedChange = posterCardStyleRepository::setHoverPreviewEnabled,
                 )
                 SettingsGroupDivider(isTablet = isTablet)
                 HoverPreviewDelaySlider(
@@ -89,7 +90,7 @@ internal fun LazyListScope.hoverPreviewSettingsContent(
                         checked = uiState.hoverPreviewTrailerEnabled,
                         enabled = uiState.hoverPreviewEnabled,
                         isTablet = isTablet,
-                        onCheckedChange = PosterCardStyleRepository::setHoverPreviewTrailerEnabled,
+                        onCheckedChange = posterCardStyleRepository::setHoverPreviewTrailerEnabled,
                     )
                     SettingsGroupDivider(isTablet = isTablet)
                     SettingsSwitchRow(
@@ -100,7 +101,7 @@ internal fun LazyListScope.hoverPreviewSettingsContent(
                         checked = uiState.hoverPreviewTrailerSoundEnabled,
                         enabled = uiState.hoverPreviewEnabled && uiState.hoverPreviewTrailerEnabled,
                         isTablet = isTablet,
-                        onCheckedChange = PosterCardStyleRepository::setHoverPreviewTrailerSoundEnabled,
+                        onCheckedChange = posterCardStyleRepository::setHoverPreviewTrailerSoundEnabled,
                     )
                     SettingsGroupDivider(isTablet = isTablet)
                     HoverPreviewTrailerStartSlider(
@@ -114,7 +115,7 @@ internal fun LazyListScope.hoverPreviewSettingsContent(
                         description = stringResource(Res.string.settings_home_hero_trailer_enabled_description),
                         checked = uiState.homeHeroTrailerEnabled,
                         isTablet = isTablet,
-                        onCheckedChange = PosterCardStyleRepository::setHomeHeroTrailerEnabled,
+                        onCheckedChange = posterCardStyleRepository::setHomeHeroTrailerEnabled,
                     )
                 }
             }

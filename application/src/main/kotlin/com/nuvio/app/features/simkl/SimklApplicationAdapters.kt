@@ -7,6 +7,7 @@ import com.nuvio.app.features.tracking.TrackingProgressProvider
 import com.nuvio.app.features.tracking.TrackingProgressSnapshot
 import com.nuvio.app.features.tracking.TrackingProviderId
 import com.nuvio.app.features.tracking.TrackingRefreshIntent
+import com.nuvio.app.features.tracking.TrackingSettingsRepositoryWorkflow
 import com.nuvio.app.features.tracking.TrackingWatchedProvider
 import com.nuvio.app.features.watched.WatchedItem
 import com.nuvio.app.features.watchprogress.WatchProgressEntry
@@ -26,6 +27,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 class SimklWatchedSyncAdapterWorkflow(
+    private val simklWatchDiagnosticsRef: Lazy<SimklWatchDiagnostics>,
+    private val trackingSettingsRepositoryRef: Lazy<TrackingSettingsRepositoryWorkflow>,
     profileRepositoryRef: Lazy<ProfileRepositoryWorkflow>,
     simklAnimeWatchedFallbackRef: Lazy<SimklAnimeWatchedFallbackWorkflow>,
     simklMutationRepositoryRef: Lazy<SimklMutationRepositoryWorkflow>,
@@ -45,8 +48,8 @@ class SimklWatchedSyncAdapterWorkflow(
             origin = SimklRefreshOrigin.WATCHED_ITEMS,
         )
         val snapshot = simklSyncRepository.state.value.snapshot
-        val projection = snapshot.toSimklWatchedProjection()
-        SimklWatchDiagnostics.logProjection(
+        val projection = snapshot.toSimklWatchedProjection(trackingSettingsRepositoryRef.value)
+        simklWatchDiagnosticsRef.value.logProjection(
             stage = "items-pull",
             snapshot = snapshot,
             projection = projection,
@@ -67,14 +70,14 @@ class SimklWatchedSyncAdapterWorkflow(
             origin = SimklRefreshOrigin.WATCHED_ITEMS,
         )
         val snapshot = simklSyncRepository.state.value.snapshot
-        return snapshot.animeAlternateWatchedKeys() + snapshot.movieAlternateWatchedKeys()
+        return snapshot.animeAlternateWatchedKeys(trackingSettingsRepositoryRef.value) + snapshot.movieAlternateWatchedKeys(trackingSettingsRepositoryRef.value)
     }
 
     override fun observeExtraWatchedKeys(profileId: Int): kotlinx.coroutines.flow.Flow<Set<String>> =
         simklSyncRepository.state
             .map { state ->
                 simklAnimeWatchedFallback.clearOptimisticRemovals()
-                state.snapshot.animeAlternateWatchedKeys() + state.snapshot.movieAlternateWatchedKeys()
+                state.snapshot.animeAlternateWatchedKeys(trackingSettingsRepositoryRef.value) + state.snapshot.movieAlternateWatchedKeys(trackingSettingsRepositoryRef.value)
             }
             .distinctUntilChanged()
 
@@ -90,6 +93,7 @@ class SimklWatchedSyncAdapterWorkflow(
         val historyItems = pushableItems.map { item ->
             TrackingHistoryItem(
                 media = snapshot.mediaReference(
+                    trackingSettingsRepositoryRef.value,
                     contentId = item.id,
                     contentType = item.type,
                     title = item.name,
@@ -118,6 +122,7 @@ class SimklWatchedSyncAdapterWorkflow(
         val snapshot = simklSyncRepository.state.value.snapshot
         val media = episodeItems.map { item ->
             snapshot.mediaReference(
+                trackingSettingsRepositoryRef.value,
                 contentId = item.id,
                 contentType = item.type,
                 title = item.name,
@@ -168,6 +173,7 @@ private fun WatchedItem.isWholeSeriesMark(): Boolean =
 private val MOVIE_LIKE_WATCHED_TYPES = setOf("movie", "film")
 
 class SimklProgressRepositoryWorkflow(
+    private val trackingSettingsRepositoryRef: Lazy<TrackingSettingsRepositoryWorkflow>,
     simklApiRef: Lazy<SimklApiWorkflow>,
     simklAuthRepositoryRef: Lazy<SimklAuthRepositoryWorkflow>,
     simklSyncRepositoryRef: Lazy<SimklSyncRepositoryWorkflow>,
@@ -181,7 +187,7 @@ class SimklProgressRepositoryWorkflow(
     private val _uiState = MutableStateFlow(SimklProgressUiState())
     val uiState: StateFlow<SimklProgressUiState> = _uiState.asStateFlow()
     private val publicationLock = SynchronizedObject()
-    private val projectionCache = SimklSnapshotProjectionCache(SimklSyncSnapshot::toSimklProgressEntries)
+    private val projectionCache = SimklSnapshotProjectionCache({ it.toSimklProgressEntries(trackingSettingsRepositoryRef.value) })
     private var publishedSyncState: SimklSyncUiState? = null
 
     init {
@@ -245,7 +251,7 @@ class SimklProgressRepositoryWorkflow(
                 isLoading = syncState.isLoading,
                 hasLoadedRemoteProgress = syncState.hasLoaded && syncState.errorMessage == null,
                 errorMessage = syncState.errorMessage,
-                hiddenContentIds = syncState.snapshot.hiddenFromContinueWatchingContentIds(),
+                hiddenContentIds = syncState.snapshot.hiddenFromContinueWatchingContentIds(trackingSettingsRepositoryRef.value),
             )
             publishedSyncState = syncState
         }
@@ -273,6 +279,7 @@ class SimklSnapshotProjectionCache<T : Any>(
 }
 
 class SimklTrackingProgressProviderWorkflow(
+    private val trackingSettingsRepositoryRef: Lazy<TrackingSettingsRepositoryWorkflow>,
     simklProgressRepositoryRef: Lazy<SimklProgressRepositoryWorkflow>,
     simklSyncRepositoryRef: Lazy<SimklSyncRepositoryWorkflow>,
 ) : TrackingProgressProvider {
@@ -281,7 +288,7 @@ class SimklTrackingProgressProviderWorkflow(
 
     override val providerId: TrackingProviderId = TrackingProviderId.SIMKL
     override val changes: Flow<Unit> = simklProgressRepository.uiState.map { Unit }
-    override fun showIdSiblings() = simklSyncRepository.state.value.snapshot.toSimklShowIdSiblings()
+    override fun showIdSiblings() = simklSyncRepository.state.value.snapshot.toSimklShowIdSiblings(trackingSettingsRepositoryRef.value)
 
     override fun ensureLoaded() = simklProgressRepository.ensureLoaded()
 
@@ -304,11 +311,11 @@ class SimklTrackingProgressProviderWorkflow(
         simklProgressRepository.removeProgress(entries)
 
     override fun isHiddenFromProgress(contentId: String): Boolean =
-        simklSyncRepository.state.value.snapshot.isHiddenFromContinueWatching(contentId)
+        simklSyncRepository.state.value.snapshot.isHiddenFromContinueWatching(trackingSettingsRepositoryRef.value, contentId)
 
     override fun normalizeParentContentId(parentContentId: String, videoId: String?): String {
         val snapshot = simklSyncRepository.state.value.snapshot
-        val resolvedId = snapshot.resolveCanonicalContentId(parentContentId)
+        val resolvedId = snapshot.resolveCanonicalContentId(trackingSettingsRepositoryRef.value, parentContentId)
         return resolvedId ?: parentContentId
     }
 }

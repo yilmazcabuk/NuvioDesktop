@@ -1,13 +1,16 @@
 package com.nuvio.app.features.mdblist
 
-import com.nuvio.app.features.tracking.TrackingProviders
-
 import com.nuvio.app.core.build.AppVersionConfig
+import com.nuvio.app.features.addons.AddonHttp
 import com.nuvio.app.features.profiles.ProfileRepositoryWorkflow
 import com.nuvio.app.features.tracking.TrackingAuthProvider
 import com.nuvio.app.features.tracking.TrackingCapability
 import com.nuvio.app.features.tracking.TrackingProviderDescriptor
 import com.nuvio.app.features.tracking.TrackingProviderId
+import com.nuvio.app.features.tracking.TrackingProviders
+import com.nuvio.app.features.tracking.TrackingSettingsRepositoryWorkflow
+import com.nuvio.app.features.trakt.TraktEpisodeMappingServiceWorkflow
+import com.nuvio.app.text.Messages
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -17,6 +20,11 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
 class MdbListTrackerWorkflow(
+    private val addonHttp: AddonHttp,
+    private val messages: Messages,
+    private val tmdbMdbListEpisodesRef: Lazy<TmdbMdbListEpisodesWorkflow>,
+    private val trackingSettingsRepositoryRef: Lazy<TrackingSettingsRepositoryWorkflow>,
+    private val traktEpisodeMappingServiceRef: Lazy<TraktEpisodeMappingServiceWorkflow>,
     private val trackingProviders: TrackingProviders,
     private val platformMdbListSyncStorage: ProfileSyncStore,
     profileRepositoryRef: Lazy<ProfileRepositoryWorkflow>,
@@ -32,12 +40,12 @@ class MdbListTrackerWorkflow(
     private val http = MdbListHttpClient(createHttpEngine(configuration))
     val auth = MdbListAuthRepository(http, configuration, store)
     internal val api = MdbListApiClient(http, auth, store)
-    internal val ratings = MdbListRatingsClient(api, store)
-    val sync = MdbListSyncRepository(platformMdbListSyncStorage, store, api, activeProfile, coroutineScope)
-    val library = MdbListLibraryService(api, sync, store, activeProfile, coroutineScope)
+    internal val ratings = MdbListRatingsClient(addonHttp, api, store)
+    val sync = MdbListSyncRepository(lazy { trackingSettingsRepositoryRef.value }, platformMdbListSyncStorage, store, api, activeProfile, coroutineScope)
+    val library = MdbListLibraryService(messages, api, sync, store, activeProfile, coroutineScope)
     private val history = MdbListHistoryService(api, sync)
     private val scrobble = MdbListScrobbleService(api, sync)
-    private val episodeMappings = MdbListEpisodeMappingService(coroutineScope)
+    private val episodeMappings = MdbListEpisodeMappingService(lazy { tmdbMdbListEpisodesRef.value }, lazy { traktEpisodeMappingServiceRef.value }, coroutineScope)
     val account = MdbListAccountController(auth, store, coroutineScope, { api.refreshUser(it) })
     private val authenticated = MutableStateFlow(store.state.value.isAuthenticated)
     override val isAuthenticated = authenticated.asStateFlow()
@@ -50,7 +58,7 @@ class MdbListTrackerWorkflow(
         )
     )
     val writes = MdbListTrackingWrites(sync, history, scrobble, episodeMappings)
-    val progressProvider = MdbListTrackingProgressProvider(sync, scrobble, episodeMappings, store, activeProfile, ::ensureLoaded)
+    val progressProvider = MdbListTrackingProgressProvider(messages, sync, scrobble, episodeMappings, store, activeProfile, ::ensureLoaded)
     val watchedProvider = MdbListWatchedSyncAdapter(sync, history, episodeMappings, store, activeProfile)
     val libraryProvider = MdbListTrackingLibraryProvider(library, sync, ::ensureLoaded)
     val ratingProvider = MdbListUserRatings(api, sync)

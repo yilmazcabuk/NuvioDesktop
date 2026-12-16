@@ -1,5 +1,7 @@
 package com.nuvio.app.features.settings
 
+import com.nuvio.app.setWindowContent
+
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -183,7 +185,7 @@ class HomescreenCatalogRowSpaceKeyTest {
     fun textFieldModifierKeyHandlerOnlySeesEventsTheFieldLeftUnconsumed() {
         val seenTypes = mutableListOf<KeyEventType>()
         var text by mutableStateOf("")
-        compose.setContent {
+        compose.setWindowContent() {
             NuvioTheme {
                 OutlinedTextField(
                     value = text,
@@ -265,7 +267,7 @@ class HomescreenCatalogRowSpaceKeyTest {
     }
 
     private fun setContent() {
-        compose.setContent {
+        compose.setWindowContent() {
             NuvioTheme {
                 val lazyListState = rememberLazyListState()
                 val reorderableState = rememberReorderableLazyListState(lazyListState) { _, _ -> }

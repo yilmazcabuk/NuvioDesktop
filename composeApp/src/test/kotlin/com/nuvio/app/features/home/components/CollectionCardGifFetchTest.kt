@@ -1,5 +1,7 @@
 package com.nuvio.app.features.home.components
 
+import com.nuvio.app.TestRemoteServices
+import com.nuvio.app.WindowsAdapters
 import com.nuvio.app.core.storage.DesktopStorage
 import com.sun.net.httpserver.HttpServer
 import java.net.InetSocketAddress
@@ -10,11 +12,6 @@ import java.util.Base64
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
-import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.async
-import kotlinx.coroutines.cancelAndJoin
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -22,15 +19,22 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.runBlocking
 
 class CollectionCardGifFetchTest {
+    private val testApp by lazy { WindowsAdapters(::TestRemoteServices) }
+
     @Test
     fun temporaryHttpFailureDoesNotPreventTheNextLoad() = runBlocking {
         withGifFixture(firstStatus = 503) { url, requests, cacheFile ->
-            assertNull(loadDesktopGifCodec(url, WindowsCollectionImageSource))
+            assertNull(loadDesktopGifCodec(url, testApp.dataServices.windowsCollectionImageSource))
             assertFalse(Files.exists(cacheFile), "An HTTP error body was saved as animation data")
 
-            assertEquals(2, assertNotNull(loadDesktopGifCodec(url, WindowsCollectionImageSource)).frameDelaysMs.size)
+            assertEquals(2, assertNotNull(loadDesktopGifCodec(url, testApp.dataServices.windowsCollectionImageSource)).frameDelaysMs.size)
             assertEquals(2, requests.get())
             assertContentEquals(gif, Files.readAllBytes(cacheFile))
         }
@@ -41,7 +45,7 @@ class CollectionCardGifFetchTest {
         withGifFixture { url, requests, cacheFile ->
             Files.createDirectories(cacheFile.parent)
             Files.writeString(cacheFile, "Service unavailable")
-            assertEquals(2, assertNotNull(loadDesktopGifCodec(url, WindowsCollectionImageSource)).frameDelaysMs.size)
+            assertEquals(2, assertNotNull(loadDesktopGifCodec(url, testApp.dataServices.windowsCollectionImageSource)).frameDelaysMs.size)
             assertEquals(1, requests.get())
             assertContentEquals(gif, Files.readAllBytes(cacheFile))
         }
@@ -57,10 +61,10 @@ class CollectionCardGifFetchTest {
         }) { url, requests, _ ->
             coroutineScope {
                 try {
-                    val first = async(start = CoroutineStart.UNDISPATCHED) { loadDesktopGifCodec(url, WindowsCollectionImageSource) }
+                    val first = async(start = CoroutineStart.UNDISPATCHED) { loadDesktopGifCodec(url, testApp.dataServices.windowsCollectionImageSource) }
                     assertTrue(started.await(10, TimeUnit.SECONDS), "The first request did not reach the server")
                     first.cancelAndJoin()
-                    val second = async(start = CoroutineStart.UNDISPATCHED) { loadDesktopGifCodec(url, WindowsCollectionImageSource) }
+                    val second = async(start = CoroutineStart.UNDISPATCHED) { loadDesktopGifCodec(url, testApp.dataServices.windowsCollectionImageSource) }
 
                     release.countDown()
                     assertNotNull(second.await())
@@ -86,7 +90,7 @@ class CollectionCardGifFetchTest {
         val urls = (0 until 20).map { "$baseUrl/$it.png" }
         try {
             urls.forEach { url ->
-                assertNull(loadDesktopGifCodec(url, WindowsCollectionImageSource))
+                assertNull(loadDesktopGifCodec(url, testApp.dataServices.windowsCollectionImageSource))
                 val key = MessageDigest.getInstance("SHA-256").digest(url.toByteArray())
                     .joinToString("") { "%02x".format(it) }
                 val cacheFile = DesktopStorage.cacheDir.resolve("gif-cache").resolve("$key.gif")
@@ -95,7 +99,7 @@ class CollectionCardGifFetchTest {
             assertEquals(20, requests.get())
 
             // Revisiting the earliest URL after loading >15 static cards must not re-fetch it.
-            assertNull(loadDesktopGifCodec(urls.first(), WindowsCollectionImageSource))
+            assertNull(loadDesktopGifCodec(urls.first(), testApp.dataServices.windowsCollectionImageSource))
             assertEquals(20, requests.get(), "Earlier static URL was evicted after 15 cards and re-fetched")
         } finally {
             server.stop(0)

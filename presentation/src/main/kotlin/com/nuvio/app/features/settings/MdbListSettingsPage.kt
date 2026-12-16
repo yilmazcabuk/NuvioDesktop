@@ -1,35 +1,34 @@
 package com.nuvio.app.features.settings
 
-import com.nuvio.app.features.mdblist.RatingProviders
-
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.features.mdblist.MdbListSettings
-import com.nuvio.app.features.mdblist.MdbListSettingsRepository
+import com.nuvio.app.features.mdblist.MdbListSettingsRepositoryWorkflow
+import com.nuvio.app.features.mdblist.RatingProviders
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.action_save
-import nuvio.composeapp.generated.resources.settings_mdb_ratings_credentials_required
-import nuvio.composeapp.generated.resources.settings_mdb_ratings_key_override_description
-import nuvio.composeapp.generated.resources.settings_mdb_ratings_connected_account
 import nuvio.composeapp.generated.resources.settings_mdb_api_key_label
 import nuvio.composeapp.generated.resources.settings_mdb_api_key_title
 import nuvio.composeapp.generated.resources.settings_mdb_enable_ratings
 import nuvio.composeapp.generated.resources.settings_mdb_enable_ratings_description
+import nuvio.composeapp.generated.resources.settings_mdb_ratings_connected_account
+import nuvio.composeapp.generated.resources.settings_mdb_ratings_credentials_required
+import nuvio.composeapp.generated.resources.settings_mdb_ratings_key_override_description
 import nuvio.composeapp.generated.resources.settings_mdb_section_api_key
 import nuvio.composeapp.generated.resources.settings_mdb_section_rating_providers
 import nuvio.composeapp.generated.resources.settings_mdb_section_title
@@ -43,10 +42,10 @@ import nuvio.composeapp.generated.resources.source_metacritic
 import nuvio.composeapp.generated.resources.source_rotten_tomatoes
 import nuvio.composeapp.generated.resources.source_tmdb
 import nuvio.composeapp.generated.resources.source_trakt
-import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
 internal fun LazyListScope.mdbListSettingsContent(
+    mdbListSettingsRepository: MdbListSettingsRepositoryWorkflow,
     isTablet: Boolean,
     settings: MdbListSettings,
 ) {
@@ -63,7 +62,7 @@ internal fun LazyListScope.mdbListSettingsContent(
                     description = stringResource(Res.string.settings_mdb_enable_ratings_description),
                     checked = settings.enabled,
                     isTablet = isTablet,
-                    onCheckedChange = MdbListSettingsRepository::setEnabled,
+                    onCheckedChange = mdbListSettingsRepository::setEnabled,
                 )
                 SettingsGroupDivider(isTablet = isTablet)
                 SettingsSwitchRow(
@@ -72,7 +71,7 @@ internal fun LazyListScope.mdbListSettingsContent(
                     checked = settings.showOnHero,
                     enabled = providerControlsEnabled,
                     isTablet = isTablet,
-                    onCheckedChange = MdbListSettingsRepository::setShowOnHero,
+                    onCheckedChange = mdbListSettingsRepository::setShowOnHero,
                 )
                 if (!settings.hasCredentials) {
                     SettingsGroupDivider(isTablet = isTablet)
@@ -95,7 +94,7 @@ internal fun LazyListScope.mdbListSettingsContent(
                     isTablet = isTablet,
                     value = settings.apiKey,
                     usingConnectedAccount = settings.accountScope != null && !settings.hasApiKey,
-                    onApiKeyCommitted = MdbListSettingsRepository::setApiKey,
+                    onApiKeyCommitted = mdbListSettingsRepository::setApiKey,
                 )
             }
         }

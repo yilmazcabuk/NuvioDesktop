@@ -335,7 +335,7 @@ class WindowsTouchRootsTest {
     }
 
     private fun show(overlay: @Composable () -> Unit) {
-        compose.setContent {
+        compose.setWindowContent() {
             NuvioTheme {
                 Box(Modifier.fillMaxSize().platformTouchScroll()) {
                     list(background, "background", Modifier.fillMaxSize())

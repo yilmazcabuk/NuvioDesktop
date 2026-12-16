@@ -61,6 +61,7 @@ import kotlinx.serialization.json.put
 private const val PUSH_DEBOUNCE_MS = 500L
 
 class ProfileSettingsSyncWorkflow(
+    private val syncClientIdentityRef: Lazy<SyncClientIdentityWorkflow>,
     private val authRepository: AccountSession,
     cardDepthStyleRepositoryRef: Lazy<CardDepthStyleRepositoryWorkflow>,
     private val cardDepthStyleStorage: CardDepthStyleStore,
@@ -289,7 +290,7 @@ class ProfileSettingsSyncWorkflow(
             put("p_profile_id", profileId)
             put("p_platform", profileSettingsPlatform)
             put("p_settings_json", json.encodeToJsonElement(MobileProfileSettingsBlob.serializer(), blob))
-            putSyncOriginClientId()
+            putSyncOriginClientId(syncClientIdentityRef.value)
         }
         accountSync.pushProfileSettingsBlob(params)
         log.d { "pushToRemoteLocked(profileId=$profileId) — success" }
@@ -497,5 +498,3 @@ data class SettingsBlobResponse(
     @SerialName("settings_json") val settingsJson: JsonObject? = null,
     @SerialName("updated_at") val updatedAt: String? = null,
 )
-
-val ProfileSettingsSync: ProfileSettingsSyncWorkflow get() = com.nuvio.app.workflows.profileSettingsSync

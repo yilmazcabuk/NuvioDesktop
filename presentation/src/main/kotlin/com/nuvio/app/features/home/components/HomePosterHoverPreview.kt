@@ -1,8 +1,7 @@
 package com.nuvio.app.features.home.components
 
-import com.nuvio.app.core.ui.SolarIcons
-import com.nuvio.app.controller.rememberIsControllerNavigationActive
-import com.nuvio.app.core.ui.NuvioDesktopAnimation
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -36,12 +35,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -65,27 +62,30 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
+import com.nuvio.app.controller.rememberIsControllerNavigationActive
 import com.nuvio.app.core.build.AppFeaturePolicy
 import com.nuvio.app.core.build.TrailerPlaybackMode
 import com.nuvio.app.core.format.formatReleaseDateForDisplay
 import com.nuvio.app.core.ui.NuvioAsyncImage
+import com.nuvio.app.core.ui.NuvioDesktopAnimation
 import com.nuvio.app.core.ui.NuvioPosterWatchedOverlay
 import com.nuvio.app.core.ui.NuvioTokens
 import com.nuvio.app.core.ui.PosterZoomOverlayCoordinator
+import com.nuvio.app.core.ui.SolarIcons
 import com.nuvio.app.core.ui.nuvio
+import com.nuvio.app.core.ui.platformTouchScroll
 import com.nuvio.app.core.ui.rememberPosterCardStyleUiState
 import com.nuvio.app.core.ui.secondaryClick
-import com.nuvio.app.core.ui.platformTouchScroll
-import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.details.components.DetailIconAction
+import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.library.PendingTrackingMembershipRemoval
 import com.nuvio.app.features.library.TrackingMembershipRemovalConfirmationHost
 import com.nuvio.app.features.library.executeTrackingMembershipOperation
 import com.nuvio.app.features.library.showTrackingMembershipRewriteFeedback
 import com.nuvio.app.features.library.toLibraryItem
-import com.nuvio.app.features.trailer.TrailerPlaybackSource
 import com.nuvio.app.features.tracking.TrackingMembershipApplyResult
 import com.nuvio.app.features.tracking.TrackingProviderId
+import com.nuvio.app.features.trailer.TrailerPlaybackSource
 import com.nuvio.app.isDesktop
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -268,7 +268,7 @@ private fun HomePosterHoverPreviewActiveHost(
         }
         if (trailerRequestId == 0) return@LaunchedEffect
         try {
-            trailerPlaybackSource = resolveHomePosterHoverTrailerPlaybackSource(item)
+            trailerPlaybackSource = resolveHomePosterHoverTrailerPlaybackSource(graph.metaDetailsRepository, graph.trailerPlaybackResolver, item)
         } finally {
             trailerResolutionPending = false
         }
@@ -299,7 +299,7 @@ private fun HomePosterHoverPreviewActiveHost(
                         )
                     }
                 val completeUpdate: suspend (TrackingMembershipApplyResult) -> Unit = { result ->
-                    showTrackingMembershipRewriteFeedback(result)
+                    showTrackingMembershipRewriteFeedback(graph.trackingProviders, result)
                     previewIsSaved = graph.libraryRepository.isSaved(item.id, item.type)
                 }
                 val showFailure: suspend (Throwable) -> Unit = { error ->

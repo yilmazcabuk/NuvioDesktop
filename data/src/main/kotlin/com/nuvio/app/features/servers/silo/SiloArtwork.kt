@@ -7,10 +7,11 @@ import coil3.request.ErrorResult
 import coil3.request.ImageResult
 import com.nuvio.app.features.servers.ServerException
 import com.nuvio.app.features.servers.ServerFailure
-import com.nuvio.app.features.servers.ServerRepository
+import com.nuvio.app.features.servers.ServerRepositoryWorkflow
 import io.ktor.http.Url
 import io.ktor.http.decodeURLQueryComponent
 import io.ktor.http.encodeURLParameter
+import kotlin.time.Clock
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.CancellationException
@@ -20,7 +21,6 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withTimeoutOrNull
-import kotlin.time.Clock
 
 enum class SiloArtworkKind { POSTER, BACKGROUND, LOGO }
 
@@ -63,7 +63,7 @@ object SiloArtworkLink {
 
 /** Fresh Silo artwork links by title, fetched at most a few at a time and kept until shortly before they expire. */
 class SiloArtworkRefresher(
-    private val fetch: suspend (SiloArtworkMark) -> Map<SiloArtworkKind, String>? = ::fetchFromServer,
+    private val fetch: suspend (SiloArtworkMark) -> Map<SiloArtworkKind, String>?,
     private val now: () -> Long = { Clock.System.now().toEpochMilliseconds() },
 ) {
     private class Entry(val links: Map<SiloArtworkKind, String>?, val untilMs: Long)
@@ -147,16 +147,20 @@ class SiloArtworkRefresher(
     }
 }
 
-private suspend fun fetchFromServer(mark: SiloArtworkMark): Map<SiloArtworkKind, String>? =
-    ServerRepository.call(mark.connectionId) { provider, session ->
+private suspend fun fetchFromServer(serverRepository: ServerRepositoryWorkflow, mark: SiloArtworkMark): Map<SiloArtworkKind, String>? =
+    serverRepository.call(mark.connectionId) { provider, session ->
         (provider as? SiloProvider)?.freshArtwork(session, mark.contentId)
     }
 
 /** Swaps an expired (or refused) Silo artwork link for a fresh one before the picture is downloaded. */
 class SiloArtworkInterceptor(
-    private val refresher: SiloArtworkRefresher = SiloArtworkRefresher(),
+    private val refresher: SiloArtworkRefresher,
     private val nowSeconds: () -> Long = { Clock.System.now().epochSeconds },
 ) : Interceptor {
+    constructor(servers: Lazy<ServerRepositoryWorkflow>) : this(
+        SiloArtworkRefresher(fetch = { fetchFromServer(servers.value, it) }),
+    )
+
     override suspend fun intercept(chain: Interceptor.Chain): ImageResult {
         val request = chain.request
         val url = request.data as? String ?: return chain.proceed()

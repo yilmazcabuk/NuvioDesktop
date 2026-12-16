@@ -1,5 +1,7 @@
 package com.nuvio.app.features.shuffle
 
+import com.nuvio.app.TestRemoteServices
+import com.nuvio.app.WindowsAdapters
 import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.details.MetaVideo
 import com.nuvio.app.features.home.applyHomeShuffle
@@ -14,6 +16,8 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class ShuffleProjectionTest {
+    private val testApp by lazy { WindowsAdapters(::TestRemoteServices) }
+
     private val videos = (1..4).map { MetaVideo("show:1:$it", "Episode $it", season = 1, episode = it) }
     private val meta = MetaDetails("show", "series", "Show", videos = videos)
     private val settings = EpisodeShuffleSettings(enabled = true)
@@ -21,7 +25,7 @@ class ShuffleProjectionTest {
 
     @Test
     fun latestPartialEpisodeTakesPrecedenceOverShuffleAndFurthestProgress() {
-        val action = meta.shufflePrimaryAction(1, settings,
+        val action = meta.shufflePrimaryAction(testApp.graph.episodeShuffleRepository, testApp.graph.ports.messages, testApp.graph.watchingState, 1, settings,
             listOf(progress(4, 20f, 1), progress(1, 30f, 2)), emptySet(), 0, EpisodeShuffle())
         assertEquals(1, action?.episodeNumber)
         assertEquals(30L, action?.resumePositionMs)
@@ -29,7 +33,7 @@ class ShuffleProjectionTest {
 
     @Test
     fun completedProgressAndWatchedMarkersLeaveOnlyEligibleEpisode() {
-        val action = meta.shufflePrimaryAction(1, settings,
+        val action = meta.shufflePrimaryAction(testApp.graph.episodeShuffleRepository, testApp.graph.ports.messages, testApp.graph.watchingState, 1, settings,
             listOf(progress(1, 95f), progress(2, 100f)),
             setOf(watchedItemKey("series", "show", 1, 3)), 0, EpisodeShuffle())
         assertEquals(4, action?.episodeNumber)
@@ -38,7 +42,7 @@ class ShuffleProjectionTest {
 
     @Test
     fun caughtUpUnwatchedHasNoSequentialFallback() {
-        assertNull(meta.shufflePrimaryAction(1, settings,
+        assertNull(meta.shufflePrimaryAction(testApp.graph.episodeShuffleRepository, testApp.graph.ports.messages, testApp.graph.watchingState, 1, settings,
             (1..4).map { progress(it, 100f) }, emptySet(), 0, EpisodeShuffle()))
     }
 
@@ -75,7 +79,7 @@ class ShuffleProjectionTest {
     fun homeOmitsEmptyPoolAndRetainsNormalItemsWhenPaused() {
         assertTrue(home(listOf(item(5, true)), (1..4).map { progress(it, 100f) }).isEmpty())
         val items = listOf(item(5, true))
-        assertEquals(items, applyHomeShuffle(items, 1, profile.copy(available = false), emptyList(),
+        assertEquals(items, applyHomeShuffle(testApp.graph.ports.messages, testApp.graph.watchingState, items, 1, profile.copy(available = false), emptyList(),
             emptySet(), EpisodeShuffle(), 0) { videos })
     }
 
@@ -83,7 +87,7 @@ class ShuffleProjectionTest {
     fun watchedShuffleArtworkRemainsVisible() {
         val watchedProfile = profile.copy(shows = mapOf("show" to settings.copy(includeWatched = true)))
         val video = videos.first().copy(thumbnail = "episode.jpg")
-        val item = applyHomeShuffle(listOf(item(5, true)), 1, watchedProfile, listOf(progress(1, 100f)),
+        val item = applyHomeShuffle(testApp.graph.ports.messages, testApp.graph.watchingState, listOf(item(5, true)), 1, watchedProfile, listOf(progress(1, 100f)),
             emptySet(), EpisodeShuffle(), 0) { listOf(video) }.single()
         assertTrue(item.isWatched)
         assertFalse(item.shouldBlurContinueWatchingArtwork(true, true, video.thumbnail))
@@ -91,7 +95,7 @@ class ShuffleProjectionTest {
     }
 
     private fun home(items: List<ContinueWatchingItem>, progress: List<WatchProgressEntry>) =
-        applyHomeShuffle(items, 1, profile, progress, emptySet(), EpisodeShuffle(), 0) { videos }
+        applyHomeShuffle(testApp.graph.ports.messages, testApp.graph.watchingState, items, 1, profile, progress, emptySet(), EpisodeShuffle(), 0) { videos }
 
     private fun item(number: Int, next: Boolean = false) = ContinueWatchingItem(
         parentMetaId = "show", parentMetaType = "series", videoId = "show:1:$number", title = "Show",

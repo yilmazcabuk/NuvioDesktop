@@ -1,5 +1,7 @@
 package com.nuvio.app.features.home
 
+import com.nuvio.app.setWindowContent
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
@@ -34,7 +36,7 @@ class HomeKeyboardNavigationTest {
     private val list = LazyListState()
 
     private fun showShelves(viewportHeight: Dp, initialRow: Int, spacing: Dp = 0.dp) {
-        compose.setContent {
+        compose.setWindowContent() {
             NuvioTheme {
                 ControllerNavigationHost(TabsRoute, AppScreenTab.Home, onBack = { false })
                 LazyColumn(

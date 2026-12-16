@@ -1,7 +1,6 @@
 package com.nuvio.app.features.plugins.runtime
 
 import com.nuvio.app.features.plugins.PluginRuntimeResult
-import com.nuvio.app.adapters
 
 interface PluginExecutor {
     fun setSearchPaused(paused: Boolean)
@@ -19,5 +18,3 @@ interface PluginExecutor {
         scraperId: String,
     ): String?
 }
-
-val PluginRuntime: PluginExecutor get() = adapters.pluginExecutor

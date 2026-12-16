@@ -1,5 +1,7 @@
 package com.nuvio.app.features.player
 
+import com.nuvio.app.features.addons.AddonHttp
+import com.nuvio.app.features.addons.AddonRepositoryWorkflow
 import com.nuvio.app.text.MessageKey
 import com.nuvio.app.text.Messages
 import kotlinx.coroutines.CancellationException
@@ -14,6 +16,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 class SubtitleRepositoryWorkflow(
+    private val addonHttp: AddonHttp,
+    private val addonRepositoryRef: Lazy<AddonRepositoryWorkflow>,
     private val messages: Messages,
     private val videoHasher: VideoHasher,
 ) {
@@ -109,7 +113,7 @@ class SubtitleRepositoryWorkflow(
         videoId: String,
         extras: SubtitleRequestExtras?,
     ) {
-        val requests = addonSubtitleRequests(type, videoId, extras)
+        val requests = addonSubtitleRequests(addonRepositoryRef.value, messages, type, videoId, extras)
         if (requests.isEmpty()) {
             _isLoading.value = false
             return
@@ -117,7 +121,7 @@ class SubtitleRepositoryWorkflow(
 
         _loadingProgress.value = SubtitleLoadingProgress(total = requests.size)
         val addonOrder = requests.map { it.addonName }.distinct().withIndex().associate { (index, name) -> name to index }
-        val ordered = loadAddonSubtitles(requests) { request, subtitles ->
+        val ordered = loadAddonSubtitles(addonHttp, messages, requests) { request, subtitles ->
             _addonSubtitles.update { current ->
                 (current + subtitles).sortedBy { addonOrder[it.addonName] ?: Int.MAX_VALUE }
             }
@@ -139,5 +143,3 @@ data class SubtitleLoadingProgress(
     val completed: Int = 0,
     val addonName: String? = null,
 )
-
-val SubtitleRepository: SubtitleRepositoryWorkflow get() = com.nuvio.app.workflows.subtitleRepository

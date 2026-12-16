@@ -1,20 +1,16 @@
 package com.nuvio.app.features.trakt
 
-import com.nuvio.app.features.tracking.TrackingProviders
-
 import co.touchlab.kermit.Logger
 import com.nuvio.app.features.addons.AddonHttp
-import com.nuvio.app.features.addons.httpGetTextWithHeaders
-import com.nuvio.app.features.addons.httpPostJsonWithHeaders
-import com.nuvio.app.features.addons.httpRequestRaw
 import com.nuvio.app.features.profiles.ProfileRepositoryWorkflow
 import com.nuvio.app.features.tracking.TrackingAuthProvider
 import com.nuvio.app.features.tracking.TrackingCapability
 import com.nuvio.app.features.tracking.TrackingProviderDescriptor
 import com.nuvio.app.features.tracking.TrackingProviderId
+import com.nuvio.app.features.tracking.TrackingProviders
 import com.nuvio.app.isDesktop
 import com.nuvio.app.text.MessageKey
-import com.nuvio.app.text.messageText
+import com.nuvio.app.text.Messages
 import io.ktor.http.Url
 import io.ktor.http.encodeURLParameter
 import kotlin.random.Random
@@ -39,6 +35,7 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
 class TraktAuthRepositoryWorkflow(
+    private val messages: Messages,
     private val trackingProviders: TrackingProviders,
     private val watchedSnapshots: TraktWatchedShowSnapshotStore,
     profileRepositoryRef: Lazy<ProfileRepositoryWorkflow>,
@@ -136,7 +133,7 @@ class TraktAuthRepositoryWorkflow(
     fun onConnectRequested(profileId: Int = profileRepository.activeProfileId): String? {
         ensureLoaded(profileId)
         if (!hasRequiredCredentials()) {
-            publish(errorMessage = localizedString(MessageKey.trakt_missing_credentials))
+            publish(errorMessage = localizedString(messages, MessageKey.trakt_missing_credentials))
             return null
         }
 
@@ -151,7 +148,7 @@ class TraktAuthRepositoryWorkflow(
         )
         persist(profileId)
         publish(
-            statusMessage = localizedString(MessageKey.trakt_complete_sign_in_browser),
+            statusMessage = localizedString(messages, MessageKey.trakt_complete_sign_in_browser),
             errorMessage = null,
         )
 
@@ -265,7 +262,7 @@ class TraktAuthRepositoryWorkflow(
         if (existingVerificationUrl != null) {
             publish(
                 isLoading = false,
-                statusMessage = localizedString(MessageKey.trakt_device_authorization_waiting),
+                statusMessage = localizedString(messages, MessageKey.trakt_device_authorization_waiting),
                 errorMessage = null,
             )
             startDevicePollingIfNeeded(profileId)
@@ -277,7 +274,7 @@ class TraktAuthRepositoryWorkflow(
         persist(profileId)
         publish(
             isLoading = true,
-            statusMessage = localizedString(MessageKey.trakt_device_authorization_starting),
+            statusMessage = localizedString(messages, MessageKey.trakt_device_authorization_starting),
             errorMessage = null,
         )
         val generation = profileGeneration
@@ -314,7 +311,7 @@ class TraktAuthRepositoryWorkflow(
             publish(
                 isLoading = false,
                 statusMessage = null,
-                errorMessage = localizedString(MessageKey.trakt_device_authorization_failed),
+                errorMessage = localizedString(messages, MessageKey.trakt_device_authorization_failed),
             )
             return
         }
@@ -333,7 +330,7 @@ class TraktAuthRepositoryWorkflow(
         persist(profileId)
         publish(
             isLoading = false,
-            statusMessage = localizedString(MessageKey.trakt_device_authorization_waiting),
+            statusMessage = localizedString(messages, MessageKey.trakt_device_authorization_waiting),
             errorMessage = null,
         )
         startDevicePollingIfNeeded(profileId)
@@ -348,7 +345,7 @@ class TraktAuthRepositoryWorkflow(
             publish(
                 isLoading = false,
                 statusMessage = null,
-                errorMessage = localizedString(MessageKey.trakt_device_authorization_expired),
+                errorMessage = localizedString(messages, MessageKey.trakt_device_authorization_expired),
             )
             return
         }
@@ -381,7 +378,7 @@ class TraktAuthRepositoryWorkflow(
                 publish(
                     isLoading = false,
                     statusMessage = null,
-                    errorMessage = localizedString(MessageKey.trakt_device_authorization_expired),
+                    errorMessage = localizedString(messages, MessageKey.trakt_device_authorization_expired),
                 )
                 return
             }
@@ -407,7 +404,7 @@ class TraktAuthRepositoryWorkflow(
                 TraktDeviceTokenResult.Pending -> {
                     publish(
                         isLoading = false,
-                        statusMessage = localizedString(MessageKey.trakt_device_authorization_waiting),
+                        statusMessage = localizedString(messages, MessageKey.trakt_device_authorization_waiting),
                         errorMessage = null,
                     )
                 }
@@ -416,7 +413,7 @@ class TraktAuthRepositoryWorkflow(
                     intervalSeconds += authState.pendingDeviceIntervalSeconds?.coerceAtLeast(1) ?: 5
                     publish(
                         isLoading = false,
-                        statusMessage = localizedString(MessageKey.trakt_device_authorization_waiting),
+                        statusMessage = localizedString(messages, MessageKey.trakt_device_authorization_waiting),
                         errorMessage = null,
                     )
                 }
@@ -427,7 +424,7 @@ class TraktAuthRepositoryWorkflow(
                     publish(
                         isLoading = false,
                         statusMessage = null,
-                        errorMessage = localizedString(MessageKey.trakt_device_authorization_expired),
+                        errorMessage = localizedString(messages, MessageKey.trakt_device_authorization_expired),
                     )
                     return
                 }
@@ -438,7 +435,7 @@ class TraktAuthRepositoryWorkflow(
                     publish(
                         isLoading = false,
                         statusMessage = null,
-                        errorMessage = localizedString(MessageKey.trakt_authorization_denied),
+                        errorMessage = localizedString(messages, MessageKey.trakt_authorization_denied),
                     )
                     return
                 }
@@ -450,7 +447,7 @@ class TraktAuthRepositoryWorkflow(
                         isLoading = false,
                         statusMessage = null,
                         errorMessage = result.message
-                            ?: localizedString(MessageKey.trakt_sign_in_complete_failed),
+                            ?: localizedString(messages, MessageKey.trakt_sign_in_complete_failed),
                     )
                     return
                 }
@@ -506,7 +503,7 @@ class TraktAuthRepositoryWorkflow(
             persist(profileId)
             publish(
                 isLoading = false,
-                errorMessage = localizedString(MessageKey.trakt_invalid_callback),
+                errorMessage = localizedString(messages, MessageKey.trakt_invalid_callback),
             )
             return
         }
@@ -514,7 +511,7 @@ class TraktAuthRepositoryWorkflow(
         val errorCode = parsedUrl.parameters["error"]
         if (!errorCode.isNullOrBlank()) {
             val errorDescription = parsedUrl.parameters["error_description"]
-                ?: localizedString(MessageKey.trakt_authorization_denied)
+                ?: localizedString(messages, MessageKey.trakt_authorization_denied)
             clearPendingAuthorization()
             persist(profileId)
             publish(
@@ -530,7 +527,7 @@ class TraktAuthRepositoryWorkflow(
             persist(profileId)
             publish(
                 isLoading = false,
-                errorMessage = localizedString(MessageKey.trakt_missing_auth_code),
+                errorMessage = localizedString(messages, MessageKey.trakt_missing_auth_code),
             )
             return
         }
@@ -542,7 +539,7 @@ class TraktAuthRepositoryWorkflow(
             persist(profileId)
             publish(
                 isLoading = false,
-                errorMessage = localizedString(MessageKey.trakt_invalid_callback_state),
+                errorMessage = localizedString(messages, MessageKey.trakt_invalid_callback_state),
             )
             return
         }
@@ -577,7 +574,7 @@ class TraktAuthRepositoryWorkflow(
         if (response == null) {
             clearPendingAuthorization()
             persist(profileId)
-            publish(isLoading = false, errorMessage = localizedString(MessageKey.trakt_sign_in_complete_failed))
+            publish(isLoading = false, errorMessage = localizedString(messages, MessageKey.trakt_sign_in_complete_failed))
             return
         }
 
@@ -588,7 +585,7 @@ class TraktAuthRepositoryWorkflow(
         if (parsed == null) {
             clearPendingAuthorization()
             persist(profileId)
-            publish(isLoading = false, errorMessage = localizedString(MessageKey.trakt_invalid_token_response))
+            publish(isLoading = false, errorMessage = localizedString(messages, MessageKey.trakt_invalid_token_response))
             return
         }
 
@@ -612,7 +609,7 @@ class TraktAuthRepositoryWorkflow(
         refreshUserSettings(profileId)
         publish(
             isLoading = false,
-            statusMessage = localizedString(MessageKey.trakt_connected_status),
+            statusMessage = localizedString(messages, MessageKey.trakt_connected_status),
             errorMessage = null,
         )
     }
@@ -646,7 +643,7 @@ class TraktAuthRepositoryWorkflow(
         persist(profileId)
         publish(
             isLoading = false,
-            statusMessage = localizedString(MessageKey.trakt_disconnected_status),
+            statusMessage = localizedString(messages, MessageKey.trakt_disconnected_status),
             errorMessage = null,
         )
     }
@@ -728,7 +725,7 @@ class TraktAuthRepositoryWorkflow(
         publish(
             isLoading = false,
             statusMessage = null,
-            errorMessage = localizedString(MessageKey.trakt_authorization_expired_reconnect),
+            errorMessage = localizedString(messages, MessageKey.trakt_authorization_expired_reconnect),
         )
     }
 
@@ -971,6 +968,4 @@ private data class TraktUserDto(
 private data class TraktUserIdsDto(
     val slug: String? = null,
 )
-    private fun localizedString(resource: MessageKey): String = runBlocking { messageText(resource) }
-
-val TraktAuthRepository: TraktAuthRepositoryWorkflow get() = com.nuvio.app.workflows.traktAuthRepository
+    private fun localizedString(messages: Messages, resource: MessageKey): String = runBlocking { messages.resolve(resource) }

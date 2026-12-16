@@ -185,7 +185,7 @@ class WindowsTouchScrollTest {
     @Test
     fun genuineComposeTouchStillUsesNativeScrolling() {
         var position = { 0 }
-        compose.setContent {
+        compose.setWindowContent() {
             val state = rememberScrollState()
             position = { state.value }
             Box(Modifier.size(300.dp).touchScrollFallback({ true }) { _, delta -> scrolls += delta }) {
@@ -217,7 +217,7 @@ class WindowsTouchScrollTest {
     @Test
     fun nestedFallbacksOnlyScrollTheInnerScope() {
         var outerScrolls = 0
-        compose.setContent {
+        compose.setWindowContent() {
             Box(Modifier.size(300.dp).touchScrollFallback({ true }) { _, _ -> outerScrolls++ }) {
                 Box(Modifier.size(300.dp).touchScrollFallback({ true }) { _, delta -> scrolls += delta }) {
                     Box(Modifier.size(300.dp).clickable { clicks++ }.testTag("target"))
@@ -239,7 +239,7 @@ class WindowsTouchScrollTest {
     }
 
     private fun showContent(touch: Boolean, child: Modifier = Modifier) {
-        compose.setContent {
+        compose.setWindowContent() {
             Box(Modifier.size(300.dp).touchScrollFallback({ touch }) { _, delta -> scrolls += delta }) {
                 Box(Modifier.size(300.dp).then(child).clickable { clicks++ }.testTag("target"))
             }

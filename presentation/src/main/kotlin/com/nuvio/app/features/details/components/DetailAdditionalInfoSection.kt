@@ -33,6 +33,7 @@ fun DetailAdditionalInfoSection(
     modifier: Modifier = Modifier,
     showHeader: Boolean = true,
 ) {
+    val screenGraph = com.nuvio.app.LocalGraph.current
     val isSeriesLike = meta.type == "series" || meta.videos.any { it.season != null || it.episode != null }
     val title = if (isSeriesLike) {
         stringResource(Res.string.details_show_details)
@@ -46,7 +47,7 @@ fun DetailAdditionalInfoSection(
         meta.releaseInfo?.let {
             add(stringResource(Res.string.details_release_info) to formatReleaseDateForDisplay(it))
         }
-        formatRuntimeForDisplay(meta.runtime)?.let {
+        formatRuntimeForDisplay(screenGraph.ports.messages, meta.runtime)?.let {
             add(stringResource(Res.string.details_runtime) to it)
         }
         meta.ageRating?.let { add(stringResource(Res.string.details_certification) to it) }

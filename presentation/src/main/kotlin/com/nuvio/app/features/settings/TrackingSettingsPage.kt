@@ -1,5 +1,7 @@
 package com.nuvio.app.features.settings
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -10,12 +12,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -26,6 +26,7 @@ import com.nuvio.app.core.ui.NuvioLoadingIndicator
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.features.library.LibrarySourceMode
 import com.nuvio.app.features.simkl.SimklAnimeIdPreference
+import com.nuvio.app.features.simkl.SimklAuthRepositoryWorkflow
 import com.nuvio.app.features.simkl.SimklAuthUiState
 import com.nuvio.app.features.simkl.SimklConnectionMode
 import com.nuvio.app.features.tracking.TrackingProviderId
@@ -41,15 +42,38 @@ import com.nuvio.app.features.trakt.TraktContinueWatchingDaysOptions
 import com.nuvio.app.features.trakt.normalizeTraktContinueWatchingDaysCap
 import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.Res
-import nuvio.composeapp.generated.resources.tracking_source_mdblist
-import nuvio.composeapp.generated.resources.settings_mdblist_library_description
-import nuvio.composeapp.generated.resources.settings_mdblist_progress_description
 import nuvio.composeapp.generated.resources.action_retry
+import nuvio.composeapp.generated.resources.compose_action_off
+import nuvio.composeapp.generated.resources.settings_mdblist_library_description
+import nuvio.composeapp.generated.resources.settings_mdblist_library_lists
+import nuvio.composeapp.generated.resources.settings_mdblist_library_lists_description
+import nuvio.composeapp.generated.resources.settings_mdblist_library_lists_summary
+import nuvio.composeapp.generated.resources.settings_mdblist_progress_description
+import nuvio.composeapp.generated.resources.settings_tracking_anime_id_dialog_subtitle
+import nuvio.composeapp.generated.resources.settings_tracking_anime_id_dialog_title
+import nuvio.composeapp.generated.resources.settings_tracking_anime_id_imdb
+import nuvio.composeapp.generated.resources.settings_tracking_anime_id_imdb_description
+import nuvio.composeapp.generated.resources.settings_tracking_anime_id_kitsu
+import nuvio.composeapp.generated.resources.settings_tracking_anime_id_kitsu_description
+import nuvio.composeapp.generated.resources.settings_tracking_anime_id_mal
+import nuvio.composeapp.generated.resources.settings_tracking_anime_id_mal_description
+import nuvio.composeapp.generated.resources.settings_tracking_anime_id_subtitle
+import nuvio.composeapp.generated.resources.settings_tracking_anime_id_title
+import nuvio.composeapp.generated.resources.settings_tracking_anime_id_tvdb
+import nuvio.composeapp.generated.resources.settings_tracking_anime_id_tvdb_description
+import nuvio.composeapp.generated.resources.settings_tracking_anime_section
 import nuvio.composeapp.generated.resources.settings_tracking_connect_first
 import nuvio.composeapp.generated.resources.settings_tracking_data_sources
+import nuvio.composeapp.generated.resources.settings_tracking_mdblist_section
 import nuvio.composeapp.generated.resources.settings_tracking_nuvio_library_description
 import nuvio.composeapp.generated.resources.settings_tracking_nuvio_progress_description
 import nuvio.composeapp.generated.resources.settings_tracking_progress_refresh_failed
+import nuvio.composeapp.generated.resources.settings_tracking_ratings
+import nuvio.composeapp.generated.resources.settings_tracking_ratings_description
+import nuvio.composeapp.generated.resources.settings_tracking_ratings_mdblist_description
+import nuvio.composeapp.generated.resources.settings_tracking_ratings_off_description
+import nuvio.composeapp.generated.resources.settings_tracking_ratings_picker_subtitle
+import nuvio.composeapp.generated.resources.settings_tracking_ratings_simkl_description
 import nuvio.composeapp.generated.resources.settings_tracking_services
 import nuvio.composeapp.generated.resources.settings_tracking_simkl_library_description
 import nuvio.composeapp.generated.resources.settings_tracking_simkl_progress_description
@@ -61,32 +85,9 @@ import nuvio.composeapp.generated.resources.settings_tracking_trakt_progress_des
 import nuvio.composeapp.generated.resources.settings_tracking_trakt_progress_required
 import nuvio.composeapp.generated.resources.settings_tracking_trakt_recommendations_description
 import nuvio.composeapp.generated.resources.settings_tracking_viewing_discovery
-import nuvio.composeapp.generated.resources.settings_tracking_anime_id_dialog_subtitle
-import nuvio.composeapp.generated.resources.settings_tracking_anime_id_dialog_title
-import nuvio.composeapp.generated.resources.settings_tracking_anime_id_imdb
-import nuvio.composeapp.generated.resources.settings_tracking_anime_id_imdb_description
-import nuvio.composeapp.generated.resources.settings_tracking_anime_id_kitsu
-import nuvio.composeapp.generated.resources.settings_tracking_anime_id_kitsu_description
-import nuvio.composeapp.generated.resources.settings_tracking_anime_id_tvdb
-import nuvio.composeapp.generated.resources.settings_tracking_anime_id_tvdb_description
-import nuvio.composeapp.generated.resources.settings_tracking_anime_id_mal
-import nuvio.composeapp.generated.resources.settings_tracking_anime_id_mal_description
-import nuvio.composeapp.generated.resources.settings_tracking_anime_id_subtitle
-import nuvio.composeapp.generated.resources.settings_tracking_anime_id_title
-import nuvio.composeapp.generated.resources.settings_tracking_anime_section
-import nuvio.composeapp.generated.resources.settings_tracking_mdblist_section
-import nuvio.composeapp.generated.resources.compose_action_off
-import nuvio.composeapp.generated.resources.settings_tracking_ratings
-import nuvio.composeapp.generated.resources.settings_tracking_ratings_description
-import nuvio.composeapp.generated.resources.settings_tracking_ratings_mdblist_description
-import nuvio.composeapp.generated.resources.settings_tracking_ratings_off_description
-import nuvio.composeapp.generated.resources.settings_tracking_ratings_picker_subtitle
-import nuvio.composeapp.generated.resources.settings_tracking_ratings_simkl_description
-import nuvio.composeapp.generated.resources.settings_mdblist_library_lists
-import nuvio.composeapp.generated.resources.settings_mdblist_library_lists_description
-import nuvio.composeapp.generated.resources.settings_mdblist_library_lists_summary
 import nuvio.composeapp.generated.resources.settings_trakt_comments
 import nuvio.composeapp.generated.resources.settings_trakt_comments_description
+import nuvio.composeapp.generated.resources.tracking_source_mdblist
 import nuvio.composeapp.generated.resources.tracking_source_simkl
 import nuvio.composeapp.generated.resources.tracking_watch_progress_dialog_subtitle
 import nuvio.composeapp.generated.resources.trakt_all_history
@@ -103,11 +104,11 @@ import nuvio.composeapp.generated.resources.trakt_library_source_title
 import nuvio.composeapp.generated.resources.trakt_library_source_trakt
 import nuvio.composeapp.generated.resources.trakt_more_like_this_source_dialog_subtitle
 import nuvio.composeapp.generated.resources.trakt_more_like_this_source_dialog_title
+import nuvio.composeapp.generated.resources.trakt_more_like_this_source_simkl
 import nuvio.composeapp.generated.resources.trakt_more_like_this_source_subtitle
 import nuvio.composeapp.generated.resources.trakt_more_like_this_source_title
 import nuvio.composeapp.generated.resources.trakt_more_like_this_source_tmdb
 import nuvio.composeapp.generated.resources.trakt_more_like_this_source_trakt
-import nuvio.composeapp.generated.resources.trakt_more_like_this_source_simkl
 import nuvio.composeapp.generated.resources.trakt_watch_progress_dialog_title
 import nuvio.composeapp.generated.resources.trakt_watch_progress_source_nuvio
 import nuvio.composeapp.generated.resources.trakt_watch_progress_source_trakt
@@ -280,6 +281,7 @@ private fun TrackingDataSources(
         }
         if (traktConnected || simklConnected) {
             val effectiveRecommendationsSource = effectiveTrackingRecommendationsSource(
+                graph.simklAuthRepository,
                 source = settingsUiState.moreLikeThisSource,
                 traktConnected = traktConnected,
             )
@@ -354,6 +356,7 @@ private fun TrackingDataSources(
             title = stringResource(Res.string.trakt_more_like_this_source_dialog_title),
             subtitle = stringResource(Res.string.trakt_more_like_this_source_dialog_subtitle),
             selectedValue = effectiveTrackingRecommendationsSource(
+                graph.simklAuthRepository,
                 source = settingsUiState.moreLikeThisSource,
                 traktConnected = traktConnected,
             ),
@@ -701,6 +704,7 @@ private fun continueWatchingDaysCapLabel(daysCap: Int): String {
 }
 
 internal fun effectiveTrackingRecommendationsSource(
+    simklAuthRepository: SimklAuthRepositoryWorkflow,
     source: MoreLikeThisSourcePreference,
     traktConnected: Boolean,
 ): MoreLikeThisSourcePreference {
@@ -708,8 +712,8 @@ internal fun effectiveTrackingRecommendationsSource(
         return MoreLikeThisSourcePreference.TMDB
     }
     if (source == MoreLikeThisSourcePreference.SIMKL) {
-        com.nuvio.app.features.simkl.SimklAuthRepository.ensureLoaded()
-        if (!com.nuvio.app.features.simkl.SimklAuthRepository.isAuthenticated.value) {
+        simklAuthRepository.ensureLoaded()
+        if (!simklAuthRepository.isAuthenticated.value) {
             return MoreLikeThisSourcePreference.TMDB
         }
     }

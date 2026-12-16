@@ -45,5 +45,3 @@ interface AccountSync {
     suspend fun downloadAsset(bucket: String, path: String): ByteArray
     suspend fun avatarUrl(bucket: String, path: String): String
 }
-
-val accountSync: AccountSync get() = com.nuvio.app.adapters.remote.accounts

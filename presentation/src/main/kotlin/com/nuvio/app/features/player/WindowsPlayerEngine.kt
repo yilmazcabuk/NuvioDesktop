@@ -1,5 +1,6 @@
 package com.nuvio.app.features.player
 
+import androidx.compose.runtime.getValue
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -7,11 +8,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.captionBar
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -20,26 +21,24 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.ui.awt.SwingPanel
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.awt.SwingPanel
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.core.ui.LocalNuvioPlatformDensity
+import com.nuvio.app.features.audiosync.createDesktopAudioSyncFallback
+import com.nuvio.app.features.autosync.AutoSyncMpvCoordinator
 import com.nuvio.app.features.player.desktop.DesktopHostOs
-import com.nuvio.app.features.player.desktop.DesktopPlayerPictureInPicture
 import com.nuvio.app.features.player.desktop.NativePlayerController
 import com.nuvio.app.features.player.desktop.NativePlayerHost
 import com.nuvio.app.features.player.desktop.desktopFullscreenChanges
-import com.nuvio.app.features.audiosync.createDesktopAudioSyncFallback
-import com.nuvio.app.features.autosync.AutoSyncMpvCoordinator
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.drop
@@ -122,10 +121,11 @@ private fun NativePlayerSurface(
     onSnapshot: (PlayerPlaybackSnapshot) -> Unit,
     onError: (String?) -> Unit,
 ) {
+    val screenDesktop = com.nuvio.app.LocalDesktop.current
     val graph = com.nuvio.app.LocalGraph.current
     val platformDensity = LocalNuvioPlatformDensity.current
     val host = remember { NativePlayerHost() }
-    val controller = remember(host) { NativePlayerController(host) }
+    val controller = remember(host) { NativePlayerController(lazy { screenDesktop.desktopPlayerPictureInPicture }, lazy { screenDesktop.nativePlayerBridge }, lazy { graph.playerSettingsRepository }, graph.ports.fontFiles, graph.ports.messages, graph.stores.desktopPlayerVolumeStore, host) }
     val hostFirstPaintComplete = remember { mutableStateOf(false) }
     val hostFirstFullSizePaintComplete = remember { mutableStateOf(false) }
     val playbackHeaders = remember(sourceHeaders) { sanitizePlaybackHeaders(sourceHeaders) }
@@ -140,6 +140,9 @@ private fun NativePlayerSurface(
                 .orEmpty()
         }
         AutoSyncMpvCoordinator(
+            lazy { graph.autoSyncPreferencesRepository },
+            lazy { graph.automaticSubtitleSync },
+            lazy { graph.embeddedSubtitleTimelineLoader },
             scope = autoSyncScope,
             sourceUrl = sourceUrl,
             sourceHeaders = playbackHeaders,
@@ -148,6 +151,11 @@ private fun NativePlayerSurface(
             platform = graph.ports.subtitleFiles,
             audioFallbackFactory = {
                 createDesktopAudioSyncFallback(
+                    graph::audioInitialize,
+                    graph.autoSyncPreferencesRepository,
+                    graph.automaticSubtitleSync,
+                    graph.ports.subtitleFiles,
+                    graph.sileroVadBundle,
                     reader = audioServices.audioSpots,
                     recognizers = audioServices.recognizers,
                     scope = autoSyncScope,
@@ -183,8 +191,8 @@ private fun NativePlayerSurface(
     }
 
     DisposableEffect(host) {
-        DesktopPlayerPictureInPicture.setHost(host)
-        DesktopPlayerPictureInPicture.setController(controller)
+        screenDesktop.desktopPlayerPictureInPicture.setHost(host)
+        screenDesktop.desktopPlayerPictureInPicture.setController(controller)
         host.onDisplayableChanged = { displayable ->
             if (!displayable) {
                 hostFirstPaintComplete.value = false
@@ -198,7 +206,7 @@ private fun NativePlayerSurface(
             hostFirstFullSizePaintComplete.value = true
         }
         onDispose {
-            DesktopPlayerPictureInPicture.release()
+            screenDesktop.desktopPlayerPictureInPicture.release()
             host.onDisplayableChanged = null
             host.onFirstPaint = null
             host.onFirstFullSizePaint = null
@@ -284,11 +292,11 @@ private fun NativePlayerSurface(
 
     LaunchedEffect(controller, playerControlsState) {
         controller.updateControls(playerControlsState)
-        DesktopPlayerPictureInPicture.setWindowTitle(playerControlsState.pipWindowTitle)
+        screenDesktop.desktopPlayerPictureInPicture.setWindowTitle(playerControlsState.pipWindowTitle)
     }
 
     LaunchedEffect(controller) {
-        DesktopPlayerPictureInPicture.changes.drop(1).collect {
+        screenDesktop.desktopPlayerPictureInPicture.changes.drop(1).collect {
             controller.updateControls(latestControlsState.value)
         }
     }
@@ -311,8 +319,8 @@ private fun NativePlayerSurface(
         }
     }
 
-    val pipChanges by DesktopPlayerPictureInPicture.changes.collectAsState()
-    val isInPip = pipChanges >= 0 && DesktopPlayerPictureInPicture.isEnabled
+    val pipChanges by screenDesktop.desktopPlayerPictureInPicture.changes.collectAsState()
+    val isInPip = pipChanges >= 0 && screenDesktop.desktopPlayerPictureInPicture.isEnabled
 
     Box(
         modifier = modifier
@@ -360,7 +368,7 @@ private fun NativePlayerSurface(
                     )
                     Spacer(modifier = Modifier.height(12.dp))
                     Button(
-                        onClick = { DesktopPlayerPictureInPicture.clear() },
+                        onClick = { screenDesktop.desktopPlayerPictureInPicture.clear() },
                     ) {
                         Text(playerControlsState.pipRestoreLabel)
                     }

@@ -1,19 +1,18 @@
 package com.nuvio.app.features.streams
 
-import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.core.build.AppFeaturePolicy
-import com.nuvio.app.features.addons.AddonManifest
-import com.nuvio.app.features.addons.AddonRepository
+import com.nuvio.app.features.addons.AddonRepositoryWorkflow
 import com.nuvio.app.features.addons.ManagedAddon
-import com.nuvio.app.features.addons.supportsResource
-import com.nuvio.app.features.details.MetaDetailsRepository
-import com.nuvio.app.features.downloads.DownloadsRepository
-import com.nuvio.app.features.plugins.PluginRepository
+import com.nuvio.app.features.details.MetaDetailsRepositoryWorkflow
+import com.nuvio.app.features.downloads.DownloadsRepositoryWorkflow
+import com.nuvio.app.features.plugins.PluginRepositoryWorkflow
 import com.nuvio.app.features.plugins.PluginsUiState
-import com.nuvio.app.features.servers.ServerStreams
+import com.nuvio.app.features.servers.ServerStreamsWorkflow
+import com.nuvio.app.features.usenet.UsenetRepositoryWorkflow
 import com.nuvio.app.features.usenet.UsenetStreamSource
 
 internal fun hasCompatiblePlaybackSource(
@@ -25,15 +24,19 @@ internal fun hasCompatiblePlaybackSource(
     (plugins.pluginsEnabled && plugins.scrapers.any { it.enabled && it.supportsType(type) })
 
 internal class PlaybackAvailability(
+    private val downloadsRepositoryRef: Lazy<DownloadsRepositoryWorkflow>,
+    private val metaDetailsRepositoryRef: Lazy<MetaDetailsRepositoryWorkflow>,
+    private val serverStreamsRef: Lazy<ServerStreamsWorkflow>,
+    private val usenetRepositoryRef: Lazy<UsenetRepositoryWorkflow>,
     private val addons: List<ManagedAddon>,
     private val plugins: PluginsUiState,
 ) {
     fun canStream(type: String, videoId: String): Boolean =
         hasCompatiblePlaybackSource(addons, plugins, type, videoId) ||
-            MetaDetailsRepository.findEmbeddedStreams(videoId).isNotEmpty() ||
-            ServerStreams.canServe(type, videoId) ||
+            metaDetailsRepositoryRef.value.findEmbeddedStreams(videoId).isNotEmpty() ||
+            serverStreamsRef.value.canServe(type, videoId) ||
             // Built-in sources are searched on play, so a title can play even with no addon installed.
-            UsenetStreamSource.create(type, videoId, season = null, episode = null) != null
+            UsenetStreamSource.create(usenetRepositoryRef.value, type, videoId, season = null, episode = null) != null
 
     fun canPlay(
         type: String,
@@ -41,7 +44,7 @@ internal class PlaybackAvailability(
         parentMetaId: String,
         seasonNumber: Int? = null,
         episodeNumber: Int? = null,
-    ): Boolean = canStream(type, videoId) || DownloadsRepository.findPlayableDownload(
+    ): Boolean = canStream(type, videoId) || downloadsRepositoryRef.value.findPlayableDownload(
         parentMetaId = parentMetaId,
         seasonNumber = seasonNumber,
         episodeNumber = episodeNumber,
@@ -49,10 +52,14 @@ internal class PlaybackAvailability(
     ) != null
 
     companion object {
-        fun current(): PlaybackAvailability = PlaybackAvailability(
-            addons = AddonRepository.uiState.value.addons,
+        fun current(addonRepository: AddonRepositoryWorkflow, downloadsRepository: DownloadsRepositoryWorkflow, metaDetailsRepository: MetaDetailsRepositoryWorkflow, pluginRepository: PluginRepositoryWorkflow, serverStreams: ServerStreamsWorkflow, usenetRepository: UsenetRepositoryWorkflow): PlaybackAvailability = PlaybackAvailability(
+            lazy { downloadsRepository },
+            lazy { metaDetailsRepository },
+            lazy { serverStreams },
+            lazy { usenetRepository },
+            addons = addonRepository.uiState.value.addons,
             plugins = if (AppFeaturePolicy.pluginsEnabled) {
-                PluginRepository.uiState.value
+                pluginRepository.uiState.value
             } else {
                 PluginsUiState(pluginsEnabled = false)
             },
@@ -89,6 +96,6 @@ internal fun rememberPlaybackAvailability(): PlaybackAvailability {
         graph.usenetRepository.uiState
     }.collectAsStateWithLifecycle()
     return remember(addons, plugins, downloads, servers.revision, usenet.sources.ready) {
-        PlaybackAvailability(addons.addons, plugins)
+        PlaybackAvailability(lazy { graph.downloadsRepository }, lazy { graph.metaDetailsRepository }, lazy { graph.serverStreams }, lazy { graph.usenetRepository }, addons.addons, plugins)
     }
 }

@@ -1,6 +1,8 @@
 package com.nuvio.app.features.servers.jellyfin
 
 import com.nuvio.app.core.network.createApiHttpClient
+import com.nuvio.app.core.sync.SyncClientIdentityWorkflow
+import com.nuvio.app.features.servers.ServerRepositoryWorkflow
 import com.nuvio.app.features.servers.ServerTitleQuery
 import com.nuvio.app.features.servers.mediabrowser.Endpoint
 import com.nuvio.app.features.servers.mediabrowser.MediaBrowserProvider
@@ -8,8 +10,10 @@ import com.nuvio.app.features.servers.mediabrowser.pathSegment
 import io.ktor.client.HttpClient
 
 class JellyfinProvider(
+    private val serverRepositoryRef: Lazy<ServerRepositoryWorkflow>,
+    private val syncClientIdentityRef: Lazy<SyncClientIdentityWorkflow>,
     http: HttpClient = createApiHttpClient(),
-) : MediaBrowserProvider(authorizationHeader = "Authorization", apiPath = "", http = http) {
+) : MediaBrowserProvider(lazy { serverRepositoryRef.value }, lazy { syncClientIdentityRef.value }, authorizationHeader = "Authorization", apiPath = "", http = http) {
     override val id: String = "jellyfin"
     override val displayName: String = "Jellyfin"
     override val minimumVersion: String = "10.9"

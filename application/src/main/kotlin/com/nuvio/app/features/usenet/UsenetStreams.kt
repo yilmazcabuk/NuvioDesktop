@@ -90,9 +90,9 @@ class UsenetStreamSource(
          * The search for this title, or null when built-in Usenet is off, incomplete or cannot search
          * it. [contentId] is the title's own id, its meta's, when known.
          */
-        fun create(type: String, videoId: String, season: Int?, episode: Int?, contentId: String? = null): UsenetStreamSource? {
-            if (!UsenetRepository.isSupported) return null
-            val config = UsenetRepository.sources()
+        fun create(usenetRepository: UsenetRepositoryWorkflow, type: String, videoId: String, season: Int?, episode: Int?, contentId: String? = null): UsenetStreamSource? {
+            if (!usenetRepository.isSupported) return null
+            val config = usenetRepository.sources()
             if (!config.ready || !canSearch(type, videoId, season, episode)) return null
             return UsenetStreamSource(config, type, videoId, season, episode, contentId)
         }

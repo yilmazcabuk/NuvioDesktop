@@ -133,7 +133,9 @@ private val CLIENTS = listOf(
     ),
 )
 
-class InAppYouTubeExtractor {
+class InAppYouTubeExtractor(
+    private val trailerExtraction: TrailerExtraction,
+) {
     private val log = Logger.withTag(TRAILER_EXTRACTOR_TAG)
 
     suspend fun extractPlaybackSource(youtubeUrl: String): TrailerPlaybackSource? =
@@ -147,7 +149,7 @@ class InAppYouTubeExtractor {
         singleUrl: Boolean,
     ): TrailerPlaybackSource? = withContext(Dispatchers.Default) {
         if (youtubeUrl.isBlank()) {
-            TrailerExtractionPlatform.diagnostic("blocked stage=input reason=blank_url")
+            trailerExtraction.diagnostic("blocked stage=input reason=blank_url")
             return@withContext null
         }
 
@@ -156,7 +158,7 @@ class InAppYouTubeExtractor {
                 extractPlaybackSourceInternal(youtubeUrl, singleUrl)
             }
         }.onFailure {
-            TrailerExtractionPlatform.diagnostic(
+            trailerExtraction.diagnostic(
                 "blocked stage=extraction error=${it::class.simpleName} message=${it.message.orEmpty()}",
             )
             log.w { "Trailer extractor failed for $youtubeUrl: ${it.message}" }
@@ -169,23 +171,23 @@ class InAppYouTubeExtractor {
     ): TrailerPlaybackSource? {
         val videoId = extractVideoId(youtubeUrl)
         if (videoId == null) {
-            TrailerExtractionPlatform.diagnostic("blocked stage=input reason=invalid_youtube_url")
+            trailerExtraction.diagnostic("blocked stage=input reason=invalid_youtube_url")
             return null
         }
-        TrailerExtractionPlatform.diagnostic("extract start videoId=$videoId")
+        trailerExtraction.diagnostic("extract start videoId=$videoId")
 
         val watchUrl = "https://www.youtube.com/watch?v=$videoId&hl=en"
-        val watchResponse = TrailerExtractionPlatform.performRequest(
+        val watchResponse = trailerExtraction.performRequest(
             url = watchUrl,
             method = "GET",
-            headers = TrailerExtractionPlatform.defaultHeaders,
+            headers = trailerExtraction.defaultHeaders,
             body = null,
             timeoutMillis = TRAILER_REQUEST_TIMEOUT_MS,
         )
         if (!watchResponse.ok) {
             throw IllegalStateException("Failed to fetch watch page (${watchResponse.status})")
         }
-        TrailerExtractionPlatform.diagnostic(
+        trailerExtraction.diagnostic(
             "watch ok status=${watchResponse.status} bytes=${watchResponse.body.length}",
         )
 
@@ -303,13 +305,13 @@ class InAppYouTubeExtractor {
                         )
                     }
                 }
-                TrailerExtractionPlatform.diagnostic(
+                trailerExtraction.diagnostic(
                     "client=${client.key} ok progressive=${progressive.size - progressiveStart} " +
                         "video=${adaptiveVideo.size - videoStart} audio=${adaptiveAudio.size - audioStart} " +
                         "hls=${manifestUrls.size - manifestStart}",
                 )
             }.onFailure {
-                TrailerExtractionPlatform.diagnostic(
+                trailerExtraction.diagnostic(
                     "blocked stage=client client=${client.key} error=${it::class.simpleName} " +
                         "message=${it.message.orEmpty()}",
                 )
@@ -317,7 +319,7 @@ class InAppYouTubeExtractor {
         }
 
         if (manifestUrls.isEmpty() && progressive.isEmpty() && adaptiveVideo.isEmpty() && adaptiveAudio.isEmpty()) {
-            TrailerExtractionPlatform.diagnostic("blocked stage=candidates reason=no_streams")
+            trailerExtraction.diagnostic("blocked stage=candidates reason=no_streams")
             return null
         }
 
@@ -341,7 +343,7 @@ class InAppYouTubeExtractor {
                     bestManifest = candidate
                 }
             }.onFailure {
-                TrailerExtractionPlatform.diagnostic(
+                trailerExtraction.diagnostic(
                     "blocked stage=hls client=$clientKey error=${it::class.simpleName} " +
                         "message=${it.message.orEmpty()}",
                 )
@@ -352,8 +354,8 @@ class InAppYouTubeExtractor {
         if (singleUrl) {
             return singleUrlSource(bestManifest, bestProgressive)
         }
-        val supportedVideo = adaptiveVideo.filter(TrailerExtractionPlatform::supportsSeparateVideo)
-        val supportedAudio = adaptiveAudio.filter(TrailerExtractionPlatform::supportsSeparateAudio)
+        val supportedVideo = adaptiveVideo.filter(trailerExtraction::supportsSeparateVideo)
+        val supportedAudio = adaptiveAudio.filter(trailerExtraction::supportsSeparateAudio)
         val bestVideo = pickBestForClient(
             supportedVideo,
             PREFERRED_SEPARATE_CLIENT,
@@ -362,17 +364,17 @@ class InAppYouTubeExtractor {
             supportedAudio,
             PREFERRED_SEPARATE_CLIENT,
         )
-        TrailerExtractionPlatform.diagnostic(
+        trailerExtraction.diagnostic(
             "candidates progressive=${progressive.size} adaptiveVideo=${adaptiveVideo.size} " +
                 "adaptiveAudio=${adaptiveAudio.size} hls=${manifestUrls.size} " +
                 "supportedVideo=${supportedVideo.size} supportedAudio=${supportedAudio.size}",
         )
-        TrailerExtractionPlatform.diagnostic("best video=${bestVideo.diagnosticSummary()}")
-        TrailerExtractionPlatform.diagnostic("best audio=${bestAudio.diagnosticSummary()}")
-        TrailerExtractionPlatform.diagnostic("best progressive=${bestProgressive.diagnosticSummary()}")
-        TrailerExtractionPlatform.diagnostic("best hls=${bestManifest.diagnosticSummary()}")
+        trailerExtraction.diagnostic("best video=${bestVideo.diagnosticSummary()}")
+        trailerExtraction.diagnostic("best audio=${bestAudio.diagnosticSummary()}")
+        trailerExtraction.diagnostic("best progressive=${bestProgressive.diagnosticSummary()}")
+        trailerExtraction.diagnostic("best hls=${bestManifest.diagnosticSummary()}")
 
-        return TrailerExtractionPlatform.buildPlaybackSource(
+        return trailerExtraction.buildPlaybackSource(
             bestManifest = bestManifest,
             bestProgressive = bestProgressive,
             bestVideo = bestVideo,
@@ -385,7 +387,7 @@ class InAppYouTubeExtractor {
         bestProgressive: StreamCandidate?,
     ): TrailerPlaybackSource? {
         selectSingleUrlManifest(bestManifest)?.let { return TrailerPlaybackSource(videoUrl = it) }
-        return TrailerExtractionPlatform.buildPlaybackSource(
+        return trailerExtraction.buildPlaybackSource(
             bestManifest = null,
             bestProgressive = bestProgressive,
             bestVideo = null,
@@ -410,7 +412,7 @@ class InAppYouTubeExtractor {
         val endpoint = "https://www.youtube.com/youtubei/v1/player?key=${encodeUrlComponent(apiKey)}"
 
         val headers = buildMap {
-            putAll(TrailerExtractionPlatform.defaultHeaders)
+            putAll(trailerExtraction.defaultHeaders)
             put("content-type", "application/json")
             put("origin", "https://www.youtube.com")
             put("x-youtube-client-name", client.id)
@@ -429,7 +431,7 @@ class InAppYouTubeExtractor {
             ),
         )
 
-        val response = TrailerExtractionPlatform.performRequest(
+        val response = trailerExtraction.performRequest(
             url = endpoint,
             method = "POST",
             headers = headers,
@@ -447,10 +449,10 @@ class InAppYouTubeExtractor {
     }
 
     private suspend fun parseHlsManifest(manifestUrl: String): ManifestBestVariant? {
-        val response = TrailerExtractionPlatform.performRequest(
+        val response = trailerExtraction.performRequest(
             url = manifestUrl,
             method = "GET",
-            headers = TrailerExtractionPlatform.defaultHeaders,
+            headers = trailerExtraction.defaultHeaders,
             body = null,
             timeoutMillis = TRAILER_REQUEST_TIMEOUT_MS,
         )

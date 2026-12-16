@@ -1,5 +1,7 @@
 package com.nuvio.app.features.servers.mediabrowser
 
+import com.nuvio.app.TestRemoteServices
+import com.nuvio.app.WindowsAdapters
 import com.nuvio.app.features.servers.emby.EmbyProvider
 import com.nuvio.app.features.servers.jellyfin.JellyfinProvider
 import kotlin.test.Test
@@ -9,8 +11,10 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class MediaBrowserConnectionTest {
-    private val jellyfin = JellyfinProvider(TestHttp().client)
-    private val emby = EmbyProvider(TestHttp().client)
+    private val testApp by lazy { WindowsAdapters(::TestRemoteServices) }
+
+    private val jellyfin = JellyfinProvider(lazy { testApp.graph.serverRepository }, lazy { testApp.graph.syncClientIdentity }, TestHttp().client)
+    private val emby = EmbyProvider(lazy { testApp.graph.serverRepository }, lazy { testApp.graph.syncClientIdentity }, TestHttp().client)
 
     @Test
     fun normalizesAddresses() {

@@ -1,6 +1,7 @@
 package com.nuvio.app.features.servers.silo
 
-import com.nuvio.app.features.tracking.TrackingExternalIds
+import com.nuvio.app.TestRemoteServices
+import com.nuvio.app.WindowsAdapters
 import com.nuvio.app.features.servers.ServerConnection
 import com.nuvio.app.features.servers.ServerException
 import com.nuvio.app.features.servers.ServerFailure
@@ -15,26 +16,29 @@ import com.nuvio.app.features.servers.ServerPlaybackTarget
 import com.nuvio.app.features.servers.ServerPlayerCapabilities
 import com.nuvio.app.features.servers.ServerSession
 import com.nuvio.app.features.servers.ServerTitleQuery
-import kotlinx.coroutines.test.runTest
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
+import com.nuvio.app.features.tracking.TrackingExternalIds
 import io.ktor.client.request.HttpRequestData
 import io.ktor.http.HttpMethod
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNotNull
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 
 class SiloProviderTest {
+    private val testApp by lazy { WindowsAdapters(::TestRemoteServices) }
+
     private var clock = 1_000_000L
     private val address = "https://silo.example.com"
 
     private fun provider(route: (HttpRequestData) -> Pair<Int, String>): Pair<SiloProvider, SiloTestHttp> {
         val http = SiloTestHttp(route)
-        return SiloProvider(http.client, now = { clock }, deviceId = { "device-1" }) to http
+        return SiloProvider(lazy { testApp.graph.syncClientIdentity }, http.client, now = { clock }, deviceId = { "device-1" }) to http
     }
 
     private fun ok(body: String) = 200 to body

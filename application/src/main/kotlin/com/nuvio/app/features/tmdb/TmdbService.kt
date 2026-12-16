@@ -2,7 +2,6 @@ package com.nuvio.app.features.tmdb
 
 import co.touchlab.kermit.Logger
 import com.nuvio.app.features.addons.AddonHttp
-import com.nuvio.app.features.addons.httpGetText
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.SerialName
@@ -160,5 +159,3 @@ private data class TmdbExternalResult(
 private data class TmdbExternalIdsResponse(
     @SerialName("imdb_id") val imdbId: String? = null,
 )
-
-val TmdbService: TmdbServiceWorkflow get() = com.nuvio.app.workflows.tmdbService

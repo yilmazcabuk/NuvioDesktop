@@ -2,10 +2,11 @@ package com.nuvio.app
 
 import androidx.navigation3.runtime.NavKey
 import androidx.savedstate.serialization.SavedStateConfiguration
-import com.nuvio.app.features.catalog.CatalogRepository
+import com.nuvio.app.core.build.AppFeaturePolicy
+import com.nuvio.app.features.catalog.CatalogRepositoryWorkflow
 import com.nuvio.app.features.collection.CollectionEditorPage
-import com.nuvio.app.features.collection.CollectionEditorRepository
-import com.nuvio.app.features.collection.FolderDetailRepository
+import com.nuvio.app.features.collection.CollectionEditorRepositoryWorkflow
+import com.nuvio.app.features.collection.FolderDetailRepositoryWorkflow
 import com.nuvio.app.features.collection.disposeCollectionEditorPage
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.library.LibraryItem
@@ -14,14 +15,13 @@ import com.nuvio.app.features.player.PlayerLaunch
 import com.nuvio.app.features.player.PlayerLaunchStore
 import com.nuvio.app.features.player.externalPlaybackSession
 import com.nuvio.app.features.streams.StreamLaunchStore
-import com.nuvio.app.features.streams.StreamsRepository
-import com.nuvio.app.features.watchprogress.ResumePromptRepository
-import com.nuvio.app.features.watchprogress.WatchProgressRepository
+import com.nuvio.app.features.streams.StreamsRepositoryWorkflow
+import com.nuvio.app.features.watchprogress.ResumePromptRepositoryWorkflow
+import com.nuvio.app.features.watchprogress.WatchProgressRepositoryWorkflow
 import com.nuvio.app.navigation.*
 import kotlinx.serialization.modules.SerializersModule
 import kotlinx.serialization.modules.polymorphic
 import kotlinx.serialization.modules.subclass
-import com.nuvio.app.core.build.AppFeaturePolicy
 
 internal val navigationSavedStateConfiguration = SavedStateConfiguration {
     serializersModule = SerializersModule {
@@ -55,30 +55,30 @@ internal val navigationSavedStateConfiguration = SavedStateConfiguration {
     }
 }
 
-internal fun disposeRouteResources(route: AppRoute) {
+internal fun disposeRouteResources(catalogRepository: CatalogRepositoryWorkflow, collectionEditorRepository: CollectionEditorRepositoryWorkflow, folderDetailRepository: FolderDetailRepositoryWorkflow, resumePromptRepository: ResumePromptRepositoryWorkflow, streamsRepository: StreamsRepositoryWorkflow, route: AppRoute) {
     when (route) {
         is StreamRoute -> {
-            StreamsRepository.clear()
+            streamsRepository.clear()
             StreamLaunchStore.remove(route.launchId)
         }
 
         is PlayerRoute -> {
-            ResumePromptRepository.markPlayerExitedNormally()
+            resumePromptRepository.markPlayerExitedNormally()
             PlayerLaunchStore.remove(route.launchId)
         }
 
         is CatalogRoute -> {
-            CatalogRepository.clear()
+            catalogRepository.clear()
             CatalogLaunchStore.remove(route.launchId)
         }
 
-        is CollectionEditorRoute -> CollectionEditorRepository.clear()
+        is CollectionEditorRoute -> collectionEditorRepository.clear()
         is CollectionEditorPageRoute -> {
             runCatching { CollectionEditorPage.valueOf(route.pageName) }
                 .getOrNull()
-                ?.let(::disposeCollectionEditorPage)
+                ?.let({ disposeCollectionEditorPage(collectionEditorRepository, it) })
         }
-        is FolderDetailRoute -> FolderDetailRepository.clear()
+        is FolderDetailRoute -> folderDetailRepository.clear()
         else -> Unit
     }
 }
@@ -91,14 +91,14 @@ internal data class PosterActionTarget(
     val libraryListKey: String? = null,
 )
 
-internal fun PlayerLaunch.toExternalPlayerPlaybackRequest(): ExternalPlayerPlaybackRequest =
+internal fun PlayerLaunch.toExternalPlayerPlaybackRequest(watchProgressRepository: WatchProgressRepositoryWorkflow): ExternalPlayerPlaybackRequest =
     ExternalPlayerPlaybackRequest(
         sourceUrl = sourceUrl,
         title = title,
         streamTitle = streamTitle,
         sourceHeaders = sourceHeaders,
         resumePositionMs = initialPositionMs,
-        durationMs = WatchProgressRepository.progressForVideo(
+        durationMs = watchProgressRepository.progressForVideo(
             videoId = videoId ?: parentMetaId,
             parentMetaId = parentMetaId,
             seasonNumber = seasonNumber,

@@ -1,5 +1,7 @@
 package com.nuvio.app.core.ui
 
+import com.nuvio.app.setWindowContent
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
@@ -92,7 +94,7 @@ class PosterCardClickTest {
     }
 
     private fun setContent(hoverScaleEnabled: Boolean? = null) {
-        compose.setContent {
+        compose.setWindowContent() {
             CompositionLocalProvider(LocalPosterClickAnchor provides { clickAnchor = it }) {
                 val modifier = Modifier.size(100.dp, 150.dp).background(Color.Blue).testTag("poster")
                 val onClick: () -> Unit = { clicks++ }

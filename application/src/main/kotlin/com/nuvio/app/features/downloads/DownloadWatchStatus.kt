@@ -1,6 +1,6 @@
 package com.nuvio.app.features.downloads
 
-import com.nuvio.app.features.watched.WatchedRepository
+import com.nuvio.app.features.watched.WatchedRepositoryWorkflow
 import com.nuvio.app.features.watchprogress.WatchProgressUiState
 
 data class DownloadWatchStatus(
@@ -9,7 +9,7 @@ data class DownloadWatchStatus(
     val remainingMs: Long = 0L,
 )
 
-fun DownloadItem.watchStatus(progressState: WatchProgressUiState): DownloadWatchStatus {
+fun DownloadItem.watchStatus(watchedRepository: WatchedRepositoryWorkflow, progressState: WatchProgressUiState): DownloadWatchStatus {
     val entry = progressState.progressForVideo(
         videoId = videoId,
         parentMetaId = parentMetaId,
@@ -27,7 +27,7 @@ fun DownloadItem.watchStatus(progressState: WatchProgressUiState): DownloadWatch
         )
     }
     return DownloadWatchStatus(
-        isWatched = entry?.isEffectivelyCompleted == true || WatchedRepository.isWatched(
+        isWatched = entry?.isEffectivelyCompleted == true || watchedRepository.isWatched(
             id = parentMetaId,
             type = parentMetaType,
             season = seasonNumber,

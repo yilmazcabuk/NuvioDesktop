@@ -178,5 +178,3 @@ private data class StoredMemberAccess(
     val tier: String? = null,
     val entitlements: Set<String> = emptySet(),
 )
-
-val MemberAccessRepository: MemberAccessRepositoryWorkflow get() = com.nuvio.app.workflows.memberAccessRepository

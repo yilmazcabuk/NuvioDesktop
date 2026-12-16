@@ -1,6 +1,7 @@
 package com.nuvio.app.features.watching.sync
 
 import com.nuvio.app.core.network.SupabaseProvider
+import com.nuvio.app.core.sync.SyncClientIdentityWorkflow
 import com.nuvio.app.core.sync.putSyncOriginClientId
 import com.nuvio.app.features.watched.WatchedItem
 import com.nuvio.app.features.watched.normalizeWatchedMarkedAtEpochMs
@@ -13,7 +14,10 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.put
 
-object SupabaseWatchedSyncAdapter : WatchedSyncAdapter {
+class SupabaseWatchedSyncAdapter(
+    private val supabaseProviderRef: Lazy<SupabaseProvider>,
+    private val syncClientIdentityRef: Lazy<SyncClientIdentityWorkflow>,
+) : WatchedSyncAdapter {
     private val json = Json {
         ignoreUnknownKeys = true
         encodeDefaults = true
@@ -23,7 +27,7 @@ object SupabaseWatchedSyncAdapter : WatchedSyncAdapter {
         val params = buildJsonObject {
             put("p_profile_id", profileId)
         }
-        return SupabaseProvider.client.postgrest
+        return supabaseProviderRef.value.client.postgrest
             .rpc("sync_get_watched_items_delta_cursor", params)
             .decodeAs<Long>()
     }
@@ -38,7 +42,7 @@ object SupabaseWatchedSyncAdapter : WatchedSyncAdapter {
             put("p_since_event_id", sinceEventId)
             put("p_limit", limit)
         }
-        val result = SupabaseProvider.client.postgrest.rpc("sync_pull_watched_items_delta", params)
+        val result = supabaseProviderRef.value.client.postgrest.rpc("sync_pull_watched_items_delta", params)
         return result.decodeList<WatchedDeltaSyncItem>().map { event ->
             WatchedDeltaEvent(
                 eventId = event.eventId,
@@ -66,7 +70,7 @@ object SupabaseWatchedSyncAdapter : WatchedSyncAdapter {
                 put("p_page", page)
                 put("p_page_size", pageSize)
             }
-            val result = SupabaseProvider.client.postgrest.rpc("sync_pull_watched_items", params)
+            val result = supabaseProviderRef.value.client.postgrest.rpc("sync_pull_watched_items", params)
             val pageItems = result.decodeList<WatchedSyncItem>()
             serverItems += pageItems
 
@@ -103,9 +107,9 @@ object SupabaseWatchedSyncAdapter : WatchedSyncAdapter {
         val params = buildJsonObject {
             put("p_profile_id", profileId)
             put("p_items", json.encodeToJsonElement(syncItems))
-            putSyncOriginClientId()
+            putSyncOriginClientId(syncClientIdentityRef.value)
         }
-        SupabaseProvider.client.postgrest.rpc("sync_push_watched_items", params)
+        supabaseProviderRef.value.client.postgrest.rpc("sync_push_watched_items", params)
     }
 
     override suspend fun delete(
@@ -122,9 +126,9 @@ object SupabaseWatchedSyncAdapter : WatchedSyncAdapter {
         val params = buildJsonObject {
             put("p_profile_id", profileId)
             put("p_keys", json.encodeToJsonElement(keys))
-            putSyncOriginClientId()
+            putSyncOriginClientId(syncClientIdentityRef.value)
         }
-        SupabaseProvider.client.postgrest.rpc("sync_delete_watched_items", params)
+        supabaseProviderRef.value.client.postgrest.rpc("sync_delete_watched_items", params)
     }
 }
 

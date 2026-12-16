@@ -1,5 +1,7 @@
 package com.nuvio.app.features.settings
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,10 +19,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -42,7 +42,7 @@ import com.nuvio.app.features.usenet.StatsBarSource
 import com.nuvio.app.features.usenet.StatsContent
 import com.nuvio.app.features.usenet.StatsPeriod
 import com.nuvio.app.features.usenet.UsenetPlatform
-import com.nuvio.app.features.usenet.UsenetRepository
+import com.nuvio.app.features.usenet.UsenetRepositoryWorkflow
 import com.nuvio.app.features.usenet.UsenetStatsSnapshot
 import com.nuvio.app.features.usenet.averageFirstByteMs
 import com.nuvio.app.features.usenet.averageResponseMs
@@ -103,11 +103,11 @@ private enum class StatsChoice { PERIOD, CONTENT }
  * Source statistics, as NuvioTV shows them: the two filters, bars that compare the sources, a card
  * per indexer and per provider, and a reset. Counts stay on this device and name no release.
  */
-internal fun LazyListScope.usenetStatsContent(isTablet: Boolean) {
+internal fun LazyListScope.usenetStatsContent(usenetRepository: UsenetRepositoryWorkflow, isTablet: Boolean) {
     item {
         val uiState by remember {
-            UsenetRepository.ensureLoaded()
-            UsenetRepository.uiState
+            usenetRepository.ensureLoaded()
+            usenetRepository.uiState
         }.collectAsStateWithLifecycle()
         val revision by UsenetPlatform.statsRevision.collectAsStateWithLifecycle()
         val indexers = uiState.sources.indexers

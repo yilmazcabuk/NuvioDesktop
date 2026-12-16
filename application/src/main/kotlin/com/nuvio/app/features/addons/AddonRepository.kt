@@ -4,12 +4,11 @@ import co.touchlab.kermit.Logger
 import com.nuvio.app.core.auth.AccountSession
 import com.nuvio.app.core.auth.AuthState
 import com.nuvio.app.core.sync.AccountSync
-import com.nuvio.app.core.sync.accountSync
+import com.nuvio.app.core.sync.SyncClientIdentityWorkflow
 import com.nuvio.app.core.sync.putSyncOriginClientId
 import com.nuvio.app.features.profiles.ProfileRepositoryWorkflow
 import com.nuvio.app.text.MessageKey
 import com.nuvio.app.text.Messages
-import com.nuvio.app.text.messageText
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -58,6 +57,7 @@ fun shouldPushAddonsToServer(authState: AuthState): Boolean =
     authState is AuthState.Authenticated && !authState.isAnonymous
 
 class AddonRepositoryWorkflow(
+    private val syncClientIdentityRef: Lazy<SyncClientIdentityWorkflow>,
     addonManifestParserRef: Lazy<AddonManifestParserWorkflow>,
     private val addonStorage: AddonStore,
     private val authRepository: AccountSession,
@@ -210,7 +210,7 @@ class AddonRepositoryWorkflow(
         }
         log.i { "addAddon() — rawUrl=$rawUrl" }
         val manifestUrl = try {
-            normalizeManifestUrl(rawUrl)
+            normalizeManifestUrl(messages, rawUrl)
         } catch (error: IllegalArgumentException) {
             return AddAddonResult.Error(error.message ?: messages.resolve(MessageKey.addon_invalid_url))
         }
@@ -406,7 +406,7 @@ class AddonRepositoryWorkflow(
                 val params = buildJsonObject {
                     put("p_profile_id", profileId)
                     put("p_addons", json.encodeToJsonElement(addons))
-                    putSyncOriginClientId()
+                    putSyncOriginClientId(syncClientIdentityRef.value)
                 }
                 accountSync.pushAddons(params)
                 log.d { "pushToServer() — success" }
@@ -537,9 +537,9 @@ private fun ensureManifestSuffix(url: String): String {
     return manifestUrl.encodeUnsafeHttpUrlCharacters()
 }
 
-private fun normalizeManifestUrl(rawUrl: String): String {
+private fun normalizeManifestUrl(messages: Messages, rawUrl: String): String {
     val trimmed = rawUrl.trim()
-    require(trimmed.isNotEmpty()) { runBlocking { messageText(MessageKey.addons_error_enter_url) } }
+    require(trimmed.isNotEmpty()) { runBlocking { messages.resolve(MessageKey.addons_error_enter_url) } }
 
     val normalizedScheme = when {
         trimmed.startsWith("http://") || trimmed.startsWith("https://") -> trimmed
@@ -559,5 +559,3 @@ private fun normalizeManifestUrl(rawUrl: String): String {
     val manifestUrl = if (query.isEmpty()) manifestPath else "$manifestPath?$query"
     return manifestUrl.encodeUnsafeHttpUrlCharacters()
 }
-
-val AddonRepository: AddonRepositoryWorkflow get() = com.nuvio.app.workflows.addonRepository

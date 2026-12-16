@@ -1,21 +1,20 @@
 package com.nuvio.app.features.home.components
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.animation.animateContentSize
-import com.nuvio.app.core.ui.SolarIcons
-import com.nuvio.app.controller.ControllerFocusZone
-import com.nuvio.app.controller.controllerFocusable
-import com.nuvio.app.core.ui.NuvioDesktopAnimation
+import androidx.compose.foundation.MutatePriority
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.MutatePriority
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.gestures.stopScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -26,7 +25,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
@@ -41,15 +39,13 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.key
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
@@ -70,44 +66,50 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.nuvio.app.isDesktop
+import com.nuvio.app.controller.ControllerFocusZone
+import com.nuvio.app.controller.controllerFocusable
 import com.nuvio.app.core.build.AppFeaturePolicy
 import com.nuvio.app.core.build.TrailerPlaybackMode
-import com.nuvio.app.core.ui.LocalScreenActive
-import com.nuvio.app.core.ui.rememberPosterCardStyleUiState
-import com.nuvio.app.features.trailer.TrailerPlaybackSource
-import com.nuvio.app.core.ui.FullscreenActionButton
 import com.nuvio.app.core.ui.DesktopBackdropVerticalBias
 import com.nuvio.app.core.ui.DesktopHeroTopFadeHeight
+import com.nuvio.app.core.ui.FullscreenActionButton
+import com.nuvio.app.core.ui.LocalScreenActive
+import com.nuvio.app.core.ui.NuvioAsyncImage as AsyncImage
+import com.nuvio.app.core.ui.NuvioDesktopAnimation
+import com.nuvio.app.core.ui.NuvioDesktopImageScaling
+import com.nuvio.app.core.ui.NuvioTokens
+import com.nuvio.app.core.ui.ScreenActivityEffect
+import com.nuvio.app.core.ui.SolarIcons
+import com.nuvio.app.core.ui.centeredVerticalBarPadding
 import com.nuvio.app.core.ui.desktopHeroGradients
+import com.nuvio.app.core.ui.featherArtwork
 import com.nuvio.app.core.ui.heroBackgroundScrollScale
 import com.nuvio.app.core.ui.heroDesktopBackgroundScrollTranslationY
 import com.nuvio.app.core.ui.heroScrollFade
 import com.nuvio.app.core.ui.heroScrollOffsetPx
-import com.nuvio.app.core.ui.NuvioDesktopImageScaling
-import com.nuvio.app.core.ui.NuvioAsyncImage as AsyncImage
-import com.nuvio.app.core.ui.NuvioTokens
-import com.nuvio.app.core.ui.nuvioFocusBorder
-import com.nuvio.app.core.ui.isFullscreenActionSupported
 import com.nuvio.app.core.ui.heroStretchHeight
-import com.nuvio.app.core.ui.featherArtwork
-import com.nuvio.app.core.ui.ScreenActivityEffect
 import com.nuvio.app.core.ui.heroStretchZoom
+import com.nuvio.app.core.ui.isFullscreenActionSupported
+import com.nuvio.app.core.ui.nuvioFocusBorder
 import com.nuvio.app.core.ui.nuvioHorizontalScrollBleed
+import com.nuvio.app.core.ui.rememberPosterCardStyleUiState
 import com.nuvio.app.core.ui.ultrawideViewportProgress
 import com.nuvio.app.core.ui.verticalBarWidth
-import com.nuvio.app.core.ui.centeredVerticalBarPadding
 import com.nuvio.app.core.ui.withVerticalBar
+import com.nuvio.app.features.details.MetaDetailsRepositoryWorkflow
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.home.stableKey
 import com.nuvio.app.features.tmdb.originalTmdbImageUrl
+import com.nuvio.app.features.trailer.TrailerPlaybackResolverWorkflow
+import com.nuvio.app.features.trailer.TrailerPlaybackSource
+import com.nuvio.app.isDesktop
+import kotlin.math.abs
+import kotlin.time.TimeSource
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
-import kotlin.math.abs
-import kotlin.time.TimeSource
 
 private const val HERO_BACKGROUND_PARALLAX = 0.055f
 private const val HERO_BACKGROUND_SCALE = 1.14f
@@ -374,6 +376,7 @@ private fun HomeHeroTrailerLayer(
     onActiveChange: (Boolean) -> Unit,
     onPlayingChange: (Boolean) -> Unit,
 ) {
+    val screenDesktop = com.nuvio.app.LocalDesktop.current
     val enabled = AppFeaturePolicy.trailerPlaybackMode == TrailerPlaybackMode.IN_APP &&
         rememberPosterCardStyleUiState().homeHeroTrailerEnabled
     DisposableEffect(Unit) {
@@ -401,7 +404,7 @@ private fun HomeHeroTrailerLayer(
         }
     }
     val canPlay = screenActive && bannerAtRest
-    var source by remember(item.type, item.id) { mutableStateOf(HomeHeroTrailerSources.cached(item)) }
+    var source by remember(item.type, item.id) { mutableStateOf(screenDesktop.homeHeroTrailerSources.cached(item)) }
     var resolving by remember(item.type, item.id) { mutableStateOf(false) }
     var finished by remember(item.type, item.id) { mutableStateOf(false) }
 
@@ -411,7 +414,7 @@ private fun HomeHeroTrailerLayer(
             delay(HERO_TRAILER_START_DELAY_MS)
             resolving = true
             try {
-                val resolved = HomeHeroTrailerSources.resolve(item)
+                val resolved = screenDesktop.homeHeroTrailerSources.resolve(item)
                 source = resolved
                 if (resolved == null) finished = true
             } finally {
@@ -419,7 +422,7 @@ private fun HomeHeroTrailerLayer(
             }
         }
         if (nextItem.id != item.id || nextItem.type != item.type) {
-            HomeHeroTrailerSources.resolve(nextItem)
+            screenDesktop.homeHeroTrailerSources.resolve(nextItem)
         }
     }
 
@@ -440,8 +443,11 @@ private fun HomeHeroTrailerLayer(
 }
 
 /** Trailer lookups for banner titles, kept for a while so a title that comes round again starts at once. */
-private object HomeHeroTrailerSources {
-    private const val MAX_AGE_MS = 30L * 60L * 1000L
+internal class HomeHeroTrailerSources(
+    private val metaDetailsRepositoryRef: Lazy<MetaDetailsRepositoryWorkflow>,
+    private val trailerPlaybackResolverRef: Lazy<TrailerPlaybackResolverWorkflow>,
+) {
+    private val MAX_AGE_MS = 30L * 60L * 1000L
     private val entries = mutableMapOf<String, Pair<TimeSource.Monotonic.ValueTimeMark, TrailerPlaybackSource>>()
 
     fun cached(item: MetaPreview): TrailerPlaybackSource? {
@@ -455,7 +461,7 @@ private object HomeHeroTrailerSources {
 
     suspend fun resolve(item: MetaPreview): TrailerPlaybackSource? {
         cached(item)?.let { return it }
-        val resolved = resolveHomePosterHoverTrailerPlaybackSource(item) ?: return null
+        val resolved = resolveHomePosterHoverTrailerPlaybackSource(metaDetailsRepositoryRef.value, trailerPlaybackResolverRef.value, item) ?: return null
         entries[key(item)] = TimeSource.Monotonic.markNow() to resolved
         return resolved
     }

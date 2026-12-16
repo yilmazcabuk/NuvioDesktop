@@ -542,5 +542,3 @@ private val hdrTags = listOf(
     DebridStreamVisualTag.HDR_ONLY,
     DebridStreamVisualTag.HDR_DV,
 )
-
-val DebridSettingsRepository: DebridSettingsRepositoryWorkflow get() = com.nuvio.app.workflows.debridSettingsRepository

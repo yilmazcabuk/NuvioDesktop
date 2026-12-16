@@ -1,7 +1,7 @@
 package com.nuvio.app.features.settings
 
-import com.nuvio.app.text.resource
-
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -21,28 +21,27 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.nuvio.app.core.ui.SolarIcons
 import com.nuvio.app.core.ui.NuvioModalBottomSheet
 import com.nuvio.app.core.ui.NuvioTokens
+import com.nuvio.app.core.ui.SolarIcons
 import com.nuvio.app.core.ui.dismissNuvioBottomSheet
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.features.servers.ServerConnection
 import com.nuvio.app.features.servers.message
-import com.nuvio.app.features.servers.silo.SiloProfile
 import com.nuvio.app.features.servers.silo.SiloMediaServer
+import com.nuvio.app.features.servers.silo.SiloProfile
 import com.nuvio.app.features.servers.silo.SiloSignInProblem
+import com.nuvio.app.text.resource
 import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.action_back
@@ -86,11 +85,12 @@ internal fun SiloSignInSheet(
     onConnected: (ServerConnection) -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val screenGraph = com.nuvio.app.LocalGraph.current
     val tokens = MaterialTheme.nuvio
     val scope = rememberCoroutineScope()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val flow = remember(provider) {
-        SiloSignInFlow(provider, scope, onConnected = { connection ->
+        SiloSignInFlow(lazy { screenGraph.serverRepository }, screenGraph.stores.serverStore, provider, scope, onConnected = { connection ->
             scope.launch { dismissNuvioBottomSheet(sheetState) { onConnected(connection) } }
         })
     }

@@ -1,6 +1,7 @@
 package com.nuvio.app.features.servers.plex
 
 import com.nuvio.app.core.network.createApiHttpClient
+import com.nuvio.app.core.sync.SyncClientIdentityWorkflow
 import com.nuvio.app.features.servers.ServerCandidate
 import com.nuvio.app.features.servers.ServerCapability
 import com.nuvio.app.features.servers.ServerDownload
@@ -19,7 +20,6 @@ import com.nuvio.app.features.servers.ServerPlaybackRequest
 import com.nuvio.app.features.servers.ServerPlaybackSession
 import com.nuvio.app.features.servers.ServerPlaybackTarget
 import com.nuvio.app.features.servers.ServerPlayerCapabilities
-import com.nuvio.app.features.servers.ServerProvider
 import com.nuvio.app.features.servers.ServerSession
 import com.nuvio.app.features.servers.ServerSignIn
 import com.nuvio.app.features.servers.ServerTitle
@@ -32,20 +32,21 @@ import com.nuvio.app.features.streams.StreamSubtitle
 import io.ktor.client.HttpClient
 import io.ktor.http.HttpMethod
 import kotlin.concurrent.Volatile
+import kotlin.random.Random
+import kotlin.time.Clock
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.SerializationException
-import kotlin.random.Random
-import kotlin.time.Clock
 
 /**
  * Plex Media Server. Sign-in goes through plex.tv (see [account]), then a server and a Plex Home user are chosen; the
  * saved token is the one plex.tv hands out for that server and user.
  */
 class PlexProvider(
+    private val syncClientIdentityRef: Lazy<SyncClientIdentityWorkflow>,
     http: HttpClient = createApiHttpClient(),
     private val now: () -> Long = { Clock.System.now().toEpochMilliseconds() },
     clientId: (() -> String)? = null,
@@ -61,7 +62,7 @@ class PlexProvider(
         ServerCapability.TRANSCODING,
     )
 
-    private val client = if (clientId != null) PlexClient(http, clientId) else PlexClient(http)
+    private val client = if (clientId != null) PlexClient(lazy { syncClientIdentityRef.value }, http, clientId) else PlexClient(lazy { syncClientIdentityRef.value }, http)
     override val account = PlexAccountClient(client, now)
     private val lock = SynchronizedObject()
     private val plays = mutableMapOf<String, PlexPlay>()

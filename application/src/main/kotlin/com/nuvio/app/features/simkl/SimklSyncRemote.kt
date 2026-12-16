@@ -31,7 +31,8 @@ interface SimklSyncRemote {
 }
 
 class SimklApiSyncRemote(
-    private val client: SimklApiClient = SimklApi.client,
+    private val simklApiRef: Lazy<SimklApiWorkflow>,
+    private val client: SimklApiClient = simklApiRef.value.client,
 ) : SimklSyncRemote {
     private val json = Json {
         ignoreUnknownKeys = true

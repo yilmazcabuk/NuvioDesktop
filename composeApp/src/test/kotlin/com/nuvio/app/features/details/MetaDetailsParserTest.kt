@@ -1,7 +1,13 @@
 package com.nuvio.app.features.details
 
-import com.nuvio.app.workflows
-
+import com.nuvio.app.TestRemoteServices
+import com.nuvio.app.WindowsAdapters
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -10,17 +16,13 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
-import kotlin.test.assertFalse
-import kotlin.test.assertNull
-import kotlin.test.assertTrue
 
 class MetaDetailsParserTest {
+    private val testApp by lazy { WindowsAdapters(::TestRemoteServices) }
+
     @Test
     fun `parse preserves addon cast IDs through duplicate entries`() {
-        val result = workflows.metaDetailsParser.parse(
+        val result = testApp.graph.metaDetailsParser.parse(
             """
             {
               "meta": {
@@ -47,10 +49,9 @@ class MetaDetailsParserTest {
         assertEquals("Mom", result.cast.first().role)
     }
 
-
     @Test
     fun `an episode's IMDb id and numbering are read in any form without failing the meta`() {
-        val result = workflows.metaDetailsParser.parse(
+        val result = testApp.graph.metaDetailsParser.parse(
             """
             {
               "meta": {
@@ -77,13 +78,13 @@ class MetaDetailsParserTest {
     @Test
     fun `parse rejects null meta object without json object cast crash`() {
         assertFailsWith<IllegalStateException> {
-            workflows.metaDetailsParser.parse("""{"meta":null}""")
+            testApp.graph.metaDetailsParser.parse("""{"meta":null}""")
         }
     }
 
     @Test
     fun `parse reads trailer streams with direct urls and youtube ids`() {
-        val result = workflows.metaDetailsParser.parse(
+        val result = testApp.graph.metaDetailsParser.parse(
             """
             {
               "meta": {
@@ -114,7 +115,7 @@ class MetaDetailsParserTest {
 
     @Test
     fun `parse reads stream objects with direct urls from trailers too`() {
-        val result = workflows.metaDetailsParser.parse(
+        val result = testApp.graph.metaDetailsParser.parse(
             """
             {
               "meta": {
@@ -143,7 +144,7 @@ class MetaDetailsParserTest {
 
     @Test
     fun `parse names a legacy trailer from its matching trailer stream`() {
-        val result = workflows.metaDetailsParser.parse(
+        val result = testApp.graph.metaDetailsParser.parse(
             """
             {
               "meta": {
@@ -168,7 +169,7 @@ class MetaDetailsParserTest {
 
     @Test
     fun `parse accepts bare meta object response`() {
-        val result = workflows.metaDetailsParser.parse(
+        val result = testApp.graph.metaDetailsParser.parse(
             """
             {
               "id": "mal:62516",
@@ -185,7 +186,7 @@ class MetaDetailsParserTest {
 
     @Test
     fun `parse preserves explicit video availability`() {
-        val result = workflows.metaDetailsParser.parse(
+        val result = testApp.graph.metaDetailsParser.parse(
             """
             {
               "meta": {
@@ -259,7 +260,7 @@ class MetaDetailsParserTest {
 
     @Test
     fun `parse reads defaultVideoId from behavior hints`() {
-        val result = workflows.metaDetailsParser.parse(
+        val result = testApp.graph.metaDetailsParser.parse(
             """
             {
               "meta": {
@@ -279,7 +280,7 @@ class MetaDetailsParserTest {
 
     @Test
     fun `parse reads AIOMetadata season posters from app extras`() {
-        val result = workflows.metaDetailsParser.parse(
+        val result = testApp.graph.metaDetailsParser.parse(
             """
             {
               "meta": {
@@ -309,7 +310,7 @@ class MetaDetailsParserTest {
 
     @Test
     fun `parse maps AIOMetadata specials poster to season zero`() {
-        val result = workflows.metaDetailsParser.parse(
+        val result = testApp.graph.metaDetailsParser.parse(
             """
             {
               "meta": {
@@ -352,7 +353,7 @@ class MetaDetailsParserTest {
 
     @Test
     fun `parse keeps season one mapping when specials poster is omitted`() {
-        val result = workflows.metaDetailsParser.parse(
+        val result = testApp.graph.metaDetailsParser.parse(
             """
             {
               "meta": {
@@ -391,7 +392,7 @@ class MetaDetailsParserTest {
 
     @Test
     fun `parse reads localized AIOMetadata certification`() {
-        val result = workflows.metaDetailsParser.parse(
+        val result = testApp.graph.metaDetailsParser.parse(
             """
             {
               "meta": {
@@ -412,7 +413,7 @@ class MetaDetailsParserTest {
 
     @Test
     fun `parse falls back to AIOMetadata default certification`() {
-        val result = workflows.metaDetailsParser.parse(
+        val result = testApp.graph.metaDetailsParser.parse(
             """
             {
               "meta": {
@@ -433,7 +434,7 @@ class MetaDetailsParserTest {
 
     @Test
     fun `parse falls back to landscape poster when background is missing`() {
-        val result = workflows.metaDetailsParser.parse(
+        val result = testApp.graph.metaDetailsParser.parse(
             """
             {
               "meta": {
@@ -462,6 +463,6 @@ class MetaDetailsParserTest {
                 })
             })
         }
-        return workflows.metaDetailsParser.parse(payload.toString()).videos.single()
+        return testApp.graph.metaDetailsParser.parse(payload.toString()).videos.single()
     }
 }

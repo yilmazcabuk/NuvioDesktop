@@ -1,5 +1,7 @@
 package com.nuvio.app.core.ui
 
+import com.nuvio.app.setWindowContent
+
 import androidx.compose.foundation.VerticalScrollbar
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -99,7 +101,7 @@ class MeasuredLazyListScrollbarAdapterTest {
     }
 
     private fun setContent(itemHeightPx: (Int) -> Int = { index -> ItemHeightsPx[index] }) {
-        compose.setContent {
+        compose.setWindowContent() {
             state = rememberLazyListState()
             adapter = remember(state) { MeasuredLazyListScrollbarAdapter(state) }
             val density = LocalDensity.current

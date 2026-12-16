@@ -66,5 +66,3 @@ object ControllerSoundPlayer {
         backend?.playBack()
     }
 }
-
-val ControllerSoundSettings: ControllerSoundSettingsWorkflow get() = com.nuvio.app.workflows.controllerSoundSettings

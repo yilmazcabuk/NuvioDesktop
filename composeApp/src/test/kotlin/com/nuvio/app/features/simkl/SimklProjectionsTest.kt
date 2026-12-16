@@ -1,20 +1,22 @@
 package com.nuvio.app.features.simkl
 
-import com.nuvio.app.workflows
-
+import com.nuvio.app.TestRemoteServices
+import com.nuvio.app.WindowsAdapters
 import com.nuvio.app.features.tracking.TrackingMediaKind
 import com.nuvio.app.features.tracking.TrackingMembershipRemovalImpact
 import com.nuvio.app.features.watchprogress.WatchProgressSourceSimklPlayback
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 
 class SimklProjectionsTest {
+    private val testApp by lazy { WindowsAdapters(::TestRemoteServices) }
+
     @Test
     fun `library presentation uses status names without a provider prefix`() {
         assertEquals(
@@ -30,7 +32,7 @@ class SimklProjectionsTest {
                 entry(type = SimklMediaType.SHOWS, status = SimklListStatus.WATCHING, id = 2090, imdb = "tt1520211"),
                 entry(type = SimklMediaType.SHOWS, status = SimklListStatus.DROPPED, id = 2091, imdb = "tt1520212"),
             ),
-        ).libraryMembershipLookup()
+        ).libraryMembershipLookup(testApp.graph.trackingSettingsRepository)
 
         assertTrue(lookup.contains("tt1520211", "series"))
         assertFalse(lookup.contains("tt1520212", "series"))
@@ -59,7 +61,7 @@ class SimklProjectionsTest {
             imdb = "tt1520211",
         )
 
-        val projection = SimklSyncSnapshot(entries = listOf(plan, completed, watching)).toSimklLibraryProjection()
+        val projection = SimklSyncSnapshot(entries = listOf(plan, completed, watching)).toSimklLibraryProjection(testApp.graph.trackingSettingsRepository)
         val watchingDefinition = simklLibraryStatusDefinitions.single { definition ->
             definition.status == SimklListStatus.WATCHING
         }
@@ -134,7 +136,7 @@ class SimklProjectionsTest {
 
         val projection = SimklSyncSnapshot(
             entries = listOf(movie, richShow, summaryOnlyCompletedShow),
-        ).toSimklWatchedProjection()
+        ).toSimklWatchedProjection(testApp.graph.trackingSettingsRepository)
 
         assertEquals(3, projection.items.size)
         val movieEvent = assertNotNull(projection.items.singleOrNull { it.type == "movie" })
@@ -163,7 +165,7 @@ class SimklProjectionsTest {
             totalEpisodesCount = 6,
         )
 
-        val projection = SimklSyncSnapshot(entries = listOf(summary)).toSimklWatchedProjection()
+        val projection = SimklSyncSnapshot(entries = listOf(summary)).toSimklWatchedProjection(testApp.graph.trackingSettingsRepository)
 
         assertTrue(projection.items.isEmpty())
         assertTrue(projection.fullyWatchedSeriesKeys.isEmpty())
@@ -191,7 +193,7 @@ class SimklProjectionsTest {
         )
 
         val watched = SimklSyncSnapshot(entries = listOf(anime))
-            .toSimklWatchedProjection()
+            .toSimklWatchedProjection(testApp.graph.trackingSettingsRepository)
             .items
             .single()
 
@@ -214,7 +216,7 @@ class SimklProjectionsTest {
             show = media(id = 39687, imdb = "tt4574334", runtime = 50),
         )
 
-        val entry = SimklSyncSnapshot(playback = listOf(session)).toSimklProgressEntries().single()
+        val entry = SimklSyncSnapshot(playback = listOf(session)).toSimklProgressEntries(testApp.graph.trackingSettingsRepository).single()
 
         assertEquals("tt4574334", entry.parentMetaId)
         assertEquals(1, entry.seasonNumber)
@@ -247,6 +249,7 @@ class SimklProjectionsTest {
         val snapshot = SimklSyncSnapshot(entries = listOf(anime))
 
         val reference = snapshot.mediaReference(
+            testApp.graph.trackingSettingsRepository,
             contentId = "tt2560140",
             contentType = "series",
             season = 2,
@@ -272,7 +275,7 @@ class SimklProjectionsTest {
         )
 
         val confirmation = SimklSyncSnapshot(entries = listOf(plan))
-            .membershipRemovalConfirmation("tt0181852")
+            .membershipRemovalConfirmation(testApp.graph.trackingSettingsRepository, "tt0181852")
 
         assertNull(confirmation)
     }
@@ -309,15 +312,15 @@ class SimklProjectionsTest {
 
         val confirmation = assertNotNull(
             SimklSyncSnapshot(entries = listOf(watchedPlan, ratedPlan, episodePlan))
-                .membershipRemovalConfirmation("tt0181852"),
+                .membershipRemovalConfirmation(testApp.graph.trackingSettingsRepository, "tt0181852"),
         )
         assertNotNull(
             SimklSyncSnapshot(entries = listOf(watchedPlan, ratedPlan, episodePlan))
-                .membershipRemovalConfirmation("tt0068646"),
+                .membershipRemovalConfirmation(testApp.graph.trackingSettingsRepository, "tt0068646"),
         )
         assertNotNull(
             SimklSyncSnapshot(entries = listOf(watchedPlan, ratedPlan, episodePlan))
-                .membershipRemovalConfirmation("tt1520211"),
+                .membershipRemovalConfirmation(testApp.graph.trackingSettingsRepository, "tt1520211"),
         )
 
         assertEquals(
@@ -341,8 +344,8 @@ class SimklProjectionsTest {
             definition.key to false
         }
 
-        val added = workflows.simklTrackingLibraryProvider.toggledDefaultMembership(emptyMembership)
-        val removed = workflows.simklTrackingLibraryProvider.toggledDefaultMembership(
+        val added = testApp.graph.simklTrackingLibraryProvider.toggledDefaultMembership(emptyMembership)
+        val removed = testApp.graph.simklTrackingLibraryProvider.toggledDefaultMembership(
             emptyMembership + (watchingKey to true),
         )
 

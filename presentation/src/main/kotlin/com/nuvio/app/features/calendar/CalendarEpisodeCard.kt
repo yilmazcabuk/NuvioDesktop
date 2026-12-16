@@ -38,6 +38,7 @@ internal fun CalendarEpisodeCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val screenGraph = com.nuvio.app.LocalGraph.current
     val colors = MaterialTheme.nuvio.colors
     val cardStyle = rememberPosterCardStyleUiState()
     val radius = cardStyle.cornerRadiusDp.dp
@@ -79,7 +80,7 @@ internal fun CalendarEpisodeCard(
                 .padding(10.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            localizedSeasonEpisodeCode(entry.episode.season, entry.episode.episode)?.let { code ->
+            localizedSeasonEpisodeCode(screenGraph.ports.messages, entry.episode.season, entry.episode.episode)?.let { code ->
                 Text(
                     text = code,
                     style = MaterialTheme.typography.labelMedium,

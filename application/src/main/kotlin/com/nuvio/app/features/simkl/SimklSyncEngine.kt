@@ -1,6 +1,9 @@
 package com.nuvio.app.features.simkl
 
+import com.nuvio.app.features.tracking.TrackingSettingsRepositoryWorkflow
+
 class SimklSyncEngine(
+    private val trackingSettingsRepositoryRef: Lazy<TrackingSettingsRepositoryWorkflow>,
     private val remote: SimklSyncRemote,
     private val nowEpochMs: () -> Long,
 ) {
@@ -41,7 +44,7 @@ class SimklSyncEngine(
             playback = playback,
             lastSyncedAtEpochMs = now,
             lastCheckedAtEpochMs = now,
-        ).reconcileWatchedPlayback()
+        ).reconcileWatchedPlayback(trackingSettingsRepositoryRef.value)
     }
 
     private suspend fun initialSync(): SimklSyncSnapshot {
@@ -64,7 +67,7 @@ class SimklSyncEngine(
             playback = playback,
             lastSyncedAtEpochMs = now,
             lastCheckedAtEpochMs = now,
-        ).reconcileWatchedPlayback()
+        ).reconcileWatchedPlayback(trackingSettingsRepositoryRef.value)
     }
 }
 

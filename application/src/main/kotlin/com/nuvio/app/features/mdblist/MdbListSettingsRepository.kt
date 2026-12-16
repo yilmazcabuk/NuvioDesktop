@@ -153,5 +153,3 @@ class MdbListSettingsRepositoryWorkflow(
         )
     }
 }
-
-val MdbListSettingsRepository: MdbListSettingsRepositoryWorkflow get() = com.nuvio.app.workflows.mdbListSettingsRepository

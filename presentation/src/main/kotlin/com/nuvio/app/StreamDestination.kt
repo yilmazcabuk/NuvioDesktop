@@ -1,19 +1,19 @@
 package com.nuvio.app
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.Lifecycle
@@ -26,6 +26,8 @@ import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.features.debrid.DirectDebridPlayableResult
 import com.nuvio.app.features.debrid.toastMessage
 import com.nuvio.app.features.p2p.P2pConsentDialog
+import com.nuvio.app.features.party.matches
+import com.nuvio.app.features.party.partyMediaKey
 import com.nuvio.app.features.player.PlayerLaunch
 import com.nuvio.app.features.player.PlayerLaunchStore
 import com.nuvio.app.features.player.SubtitleRequestExtras
@@ -33,27 +35,23 @@ import com.nuvio.app.features.player.resolveContentLanguage
 import com.nuvio.app.features.player.sanitizePlaybackHeaders
 import com.nuvio.app.features.player.sanitizePlaybackResponseHeaders
 import com.nuvio.app.features.servers.serverPlaybackMessage
-import com.nuvio.app.features.usenet.BUILT_IN_USENET_GROUP_ID
+import com.nuvio.app.features.streams.LocalSharedStream
+import com.nuvio.app.features.streams.LocalStreamHighlight
+import com.nuvio.app.features.streams.SharedStream
 import com.nuvio.app.features.streams.StreamBehaviorHints
 import com.nuvio.app.features.streams.StreamItem
 import com.nuvio.app.features.streams.StreamLaunchStore
 import com.nuvio.app.features.streams.StreamsScreen
+import com.nuvio.app.features.streams.StreamsUiState
 import com.nuvio.app.features.streams.shouldShowAutoPlayLoading
 import com.nuvio.app.features.streams.shouldUseLandscapeAutoPlayLoading
-import com.nuvio.app.features.streams.StreamsUiState
-import com.nuvio.app.features.streams.YouTubeStreamResolver
+import com.nuvio.app.features.usenet.BUILT_IN_USENET_GROUP_ID
 import com.nuvio.app.navigation.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.*
-import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.resources.getString
-import androidx.compose.runtime.CompositionLocalProvider
-import com.nuvio.app.features.party.matches
-import com.nuvio.app.features.party.partyMediaKey
-import com.nuvio.app.features.streams.LocalSharedStream
-import com.nuvio.app.features.streams.LocalStreamHighlight
-import com.nuvio.app.features.streams.SharedStream
+import org.jetbrains.compose.resources.stringResource
 
 private data class PendingP2pStreamOpen(
     val stream: StreamItem,
@@ -557,7 +555,7 @@ internal fun StreamDestination(
                 .onFailure { if (it is CancellationException) throw it }
                 .getOrElse { error ->
                     if (!graph.streamsRepository.skipAutoPlayStream(selectedStream)) {
-                        NuvioToastController.show(error.serverPlaybackMessage())
+                        NuvioToastController.show(error.serverPlaybackMessage(graph.ports.messages))
                     }
                     return@LaunchedEffect
                 }
@@ -574,7 +572,7 @@ internal fun StreamDestination(
                 else -> {
                     val hasNextCandidate = graph.streamsRepository.skipAutoPlayStream(selectedStream)
                     if (!hasNextCandidate) {
-                        resolved.toastMessage()?.let { NuvioToastController.show(it) }
+                        resolved.toastMessage(graph.ports.messages)?.let { NuvioToastController.show(it) }
                     }
                     if (!hasNextCandidate && resolved == DirectDebridPlayableResult.Stale) {
                         graph.streamsRepository.reload(
@@ -782,7 +780,7 @@ internal fun StreamDestination(
                     .onFailure { if (it is CancellationException) throw it }
                     .getOrElse { error ->
                         preparingServerStream = false
-                        NuvioToastController.show(error.serverPlaybackMessage())
+                        NuvioToastController.show(error.serverPlaybackMessage(graph.ports.messages))
                         return@launch
                     }
                 val serverResumeMs = serverResumePositionMs(prepared)
@@ -816,7 +814,7 @@ internal fun StreamDestination(
                         forceInternal = forceInternal,
                     )
                     else -> {
-                        resolved.toastMessage()?.let { NuvioToastController.show(it) }
+                        resolved.toastMessage(graph.ports.messages)?.let { NuvioToastController.show(it) }
                         if (resolved == DirectDebridPlayableResult.Stale) {
                             graph.streamsRepository.reload(
                                 type = launch.type,
@@ -847,7 +845,7 @@ internal fun StreamDestination(
             if (resolvingYouTubeStream) return
             streamRouteScope.launch {
                 resolvingYouTubeStream = true
-                val resolved = YouTubeStreamResolver.Default.resolve(stream)
+                val resolved = graph.youtubeResolver.resolve(stream)
                 resolvingYouTubeStream = false
                 if (resolved == null) {
                     NuvioToastController.show(getString(Res.string.youtube_resolution_failed))

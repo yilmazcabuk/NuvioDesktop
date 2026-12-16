@@ -1,12 +1,8 @@
 package com.nuvio.app.features.trakt
 
-
-
 import co.touchlab.kermit.Logger
 import com.nuvio.app.features.addons.AddonHttp
 import com.nuvio.app.features.addons.RawHttpResponse
-import com.nuvio.app.features.addons.httpGetTextWithHeaders
-import com.nuvio.app.features.addons.httpRequestRaw
 import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.details.MetaDetailsRepositoryWorkflow
 import com.nuvio.app.features.tmdb.TmdbServiceWorkflow
@@ -101,7 +97,6 @@ class TraktProgressRepositoryWorkflow(
     private val log = Logger.withTag("TraktProgress")
     private val json = Json { ignoreUnknownKeys = true }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-
 
     private val _uiState = MutableStateFlow(TraktProgressUiState())
     val uiState: StateFlow<TraktProgressUiState> = _uiState.asStateFlow()

@@ -1,20 +1,24 @@
 package com.nuvio.app.features.simkl
 
+import com.nuvio.app.TestRemoteServices
+import com.nuvio.app.WindowsAdapters
 import com.nuvio.app.features.tracking.TrackingEpisode
 import com.nuvio.app.features.tracking.TrackingExternalIds
 import com.nuvio.app.features.tracking.TrackingHistoryItem
 import com.nuvio.app.features.tracking.TrackingListStatus
 import com.nuvio.app.features.tracking.TrackingMediaKind
 import com.nuvio.app.features.tracking.TrackingMediaReference
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonPrimitive
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonPrimitive
 
 class SimklMutationReconciliationTest {
+    private val testApp by lazy { WindowsAdapters(::TestRemoteServices) }
+
     private val json = Json { ignoreUnknownKeys = true }
 
     @Test
@@ -41,7 +45,7 @@ class SimklMutationReconciliationTest {
         val updated = SimklSyncSnapshot(
             isInitialized = true,
             watermark = "v1",
-        ).applyMutationReceipt(receipt, 1_700_000_000_000L)
+        ).applyMutationReceipt(testApp.graph.trackingSettingsRepository, receipt, 1_700_000_000_000L)
 
         assertEquals("v1", updated.watermark)
         assertEquals(SimklListStatus.COMPLETED, updated.entries.single().status)
@@ -73,10 +77,10 @@ class SimklMutationReconciliationTest {
         ).toListMutationReceipt(listOf(request), json)
 
         val updated = SimklSyncSnapshot()
-            .applyMutationReceipt(receipt, 1_700_000_000_000L)
+            .applyMutationReceipt(testApp.graph.trackingSettingsRepository, receipt, 1_700_000_000_000L)
 
         assertEquals(localPoster, updated.entries.single().localPosterUrl)
-        assertEquals(localPoster, updated.toSimklLibraryProjection().items.single().poster)
+        assertEquals(localPoster, updated.toSimklLibraryProjection(testApp.graph.trackingSettingsRepository).items.single().poster)
         assertFalse(receipt.requiresReconciliation)
     }
 
@@ -108,7 +112,7 @@ class SimklMutationReconciliationTest {
             """,
         ).toListMutationReceipt(listOf(accepted, missing), json)
 
-        val updated = SimklSyncSnapshot().applyMutationReceipt(receipt, 1_700_000_000_000L)
+        val updated = SimklSyncSnapshot().applyMutationReceipt(testApp.graph.trackingSettingsRepository, receipt, 1_700_000_000_000L)
 
         assertEquals(1, updated.entries.size)
         assertEquals(SimklListStatus.PLAN_TO_WATCH, updated.entries.single().status)
@@ -126,8 +130,8 @@ class SimklMutationReconciliationTest {
             lastCheckedAtEpochMs = 1_700_000_000_000L,
         )
 
-        val updated = snapshot.applyMutationReceipt(receipt, 1_700_000_100_000L)
-        val item = updated.toSimklLibraryProjection().items.single()
+        val updated = snapshot.applyMutationReceipt(testApp.graph.trackingSettingsRepository, receipt, 1_700_000_100_000L)
+        val item = updated.toSimklLibraryProjection(testApp.graph.trackingSettingsRepository).items.single()
 
         assertEquals("tt1375666", item.id)
         assertEquals(setOf("simkl:status:completed"), item.listKeys)
@@ -154,12 +158,12 @@ class SimklMutationReconciliationTest {
                 ),
             )
 
-            val updated = snapshot.applyMutationReceipt(receipt, 1_700_000_100_000L)
+            val updated = snapshot.applyMutationReceipt(testApp.graph.trackingSettingsRepository, receipt, 1_700_000_100_000L)
 
             assertEquals(existingPoster, updated.entries.single().localPosterUrl)
             assertEquals(
                 simklPosterUrl(simklPoster) ?: existingPoster,
-                updated.toSimklLibraryProjection().items.single().poster,
+                updated.toSimklLibraryProjection(testApp.graph.trackingSettingsRepository).items.single().poster,
             )
         }
     }
@@ -199,7 +203,7 @@ class SimklMutationReconciliationTest {
         val updated = SimklSyncSnapshot(
             isInitialized = true,
             watermark = "v1",
-        ).applyMutationReceipt(receipt, 1_700_000_100_000L)
+        ).applyMutationReceipt(testApp.graph.trackingSettingsRepository, receipt, 1_700_000_100_000L)
 
         val entry = updated.entries.single()
         assertEquals("v1", updated.watermark)
@@ -267,7 +271,7 @@ class SimklMutationReconciliationTest {
                     ),
                 ),
             ),
-        ).applyMutationReceipt(receipt, 1_700_000_100_000L)
+        ).applyMutationReceipt(testApp.graph.trackingSettingsRepository, receipt, 1_700_000_100_000L)
 
         val entry = updated.entries.single()
         assertEquals("v1", updated.watermark)
@@ -301,7 +305,7 @@ class SimklMutationReconciliationTest {
             ),
         )
 
-        val updated = snapshot.applyMutationReceipt(receipt, 1_700_000_000_000L)
+        val updated = snapshot.applyMutationReceipt(testApp.graph.trackingSettingsRepository, receipt, 1_700_000_000_000L)
 
         assertTrue(updated.entries.isEmpty())
         assertEquals("v1", updated.watermark)

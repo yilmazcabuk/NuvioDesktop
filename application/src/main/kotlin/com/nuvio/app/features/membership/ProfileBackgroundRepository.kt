@@ -2,7 +2,6 @@ package com.nuvio.app.features.membership
 
 import co.touchlab.kermit.Logger
 import com.nuvio.app.core.sync.AccountSync
-import com.nuvio.app.core.sync.accountSync
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -233,5 +232,3 @@ data class SupabaseProfileBackgroundCatalogItem(
     @SerialName("portrait_storage_path") val portraitStoragePath: String? = null,
     @SerialName("asset_version") val assetVersion: Int,
 )
-
-val ProfileBackgroundRepository: ProfileBackgroundRepositoryWorkflow get() = com.nuvio.app.workflows.profileBackgroundRepository

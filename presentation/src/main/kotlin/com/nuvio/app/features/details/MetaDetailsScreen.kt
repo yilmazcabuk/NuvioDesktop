@@ -1,20 +1,25 @@
 package com.nuvio.app.features.details
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
@@ -23,41 +28,30 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
-import com.nuvio.app.core.ui.SolarIcons
-import com.nuvio.app.core.media.isEpisodicType
-import com.nuvio.app.core.ui.NuvioLoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -67,75 +61,72 @@ import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.nuvio.app.core.ui.NuvioAsyncImage as AsyncImage
 import co.touchlab.kermit.Logger
+import com.kmpalette.extensions.painter.rememberPainterDominantColorState
+import com.kmpalette.rememberDominantColorState
 import com.nuvio.app.core.build.AppFeaturePolicy
 import com.nuvio.app.core.build.TrailerPlaybackMode
-import com.nuvio.app.core.format.formatReleaseDateForDisplay
-import com.nuvio.app.core.network.NetworkCondition
 import com.nuvio.app.core.i18n.localizedEpisodeTitle
 import com.nuvio.app.core.i18n.localizedSeasonEpisodeCode
+import com.nuvio.app.core.media.isEpisodicType
+import com.nuvio.app.core.network.NetworkCondition
 import com.nuvio.app.core.ui.ArtworkBackdrop
 import com.nuvio.app.core.ui.LocalOnBackdrop
-import com.nuvio.app.core.ui.NuvioBackButton
-import com.nuvio.app.core.ui.NuvioDesktopVerticalScrollbar
 import com.nuvio.app.core.ui.LocalVerticalBarPadding
-import com.nuvio.app.core.ui.verticalBarWidth
+import com.nuvio.app.core.ui.NuvioBackButton
 import com.nuvio.app.core.ui.NuvioCardDepthSurface
+import com.nuvio.app.core.ui.NuvioDesktopVerticalScrollbar
+import com.nuvio.app.core.ui.NuvioLoadingIndicator
 import com.nuvio.app.core.ui.NuvioPosterZoomActionOverlay
 import com.nuvio.app.core.ui.NuvioToastController
 import com.nuvio.app.core.ui.PosterZoomAnchor
 import com.nuvio.app.core.ui.PosterZoomAnchorHolder
 import com.nuvio.app.core.ui.PosterZoomOverlayAction
+import com.nuvio.app.core.ui.ScreenActivityEffect
+import com.nuvio.app.core.ui.SolarIcons
+import com.nuvio.app.core.ui.TrackingListPickerDialog
 import com.nuvio.app.core.ui.desktopPageHorizontalPaddingForWidth
 import com.nuvio.app.core.ui.dominantBackdropBlendColor
-import androidx.compose.foundation.gestures.Orientation
-import com.nuvio.app.core.ui.nuvioDesktopDragScroll
-import com.nuvio.app.core.ui.ScreenActivityEffect
-import com.nuvio.app.core.ui.TrackingListPickerDialog
-import com.nuvio.app.core.ui.nuvioSafeBottomPadding
-import com.nuvio.app.core.ui.rememberArtworkBackdrop
 import com.nuvio.app.core.ui.heroStretchOverscroll
+import com.nuvio.app.core.ui.nuvioDesktopDragScroll
+import com.nuvio.app.core.ui.nuvioSafeBottomPadding
+import com.nuvio.app.core.ui.platformPhysicalTopInset
+import com.nuvio.app.core.ui.rememberArtworkBackdrop
 import com.nuvio.app.core.ui.rememberHeroStretchState
-import dev.chrisbanes.haze.hazeSource
-import dev.chrisbanes.haze.rememberHazeState
-import com.nuvio.app.features.details.components.DetailActions
+import com.nuvio.app.features.details.components.CinematicHeaderBackdrop
 import com.nuvio.app.features.details.components.CommentDetailSheet
+import com.nuvio.app.features.details.components.DesktopDetailBackdrop
+import com.nuvio.app.features.details.components.DesktopDetailHero
+import com.nuvio.app.features.details.components.DetailActions
 import com.nuvio.app.features.details.components.DetailAdditionalInfoSection
 import com.nuvio.app.features.details.components.DetailCastSection
 import com.nuvio.app.features.details.components.DetailCommentsSection
-import com.nuvio.app.features.details.components.CinematicHeaderBackdrop
 import com.nuvio.app.features.details.components.DetailFloatingHeader
 import com.nuvio.app.features.details.components.DetailHero
 import com.nuvio.app.features.details.components.DetailMetaInfo
 import com.nuvio.app.features.details.components.DetailPosterRailSection
 import com.nuvio.app.features.details.components.DetailProductionSection
 import com.nuvio.app.features.details.components.DetailSeriesContent
-import com.nuvio.app.features.details.components.DesktopDetailBackdrop
-import com.nuvio.app.features.details.components.DesktopDetailHero
 import com.nuvio.app.features.details.components.DetailSeriesListEpisode
 import com.nuvio.app.features.details.components.DetailSeriesListHeader
 import com.nuvio.app.features.details.components.DetailTrailersSection
 import com.nuvio.app.features.details.components.EpisodeWatchedActionSheet
 import com.nuvio.app.features.details.components.RatingSheet
-import com.nuvio.app.features.details.components.formatRating
-import com.nuvio.app.features.details.components.ratingReference
-import com.nuvio.app.features.details.components.rememberRatingState
 import com.nuvio.app.features.details.components.SeasonWatchedActionSheet
 import com.nuvio.app.features.details.components.TabletArtworkBackdropAlignment
 import com.nuvio.app.features.details.components.TabletDetailBackdrop
 import com.nuvio.app.features.details.components.TabletDetailHero
 import com.nuvio.app.features.details.components.TrailerPlayerPopup
+import com.nuvio.app.features.details.components.ratingReference
+import com.nuvio.app.features.details.components.rememberRatingState
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.library.PendingTrackingMembershipRemoval
 import com.nuvio.app.features.library.TrackingMembershipRemovalConfirmationHost
@@ -146,31 +137,29 @@ import com.nuvio.app.features.shuffle.EpisodeShuffleSheet
 import com.nuvio.app.features.shuffle.ShuffleSurface
 import com.nuvio.app.features.shuffle.rememberShuffleSave
 import com.nuvio.app.features.shuffle.shufflePrimaryAction
-import com.nuvio.app.features.streams.rememberPlaybackAvailability
 import com.nuvio.app.features.streams.StreamAutoPlayPolicy
-import com.nuvio.app.features.tmdb.originalTmdbImageUrl
-import com.nuvio.app.features.trakt.TraktCommentReview
-import com.nuvio.app.features.trakt.TraktConnectionMode
+import com.nuvio.app.features.streams.rememberPlaybackAvailability
 import com.nuvio.app.features.tracking.TrackingLibraryTab
 import com.nuvio.app.features.tracking.TrackingMembershipApplyResult
-import com.nuvio.app.features.tracking.toggleTrackingLibraryMembership
 import com.nuvio.app.features.tracking.TrackingProviderId
+import com.nuvio.app.features.tracking.toggleTrackingLibraryMembership
 import com.nuvio.app.features.trailer.TrailerPlaybackSource
+import com.nuvio.app.features.trakt.TraktCommentReview
+import com.nuvio.app.features.trakt.TraktConnectionMode
 import com.nuvio.app.features.watched.previousReleasedEpisodesBefore
-import com.nuvio.app.features.watched.releasedPlayableEpisodes
 import com.nuvio.app.features.watched.releasedEpisodesForSeason
+import com.nuvio.app.features.watched.releasedPlayableEpisodes
 import com.nuvio.app.features.watched.watchedItemKey
+import com.nuvio.app.features.watching.application.WatchingStateWorkflow
 import com.nuvio.app.features.watchprogress.CurrentDateProvider
-import com.nuvio.app.features.watchprogress.WatchProgressEntry
 import com.nuvio.app.features.watchprogress.WatchProgressClock
+import com.nuvio.app.features.watchprogress.WatchProgressEntry
 import com.nuvio.app.features.watchprogress.buildPlaybackVideoId
-import com.nuvio.app.features.watching.application.WatchingState
 import com.nuvio.app.isDesktop
-import com.kmpalette.rememberDominantColorState
-import com.kmpalette.extensions.painter.rememberPainterDominantColorState
-import com.nuvio.app.core.ui.platformPhysicalTopInset
 import com.nuvio.app.navigation.DetailEpisodeFocus
 import com.nuvio.app.navigation.LocalUseNativeNavigation
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.*
@@ -591,7 +580,7 @@ fun MetaDetailsScreen(
                                             itemTitle = item.name,
                                             confirmations = result.requiredRemovalConfirmations,
                                             retry = toggleMembership,
-                                            onApplied = ::showTrackingMembershipRewriteFeedback,
+                                            onApplied = { showTrackingMembershipRewriteFeedback(graph.trackingProviders, it) },
                                             onFailure = { error ->
                                                 NuvioToastController.show(
                                                     error.message ?: trackingListsUpdateFailedMessage,
@@ -599,7 +588,7 @@ fun MetaDetailsScreen(
                                             },
                                         )
                                     } else {
-                                        showTrackingMembershipRewriteFeedback(result)
+                                        showTrackingMembershipRewriteFeedback(graph.trackingProviders, result)
                                     }
                                 },
                                 onFailure = { error ->
@@ -654,6 +643,9 @@ fun MetaDetailsScreen(
                 val saveShuffle = rememberShuffleSave(meta.id, shuffleProfileId, shuffleSettings)
                 val seriesAction = remember(watchProgressUiState.entries, watchedUiState.items, meta, todayIsoDate, cwPrefs.upNextFromFurthestEpisode, watchedUiState.watchedKeys, shuffleSettings, shuffleVisit, shuffleProfileId) {
                     if (shuffleSettings.enabled) meta.shufflePrimaryAction(
+                        graph.episodeShuffleRepository,
+                        graph.ports.messages,
+                        graph.watchingState,
                         profileId = shuffleProfileId,
                         settings = shuffleSettings,
                         entries = watchProgressUiState.entries,
@@ -662,6 +654,8 @@ fun MetaDetailsScreen(
                     ) else {
                         graph.episodeShuffleRepository.shuffle.clearSelection(shuffleProfileId, meta.id, ShuffleSurface.DETAIL)
                         meta.seriesPrimaryAction(
+                            graph.ports.messages,
+                            graph.watchingState,
                             entries = watchProgressUiState.entries,
                             watchedItems = watchedUiState.items,
                             todayIsoDate = todayIsoDate,
@@ -1747,6 +1741,7 @@ fun MetaDetailsScreen(
                             ?.let { selectedEpisode ->
                             val isSelectedEpisodeWatched = remember(meta, selectedEpisode, watchedUiState.watchedKeys, progressByVideoId) {
                                 isEpisodeWatchedForActions(
+                                    graph.watchingState,
                                     meta = meta,
                                     episode = selectedEpisode,
                                     watchedKeys = watchedUiState.watchedKeys,
@@ -1767,6 +1762,7 @@ fun MetaDetailsScreen(
                             }
                             val arePreviousEpisodesWatched = remember(previousEpisodes, watchedUiState.watchedKeys, progressByVideoId) {
                                 areEpisodesWatchedForActions(
+                                    graph.watchingState,
                                     meta = meta,
                                     episodes = previousEpisodes,
                                     watchedKeys = watchedUiState.watchedKeys,
@@ -1775,6 +1771,7 @@ fun MetaDetailsScreen(
                             }
                             val isSeasonWatched = remember(seasonEpisodes, watchedUiState.watchedKeys, progressByVideoId) {
                                 areEpisodesWatchedForActions(
+                                    graph.watchingState,
                                     meta = meta,
                                     episodes = seasonEpisodes,
                                     watchedKeys = watchedUiState.watchedKeys,
@@ -1838,6 +1835,7 @@ fun MetaDetailsScreen(
                             }
                             val isSeasonWatched = remember(seasonEpisodes, watchedUiState.watchedKeys, progressByVideoId) {
                                 areEpisodesWatchedForActions(
+                                    graph.watchingState,
                                     meta = meta,
                                     episodes = seasonEpisodes,
                                     watchedKeys = watchedUiState.watchedKeys,
@@ -1847,6 +1845,7 @@ fun MetaDetailsScreen(
                             val canMarkPreviousSeasons = remember(previousSeasonEpisodes, watchedUiState.watchedKeys, progressByVideoId) {
                                 previousSeasonEpisodes.any { episode ->
                                     !isEpisodeWatchedForActions(
+                                        graph.watchingState,
                                         meta = meta,
                                         episode = episode,
                                         watchedKeys = watchedUiState.watchedKeys,
@@ -1932,7 +1931,7 @@ fun MetaDetailsScreen(
                                         )
                                     }
                                     val completeMembershipUpdate: suspend (TrackingMembershipApplyResult) -> Unit = { result ->
-                                        showTrackingMembershipRewriteFeedback(result)
+                                        showTrackingMembershipRewriteFeedback(graph.trackingProviders, result)
                                         showLibraryListPicker = false
                                     }
                                     executeTrackingMembershipOperation(
@@ -2044,6 +2043,7 @@ fun MetaDetailsScreen(
             val todayIsoDate = CurrentDateProvider.todayIsoDate()
             val isSelectedEpisodeWatched = remember(meta, selectedEpisode, watchedUiState.watchedKeys, progressByVideoId) {
                 isEpisodeWatchedForActions(
+                    graph.watchingState,
                     meta = meta,
                     episode = selectedEpisode,
                     watchedKeys = watchedUiState.watchedKeys,
@@ -2064,6 +2064,7 @@ fun MetaDetailsScreen(
             }
             val arePreviousEpisodesWatched = remember(previousEpisodes, watchedUiState.watchedKeys, progressByVideoId) {
                 areEpisodesWatchedForActions(
+                    graph.watchingState,
                     meta = meta,
                     episodes = previousEpisodes,
                     watchedKeys = watchedUiState.watchedKeys,
@@ -2072,6 +2073,7 @@ fun MetaDetailsScreen(
             }
             val isSeasonWatched = remember(seasonEpisodes, watchedUiState.watchedKeys, progressByVideoId) {
                 areEpisodesWatchedForActions(
+                    graph.watchingState,
                     meta = meta,
                     episodes = seasonEpisodes,
                     watchedKeys = watchedUiState.watchedKeys,
@@ -2087,7 +2089,7 @@ fun MetaDetailsScreen(
             NuvioPosterZoomActionOverlay(
                 imageUrl = zoomAnchor.imageUrl ?: selectedEpisode.thumbnail ?: meta.background ?: meta.poster,
                 title = selectedEpisode.title,
-                subtitle = localizedSeasonEpisodeCode(selectedEpisode.season, selectedEpisode.episode) ?: seasonLabel,
+                subtitle = localizedSeasonEpisodeCode(graph.ports.messages, selectedEpisode.season, selectedEpisode.episode) ?: seasonLabel,
                 isWatched = isSelectedEpisodeWatched,
                 blurred = metaScreenSettingsUiState.blurUnwatchedEpisodes && !isSelectedEpisodeWatched,
                 depthSurface = NuvioCardDepthSurface.EpisodeCards,
@@ -2196,8 +2198,8 @@ fun MetaDetailsScreen(
             val ratingState by rememberRatingState(ratingMedia)
             RatingSheet(
                 media = ratingMedia,
-                title = localizedEpisodeTitle(ratedEpisode.title, ratedEpisode.episode) ?: ratedEpisode.title,
-                subtitle = localizedSeasonEpisodeCode(ratedEpisode.season, ratedEpisode.episode),
+                title = localizedEpisodeTitle(graph.ports.messages, ratedEpisode.title, ratedEpisode.episode) ?: ratedEpisode.title,
+                subtitle = localizedSeasonEpisodeCode(graph.ports.messages, ratedEpisode.season, ratedEpisode.episode),
                 state = ratingState,
                 onDismiss = { episodeToRate = null },
             )
@@ -2219,6 +2221,7 @@ private fun selectedSeasonLabel(season: Int): String =
     }
 
 private fun isEpisodeWatchedForActions(
+    watchingState: WatchingStateWorkflow,
     meta: MetaDetails,
     episode: MetaVideo,
     watchedKeys: Set<String>,
@@ -2231,7 +2234,7 @@ private fun isEpisodeWatchedForActions(
         fallbackVideoId = episode.id,
     )
     return progressByVideoId[episodeVideoId]?.isEffectivelyCompleted == true ||
-        WatchingState.isEpisodeWatched(
+        watchingState.isEpisodeWatched(
             watchedKeys = watchedKeys,
             metaType = meta.type,
             metaId = meta.id,
@@ -2240,12 +2243,14 @@ private fun isEpisodeWatchedForActions(
 }
 
 private fun areEpisodesWatchedForActions(
+    watchingState: WatchingStateWorkflow,
     meta: MetaDetails,
     episodes: Collection<MetaVideo>,
     watchedKeys: Set<String>,
     progressByVideoId: Map<String, WatchProgressEntry>,
 ): Boolean = episodes.isNotEmpty() && episodes.all { episode ->
     isEpisodeWatchedForActions(
+        watchingState,
         meta = meta,
         episode = episode,
         watchedKeys = watchedKeys,

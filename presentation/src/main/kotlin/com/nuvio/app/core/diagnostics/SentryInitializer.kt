@@ -1,8 +1,8 @@
 package com.nuvio.app.core.diagnostics
 
 import com.nuvio.app.core.build.AppVersionConfig
-import com.nuvio.app.core.storage.appStorage
-import com.nuvio.app.features.settings.SentrySettingsRepository
+import com.nuvio.app.core.storage.Storage
+import com.nuvio.app.features.settings.SentrySettingsRepositoryWorkflow
 import io.sentry.Breadcrumb
 import io.sentry.Sentry
 import io.sentry.SentryOptions
@@ -13,7 +13,10 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 
-object SentryInitializer {
+class SentryInitializer(
+    private val storage: Storage,
+    private val sentrySettingsRepositoryRef: Lazy<SentrySettingsRepositoryWorkflow>,
+) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     @Volatile
@@ -24,12 +27,12 @@ object SentryInitializer {
 
     @Synchronized
     fun start() {
-        if (started || !SentrySettingsRepository.isSupported) return
+        if (started || !sentrySettingsRepositoryRef.value.isSupported) return
         started = true
-        SentrySettingsRepository.ensureLoaded()
-        applyEnabled(SentrySettingsRepository.enabled.value)
+        sentrySettingsRepositoryRef.value.ensureLoaded()
+        applyEnabled(sentrySettingsRepositoryRef.value.enabled.value)
         scope.launch {
-            SentrySettingsRepository.enabled.drop(1).collect(::applyEnabled)
+            sentrySettingsRepositoryRef.value.enabled.drop(1).collect(::applyEnabled)
         }
     }
 
@@ -95,7 +98,7 @@ object SentryInitializer {
         options.isEnableEventSizeLimiting = true
         options.tracesSampleRate = 0.0
         options.setMaxBreadcrumbs(50)
-        options.cacheDirPath = appStorage.cacheDir.resolve("sentry").toString()
+        options.cacheDirPath = storage.cacheDir.resolve("sentry").toString()
         options.addInAppInclude("com.nuvio.app")
         options.setIgnoredErrors(SentryEventSanitizer.ignoredIssueText)
         options.beforeSend = SentryOptions.BeforeSendCallback { event, _ ->

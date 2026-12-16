@@ -1,5 +1,7 @@
 package com.nuvio.app.features.streams
 
+import com.nuvio.app.TestRemoteServices
+import com.nuvio.app.WindowsAdapters
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -7,6 +9,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class StreamYouTubeTest {
+    private val testApp by lazy { WindowsAdapters(::TestRemoteServices) }
 
     private val videoId = "dQw4w9WgXcQ"
     private val hexHash = "0123456789abcdef0123456789abcdef01234567"
@@ -60,8 +63,8 @@ class StreamYouTubeTest {
     @Test
     fun `ytId-only stream is selectable for playback`() {
         val stream = stream(ytId = videoId)
-        assertTrue(stream.isSelectableForPlayback(debridEnabled = false))
-        assertTrue(stream.isSelectableForPlayback(debridEnabled = true))
+        assertTrue(stream.isSelectableForPlayback(testApp.graph.usenetRepository, debridEnabled = false))
+        assertTrue(stream.isSelectableForPlayback(testApp.graph.usenetRepository, debridEnabled = true))
     }
 
     @Test
@@ -80,7 +83,7 @@ class StreamYouTubeTest {
     @Test
     fun `stream without any source is not selectable`() {
         val stream = stream(ytId = null)
-        assertFalse(stream.isSelectableForPlayback(debridEnabled = false))
+        assertFalse(stream.isSelectableForPlayback(testApp.graph.usenetRepository, debridEnabled = false))
         assertFalse(stream.hasPlayableSource)
     }
 

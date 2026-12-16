@@ -1,7 +1,7 @@
 package com.nuvio.app.features.details.components
 
-import com.nuvio.app.core.ui.SolarIcons
-import com.nuvio.app.core.ui.NuvioDesktopAnimation
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
@@ -13,11 +13,12 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -33,72 +34,67 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.nuvio.app.core.build.AppFeaturePolicy
+import com.nuvio.app.core.ui.CinematicBackground
+import com.nuvio.app.core.ui.DesktopBackdropVerticalBias
+import com.nuvio.app.core.ui.FullscreenActionButton
+import com.nuvio.app.core.ui.HeroArtwork
 import com.nuvio.app.core.ui.NuvioAsyncImage as AsyncImage
+import com.nuvio.app.core.ui.NuvioDesktopAnimation
 import com.nuvio.app.core.ui.NuvioDesktopImageScaling
 import com.nuvio.app.core.ui.NuvioTokens
-import com.nuvio.app.core.ui.DesktopBackdropVerticalBias
-import com.nuvio.app.core.ui.CinematicBackground
-import com.nuvio.app.core.ui.HeroArtwork
+import com.nuvio.app.core.ui.SolarIcons
+import com.nuvio.app.core.ui.StandardDesktopViewportAspectRatio
+import com.nuvio.app.core.ui.WideDesktopViewportAspectRatio
 import com.nuvio.app.core.ui.desktopHeroGradients
+import com.nuvio.app.core.ui.desktopPageHorizontalPaddingForWidth
 import com.nuvio.app.core.ui.dominantBackdropBlendColor
+import com.nuvio.app.core.ui.expandingWideArtworkWidthDp
 import com.nuvio.app.core.ui.featherArtwork
+import com.nuvio.app.core.ui.fullscreenActionHorizontalInsetForWidth
 import com.nuvio.app.core.ui.heroBackgroundScrollScale
 import com.nuvio.app.core.ui.heroDesktopBackgroundScrollTranslationY
 import com.nuvio.app.core.ui.heroScrollFade
 import com.nuvio.app.core.ui.heroScrollOffsetPx
 import com.nuvio.app.core.ui.heroStretchHeight
 import com.nuvio.app.core.ui.heroStretchZoom
+import com.nuvio.app.core.ui.isFullscreenActionSupported
 import com.nuvio.app.core.ui.prepareHeroArtwork
 import com.nuvio.app.core.ui.ultrawideViewportProgress
-import com.nuvio.app.core.ui.StandardDesktopViewportAspectRatio
-import com.nuvio.app.core.ui.FullscreenActionButton
-import com.nuvio.app.core.ui.desktopPageHorizontalPaddingForWidth
-import com.nuvio.app.core.ui.fullscreenActionHorizontalInsetForWidth
-import com.nuvio.app.core.ui.expandingWideArtworkWidthDp
-import com.nuvio.app.core.ui.isFullscreenActionSupported
-import com.nuvio.app.core.ui.WideDesktopViewportAspectRatio
 import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.details.formatRuntimeForDisplay
 import com.nuvio.app.features.tmdb.originalTmdbImageUrl
+import kotlin.math.roundToInt
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.detail_logo_content_description
 import nuvio.composeapp.generated.resources.hero_add_to_library
 import nuvio.composeapp.generated.resources.hero_mark_unwatched
+import nuvio.composeapp.generated.resources.hero_mark_watched
+import nuvio.composeapp.generated.resources.hero_remove_from_library
 import nuvio.composeapp.generated.resources.playback_unavailable
 import nuvio.composeapp.generated.resources.random_episode_title
 import nuvio.composeapp.generated.resources.shuffle_stop
-import nuvio.composeapp.generated.resources.hero_mark_watched
-import nuvio.composeapp.generated.resources.hero_remove_from_library
-import nuvio.composeapp.generated.resources.rating_imdb
-import nuvio.composeapp.generated.resources.source_imdb
 import org.jetbrains.compose.resources.stringResource
-import kotlin.math.roundToInt
 
 @Composable
 fun DesktopDetailBackdrop(
@@ -477,13 +473,14 @@ fun DesktopDetailHero(
 
 @Composable
 private fun DesktopHeroMetaRow(meta: MetaDetails, showOverallRatings: Boolean) {
+    val screenGraph = com.nuvio.app.LocalGraph.current
     val colorScheme = MaterialTheme.colorScheme
     val space = NuvioTokens.Space
     val opacity = NuvioTokens.Opacity
     val metaItems = buildList {
         desktopYearLabel(meta)?.let(::add)
         desktopSeasonCountLabel(meta)?.let(::add)
-        formatRuntimeForDisplay(meta.runtime)?.let(::add)
+        formatRuntimeForDisplay(screenGraph.ports.messages, meta.runtime)?.let(::add)
     }
     val validImdbRating = meta.imdbRating
         ?.takeIf { raw -> raw.toDoubleOrNull()?.let { it > 0.0 } == true }

@@ -4,7 +4,7 @@ import co.touchlab.kermit.Logger
 import com.nuvio.app.core.auth.AccountSession
 import com.nuvio.app.core.auth.AuthState
 import com.nuvio.app.core.sync.AccountSync
-import com.nuvio.app.core.sync.accountSync
+import com.nuvio.app.core.sync.SyncClientIdentityWorkflow
 import com.nuvio.app.core.sync.putSyncOriginClientId
 import com.nuvio.app.features.profiles.ProfileRepositoryWorkflow
 import kotlin.concurrent.Volatile
@@ -23,6 +23,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
 class CollectionSyncServiceWorkflow(
+    private val syncClientIdentityRef: Lazy<SyncClientIdentityWorkflow>,
     private val authRepository: AccountSession,
     collectionRepositoryRef: Lazy<CollectionRepositoryWorkflow>,
     profileRepositoryRef: Lazy<ProfileRepositoryWorkflow>,
@@ -125,7 +126,7 @@ class CollectionSyncServiceWorkflow(
             val params = buildJsonObject {
                 put("p_profile_id", profileId)
                 put("p_collections_json", jsonElement)
-                putSyncOriginClientId()
+                putSyncOriginClientId(syncClientIdentityRef.value)
             }
             accountSync.pushCollections(params)
             log.d { "pushToRemote — success" }
@@ -149,5 +150,3 @@ class CollectionSyncServiceWorkflow(
         }
     }
 }
-
-val CollectionSyncService: CollectionSyncServiceWorkflow get() = com.nuvio.app.workflows.collectionSyncService

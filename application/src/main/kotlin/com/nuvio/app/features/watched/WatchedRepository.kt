@@ -1492,5 +1492,3 @@ fun effectiveWatchedSource(
     requestedSource = requestedSource,
     isProviderAuthenticated = { providerId -> providerId in connectedProviderIds },
 )
-
-val WatchedRepository: WatchedRepositoryWorkflow get() = com.nuvio.app.workflows.watchedRepository

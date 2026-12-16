@@ -1,20 +1,25 @@
 package com.nuvio.app.features.cloud
 
+import com.nuvio.app.TestRemoteServices
+import com.nuvio.app.WindowsAdapters
 import com.nuvio.app.features.debrid.DebridProvider
 import com.nuvio.app.features.debrid.DebridProviderCapability
 import com.nuvio.app.features.debrid.DebridServiceCredential
-import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.runBlocking
 
 class CloudLibraryStoreTest {
+    private val testApp by lazy { WindowsAdapters(::TestRemoteServices) }
+
     @Test
     fun `refresh aggregates multiple providers without provider-specific assumptions`() = runBlocking {
         val firstProvider = cloudProvider(id = "alpha", name = "Alpha")
         val secondProvider = cloudProvider(id = "beta", name = "Beta")
         val store = CloudLibraryStore(
+            testApp.graph.ports.messages,
             credentialsProvider = {
                 listOf(
                     DebridServiceCredential(firstProvider, "alpha-token"),
@@ -50,6 +55,7 @@ class CloudLibraryStoreTest {
             capabilities = setOf(DebridProviderCapability.ClientResolve),
         )
         val store = CloudLibraryStore(
+            testApp.graph.ports.messages,
             credentialsProvider = {
                 listOf(
                     DebridServiceCredential(cloudProvider, "cloud-token"),
@@ -138,6 +144,7 @@ class CloudLibraryStoreTest {
             items = emptyList(),
         )
         val store = CloudLibraryStore(
+            testApp.graph.ports.messages,
             credentialsProvider = {
                 listOf(DebridServiceCredential(provider, "token"))
             },

@@ -3,7 +3,6 @@ package com.nuvio.app.features.trakt
 import co.touchlab.kermit.Logger
 import com.nuvio.app.features.addons.AddonHttp
 import com.nuvio.app.features.addons.RawHttpResponse
-import com.nuvio.app.features.addons.httpRequestRaw
 import com.nuvio.app.features.catalog.CatalogPage
 import com.nuvio.app.features.collection.CollectionSource
 import com.nuvio.app.features.collection.TmdbCollectionMediaType
@@ -389,5 +388,3 @@ private data class PublicTraktShowDto(
     val genres: List<String>? = null,
     val images: TraktImagesDto? = null,
 )
-
-val TraktPublicListSourceResolver: TraktPublicListSourceResolverWorkflow get() = com.nuvio.app.workflows.traktPublicListSourceResolver

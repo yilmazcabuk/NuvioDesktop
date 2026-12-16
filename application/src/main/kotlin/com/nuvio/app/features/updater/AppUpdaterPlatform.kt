@@ -1,7 +1,5 @@
 package com.nuvio.app.features.updater
 
-import com.nuvio.app.adapters
-
 interface UpdateInstaller {
     val isDebugBuild: Boolean
     val hasSingleUpdateChannel: Boolean
@@ -23,5 +21,3 @@ interface UpdateInstaller {
     fun openInstallPermissionSettings()
     fun installDownloadedUpdate(path: String): Result<Unit>
 }
-
-val AppUpdaterPlatform: UpdateInstaller get() = adapters.installer

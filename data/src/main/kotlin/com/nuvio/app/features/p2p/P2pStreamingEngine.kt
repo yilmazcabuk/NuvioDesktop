@@ -2,7 +2,8 @@ package com.nuvio.app.features.p2p
 
 import co.touchlab.kermit.Logger
 import com.nuvio.app.core.i18n.localizedP2pUnknownTorrentError
-import com.nuvio.app.core.storage.appStorage
+import com.nuvio.app.core.storage.Storage
+import com.nuvio.app.text.Messages
 import com.nuvio.engine.NuvioEngine
 import com.nuvio.engine.NuvioEngineRuntime
 import com.nuvio.engine.NuvioEngineStats
@@ -10,7 +11,6 @@ import com.nuvio.engine.NuvioEventType
 import com.nuvio.engine.NuvioStream
 import com.nuvio.engine.NuvioStreamStats
 import com.sun.management.OperatingSystemMXBean
-import java.io.File
 import java.lang.management.ManagementFactory
 import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.CancellationException
@@ -35,7 +35,12 @@ import kotlinx.coroutines.withContext
 private const val SAMPLE_INTERVAL_MS = 1_000L
 private const val STATS_INTERVAL_MS = 250L
 
-object WindowsStreamingEngine : StreamingEngine {
+class WindowsStreamingEngine(
+    private val desktopEngineLibraryRef: Lazy<DesktopEngineLibrary>,
+    private val p2pSettingsRepositoryRef: Lazy<P2pSettingsRepositoryWorkflow>,
+    private val messages: Messages,
+    private val storage: Storage,
+) : StreamingEngine {
     private data class EngineConfigurationKey(
         val uploadEnabled: Boolean,
         val torrentProfile: P2pTorrentProfile,
@@ -58,7 +63,7 @@ object WindowsStreamingEngine : StreamingEngine {
     private val lifecycleLock = Any()
     private val startMutex = Mutex()
     private val runtime: NuvioEngineRuntime by lazy {
-        NuvioEngineRuntime.load(DesktopEngineLibrary.resolve())
+        NuvioEngineRuntime.load(desktopEngineLibraryRef.value.resolve())
     }
     private var statsJob: Job? = null
     private var cleanupJob: Job? = null
@@ -255,7 +260,7 @@ object WindowsStreamingEngine : StreamingEngine {
                 "start phase=${phase.get()} failed elapsedMs=${elapsedSince(startedAtMs)} " +
                     "error=${diagnosticMessage(error.message)}"
             }
-            val terminalState = P2pStreamingState.Error(error.message ?: localizedP2pUnknownTorrentError())
+            val terminalState = P2pStreamingState.Error(error.message ?: localizedP2pUnknownTorrentError(messages))
             withContext(NonCancellable) {
                 cleanupFailedStart(generation, activeEngine, preparedStream, attached, terminalState)
             }
@@ -353,8 +358,8 @@ object WindowsStreamingEngine : StreamingEngine {
     }
 
     private suspend fun ensureEngine(): NuvioEngine {
-        P2pSettingsRepository.ensureLoaded()
-        val settings = P2pSettingsRepository.uiState.value
+        p2pSettingsRepositoryRef.value.ensureLoaded()
+        val settings = p2pSettingsRepositoryRef.value.uiState.value
         val configurationKey = EngineConfigurationKey(
             uploadEnabled = settings.enableUpload,
             torrentProfile = settings.torrentProfile,
@@ -365,8 +370,8 @@ object WindowsStreamingEngine : StreamingEngine {
         closeEngine(engine)
         currentCoroutineContext().ensureActive()
         removeLegacyTorrServerData()
-        val stateDirectory = appStorage.rootDir.resolve("nuvio-engine/state").toFile()
-        val cacheDirectory = appStorage.cacheDir.resolve("nuvio-engine").toFile()
+        val stateDirectory = storage.rootDir.resolve("nuvio-engine/state").toFile()
+        val cacheDirectory = storage.cacheDir.resolve("nuvio-engine").toFile()
         check(stateDirectory.mkdirs() || stateDirectory.isDirectory) {
             "Could not create the Nuvio Engine state directory"
         }
@@ -423,7 +428,7 @@ object WindowsStreamingEngine : StreamingEngine {
     }
 
     private fun removeLegacyTorrServerData() {
-        val legacyDirectory = appStorage.rootDir.resolve("torrserver").toFile()
+        val legacyDirectory = storage.rootDir.resolve("torrserver").toFile()
         if (legacyDirectory.exists()) {
             runCatching { legacyDirectory.deleteRecursively() }
         }
@@ -453,7 +458,7 @@ object WindowsStreamingEngine : StreamingEngine {
                             eventTorrentId = event.torrentId,
                             currentTorrentId = currentTorrentId,
                             message = event.message,
-                            fallbackMessage = localizedP2pUnknownTorrentError(),
+                            fallbackMessage = localizedP2pUnknownTorrentError(messages),
                         ) ?: return@synchronized
                         streamGeneration += 1
                         statsJob?.cancel()
@@ -467,7 +472,7 @@ object WindowsStreamingEngine : StreamingEngine {
                             eventStreamId = event.streamId,
                             currentStreamId = currentStreamId,
                             message = event.message,
-                            fallbackMessage = localizedP2pUnknownTorrentError(),
+                            fallbackMessage = localizedP2pUnknownTorrentError(messages),
                         ) ?: return@synchronized
                         streamGeneration += 1
                         currentTorrentId = null

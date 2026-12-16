@@ -1,26 +1,30 @@
 package com.nuvio.app.features.catalog
 
+import com.nuvio.app.TestRemoteServices
+import com.nuvio.app.WindowsAdapters
 import com.nuvio.app.features.library.LibraryItem
+import com.nuvio.app.features.library.LibraryProviderOrders
 import com.nuvio.app.features.library.LibrarySection
 import com.nuvio.app.features.library.LibrarySortOption
 import com.nuvio.app.features.library.LibrarySourceMode
 import com.nuvio.app.features.library.LibraryUiState
-import com.nuvio.app.features.library.LibraryProviderOrders
-import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.cancelAndJoin
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.yield
-import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.test.runCurrent
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.yield
 
 class LibraryCatalogStateTest {
+    private val testApp by lazy { WindowsAdapters(::TestRemoteServices) }
+
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     @Test
     fun `view all uses provider added orders and follows order and membership updates`() = runTest {
@@ -31,7 +35,7 @@ class LibraryCatalogStateTest {
         val orders = MutableStateFlow(LibraryProviderOrders(mapOf(section to mapOf("movie:zulu" to 0, "movie:alpha" to 1))))
         val seen = mutableListOf<CatalogUiState>()
         backgroundScope.launch {
-            library.libraryCatalogStates(target(section).copy(sortOption = LibrarySortOption.ADDED_DESC), orders)
+            library.libraryCatalogStates(testApp.graph.ports.messages, target(section).copy(sortOption = LibrarySortOption.ADDED_DESC), orders)
                 .collect { seen += it }
         }
         runCurrent()
@@ -51,7 +55,7 @@ class LibraryCatalogStateTest {
         val library = MutableStateFlow(state(listOf(first, second)))
         val emissions = mutableListOf<CatalogUiState>()
         val job = launch(start = CoroutineStart.UNDISPATCHED) {
-            library.libraryCatalogStates(target()).collect { emissions.add(it) }
+            library.libraryCatalogStates(testApp.graph.ports.messages, target()).collect { emissions.add(it) }
         }
         try {
             assertEquals(listOf("first", "second"), emissions.last().items.map { it.id })
@@ -85,6 +89,7 @@ class LibraryCatalogStateTest {
         val emissions = mutableListOf<CatalogUiState>()
         val job = launch(start = CoroutineStart.UNDISPATCHED) {
             library.libraryCatalogStates(
+                testApp.graph.ports.messages,
                 target(sectionKey).copy(sortOption = LibrarySortOption.TITLE_DESC),
             ).collect { emissions.add(it) }
         }
@@ -116,6 +121,7 @@ class LibraryCatalogStateTest {
         val emissions = mutableListOf<CatalogUiState>()
         val job = launch(start = CoroutineStart.UNDISPATCHED) {
             library.libraryCatalogStates(
+                testApp.graph.ports.messages,
                 target(sectionKey).copy(sortOption = LibrarySortOption.DEFAULT),
             ).collect { emissions.add(it) }
         }
@@ -143,7 +149,7 @@ class LibraryCatalogStateTest {
         val library = MutableStateFlow(LibraryUiState(isLoading = true))
         val emissions = mutableListOf<CatalogUiState>()
         val job = launch(start = CoroutineStart.UNDISPATCHED) {
-            library.libraryCatalogStates(target()).collect { emissions.add(it) }
+            library.libraryCatalogStates(testApp.graph.ports.messages, target()).collect { emissions.add(it) }
         }
         try {
             assertTrue(emissions.last().isLoading)

@@ -14,9 +14,11 @@ import kotlin.uuid.Uuid
 @Serializable
 internal data class SubtitleFont(val id: String, val name: String)
 
-internal object SubtitleFonts {
+internal class SubtitleFonts(
+    private val subtitleFontStorageRef: Lazy<SubtitleFontStorage>,
+) {
     fun installed(): List<SubtitleFont> = runCatching {
-        val bytes = SubtitleFontStorage.read("fonts.json") ?: return emptyList()
+        val bytes = subtitleFontStorageRef.value.read("fonts.json") ?: return emptyList()
         Json.decodeFromString<List<SubtitleFont>>(bytes.decodeToString()).filter {
             it.id.matches(Regex("custom-[a-f0-9-]{36}"))
         }
@@ -26,41 +28,44 @@ internal object SubtitleFonts {
     fun import(name: String, bytes: ByteArray): SubtitleFont {
         require(isSupportedSubtitleFont(name, bytes))
         val fonts = installed()
-        fonts.firstOrNull { SubtitleFontStorage.read(it.id)?.contentEquals(bytes) == true }?.let { return it }
+        fonts.firstOrNull { subtitleFontStorageRef.value.read(it.id)?.contentEquals(bytes) == true }?.let { return it }
         val font = SubtitleFont("custom-${Uuid.random()}", name.substringBeforeLast('.').take(80))
-        SubtitleFontStorage.write(font.id, bytes)
+        subtitleFontStorageRef.value.write(font.id, bytes)
         try {
-            requireNotNull(SubtitleFontStorage.fontFamily(font.id))
-            SubtitleFontStorage.write("fonts.json", Json.encodeToString(fonts + font).encodeToByteArray())
+            requireNotNull(subtitleFontStorageRef.value.fontFamily(font.id))
+            subtitleFontStorageRef.value.write("fonts.json", Json.encodeToString(fonts + font).encodeToByteArray())
         } catch (error: Exception) {
-            SubtitleFontStorage.remove(font.id)
+            subtitleFontStorageRef.value.remove(font.id)
             throw error
         }
         return font
     }
 
     fun remove(id: String) {
-        SubtitleFontStorage.write("fonts.json", Json.encodeToString(installed().filterNot { it.id == id }).encodeToByteArray())
-        SubtitleFontStorage.remove(id)
+        subtitleFontStorageRef.value.write("fonts.json", Json.encodeToString(installed().filterNot { it.id == id }).encodeToByteArray())
+        subtitleFontStorageRef.value.remove(id)
     }
 }
 
 @Composable
-internal fun rememberSubtitleLineHeightEm(id: String): Float? =
-    produceState<Float?>(null, id) {
-        value = withContext(Dispatchers.Default) { runCatching { SubtitleFontStorage.lineHeightEm(id) }.getOrNull() }
+internal fun rememberSubtitleLineHeightEm(id: String): Float? {
+    val storage = com.nuvio.app.LocalDesktop.current.subtitleFontStorage
+    return produceState<Float?>(null, storage, id) {
+        value = withContext(Dispatchers.Default) { runCatching { storage.lineHeightEm(id) }.getOrNull() }
     }.value
+}
 
 @Composable
 internal fun rememberSubtitleFontFamily(id: String): FontFamily {
+    val screenDesktop = com.nuvio.app.LocalDesktop.current
     val family = produceState<FontFamily>(FontFamily.SansSerif, id) {
         value = withContext(Dispatchers.Default) {
             when (id) {
                 "serif" -> FontFamily.Serif
                 "mono" -> FontFamily.Monospace
-                "default" -> SubtitleFontStorage.defaultFamily()
+                "default" -> screenDesktop.subtitleFontStorage.defaultFamily()
                 "sans" -> FontFamily.SansSerif
-                else -> runCatching { SubtitleFontStorage.fontFamily(id) }.getOrNull() ?: SubtitleFontStorage.defaultFamily()
+                else -> runCatching { screenDesktop.subtitleFontStorage.fontFamily(id) }.getOrNull() ?: screenDesktop.subtitleFontStorage.defaultFamily()
             }
         }
     }

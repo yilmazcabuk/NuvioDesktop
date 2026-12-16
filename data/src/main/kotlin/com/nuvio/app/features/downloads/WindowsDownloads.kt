@@ -1,16 +1,7 @@
 package com.nuvio.app.features.downloads
 
-import com.nuvio.app.core.storage.appStorage
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.runInterruptible
+import com.nuvio.app.core.storage.Storage
+import com.nuvio.app.features.p2p.StreamingEngine
 import java.awt.Desktop
 import java.io.File
 import java.io.FileOutputStream
@@ -21,15 +12,28 @@ import java.net.http.HttpRequest
 import java.net.http.HttpResponse
 import java.time.Duration
 import kotlin.io.path.createDirectories
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runInterruptible
 
 private val desktopDownloadHttpClient: HttpClient = HttpClient.newBuilder()
     .connectTimeout(Duration.ofSeconds(60))
     .followRedirects(HttpClient.Redirect.NORMAL)
     .build()
 
-object WindowsDownloads : DownloadFiles {
+class WindowsDownloads(
+    private val storage: Storage,
+    private val streamingEngine: StreamingEngine,
+) : DownloadFiles {
     private val downloadsDir: File
-        get() = File(appStorage.rootDir.resolve("downloads").also { it.createDirectories() }.toUri())
+        get() = File(storage.rootDir.resolve("downloads").also { it.createDirectories() }.toUri())
 
     override fun restoreItem(item: DownloadItem): DownloadItem =
         if (item.status == DownloadStatus.Downloading) {
@@ -63,7 +67,7 @@ object WindowsDownloads : DownloadFiles {
                     val totalBytes = if (source == null) {
                         transferToTempFile(request, tempFile, onProgress)
                     } else {
-                        transferFromTorrentStream(request.item, source, tempFile::partialLength) { streamUrl ->
+                        transferFromTorrentStream(streamingEngine, request.item, source, tempFile::partialLength) { streamUrl ->
                             val localRequest = DownloadPlatformRequest(
                                 request.item.copy(sourceUrl = streamUrl, sourceHeaders = emptyMap()),
                             )

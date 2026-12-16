@@ -1,10 +1,10 @@
 package com.nuvio.app.features.downloads
 
 import com.nuvio.app.features.addons.AddonHttp
-import com.nuvio.app.features.addons.httpGetTextWithHeaders
 import com.nuvio.app.features.player.PlayerSubtitleCueParser
 import com.nuvio.app.features.player.loadAddonSubtitles
 import com.nuvio.app.features.streams.StreamSubtitle
+import com.nuvio.app.text.Messages
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -19,6 +19,7 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
 class DownloadSubtitlesWorkflow(
+    private val messages: Messages,
     private val addonHttp: AddonHttp,
     private val downloadSubtitles: (String) -> DownloadSubtitleStorage,
 ) {
@@ -30,7 +31,7 @@ class DownloadSubtitlesWorkflow(
         val saved = manifest.tracks.filter { storage.localFileUri(it.fileName) != null }.toMutableList()
         if (manifest.complete && saved.size == manifest.tracks.size) return@withContext
         var nextFileIndex = (saved.maxOfOrNull { it.fileName.substringBefore('.').toIntOrNull() ?: -1 } ?: -1) + 1
-        val addonSubtitles = loadAddonSubtitles(item.subtitleRequests).map {
+        val addonSubtitles = loadAddonSubtitles(addonHttp, messages, item.subtitleRequests).map {
             StreamSubtitle(url = it.url, language = it.language, name = it.display)
         }
         val pending = (item.sourceSubtitles + addonSubtitles)
@@ -110,5 +111,3 @@ interface DownloadSubtitleStorage {
     fun localFileUri(fileName: String): String?
     fun remove()
 }
-
-val DownloadSubtitles: DownloadSubtitlesWorkflow get() = com.nuvio.app.workflows.downloadSubtitles

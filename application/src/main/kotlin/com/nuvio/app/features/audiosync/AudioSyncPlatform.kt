@@ -1,22 +1,17 @@
 package com.nuvio.app.features.audiosync
 
-import com.nuvio.app.core.storage.appStorage
 import java.util.Locale
-import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.thread
 
-private val initialized = AtomicBoolean(false)
-
-fun ensureAudioSyncInitialized() {
-    if (!initialized.compareAndSet(false, true)) return
-    val store = appStorage.store("audio_sync_settings")
+fun initializeAudio(storage: com.nuvio.app.core.storage.Storage, initializeSpeechModel: () -> Unit) {
+    val store = storage.store("audio_sync_settings")
     AudioSyncSettings.installPersistence(
         load = store::getBoolean,
         save = store::putBoolean,
         loadString = store::getString,
         saveString = store::putString,
     )
-    com.nuvio.app.adapters.initializeSpeechModel()
+    initializeSpeechModel()
 }
 
 fun startAudioSyncThread(name: String, body: () -> Unit) {

@@ -101,5 +101,3 @@ class AutoSyncPreferencesRepositoryWorkflow(
         return true
     }
 }
-
-val AutoSyncPreferencesRepository: AutoSyncPreferencesRepositoryWorkflow get() = com.nuvio.app.workflows.autoSyncPreferencesRepository

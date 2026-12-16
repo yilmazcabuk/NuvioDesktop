@@ -1,7 +1,8 @@
 package com.nuvio.app.features.settings
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -16,12 +17,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
-import com.nuvio.app.core.ui.SolarIcons
-import com.nuvio.app.core.ui.DialogButton
-import com.nuvio.app.core.ui.DialogButtons
-import com.nuvio.app.core.ui.DialogButtonStyle
-import com.nuvio.app.core.ui.DialogOption
-import com.nuvio.app.core.ui.DialogSurface
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -33,12 +29,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
@@ -46,9 +40,16 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nuvio.app.core.ui.DialogButton
+import com.nuvio.app.core.ui.DialogButtonStyle
+import com.nuvio.app.core.ui.DialogButtons
+import com.nuvio.app.core.ui.DialogOption
+import com.nuvio.app.core.ui.DialogSurface
 import com.nuvio.app.core.ui.NuvioTokens
+import com.nuvio.app.core.ui.SolarIcons
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.features.streams.STREAM_BADGE_IMPORT_LIMIT
+import com.nuvio.app.features.streams.StreamBackgroundMode
 import com.nuvio.app.features.streams.StreamBadgeChip
 import com.nuvio.app.features.streams.StreamBadgeChipSize
 import com.nuvio.app.features.streams.StreamBadgeFilter
@@ -56,8 +57,7 @@ import com.nuvio.app.features.streams.StreamBadgeImport
 import com.nuvio.app.features.streams.StreamBadgeImportResult
 import com.nuvio.app.features.streams.StreamBadgePlacement
 import com.nuvio.app.features.streams.StreamBadgeRules
-import com.nuvio.app.features.streams.StreamBadgeSettingsRepository
-import com.nuvio.app.features.streams.StreamBackgroundMode
+import com.nuvio.app.features.streams.StreamBadgeSettingsRepositoryWorkflow
 import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.action_cancel
@@ -77,36 +77,35 @@ import nuvio.composeapp.generated.resources.settings_fusion_badge_url_status_sum
 import nuvio.composeapp.generated.resources.settings_fusion_badge_urls_imported
 import nuvio.composeapp.generated.resources.settings_fusion_badges_empty
 import nuvio.composeapp.generated.resources.settings_fusion_badges_summary
+import nuvio.composeapp.generated.resources.settings_meta_background_mode_cinematic
+import nuvio.composeapp.generated.resources.settings_meta_background_mode_normal
+import nuvio.composeapp.generated.resources.settings_stream_addon_logo_description
+import nuvio.composeapp.generated.resources.settings_stream_addon_logo_title
+import nuvio.composeapp.generated.resources.settings_stream_background_description
+import nuvio.composeapp.generated.resources.settings_stream_background_title
 import nuvio.composeapp.generated.resources.settings_stream_badge_position_bottom
-import nuvio.composeapp.generated.resources.settings_stream_badge_position_description
 import nuvio.composeapp.generated.resources.settings_stream_badge_position_dialog_description
 import nuvio.composeapp.generated.resources.settings_stream_badge_position_dialog_title
 import nuvio.composeapp.generated.resources.settings_stream_badge_position_title
 import nuvio.composeapp.generated.resources.settings_stream_badge_position_top
 import nuvio.composeapp.generated.resources.settings_stream_badge_urls_description
 import nuvio.composeapp.generated.resources.settings_stream_badge_urls_title
-import nuvio.composeapp.generated.resources.settings_stream_badges_section
-import nuvio.composeapp.generated.resources.settings_stream_size_badges_description
 import nuvio.composeapp.generated.resources.settings_stream_badges_in_player_description
 import nuvio.composeapp.generated.resources.settings_stream_badges_in_player_title
+import nuvio.composeapp.generated.resources.settings_stream_badges_section
+import nuvio.composeapp.generated.resources.settings_stream_display_section
 import nuvio.composeapp.generated.resources.settings_stream_player_badges_description
 import nuvio.composeapp.generated.resources.settings_stream_player_badges_same
 import nuvio.composeapp.generated.resources.settings_stream_player_badges_title
+import nuvio.composeapp.generated.resources.settings_stream_size_badges_description
 import nuvio.composeapp.generated.resources.settings_stream_size_badges_title
-import nuvio.composeapp.generated.resources.settings_stream_addon_logo_title
-import nuvio.composeapp.generated.resources.settings_stream_addon_logo_description
-import nuvio.composeapp.generated.resources.settings_stream_display_section
-import nuvio.composeapp.generated.resources.settings_stream_background_title
-import nuvio.composeapp.generated.resources.settings_stream_background_description
-import nuvio.composeapp.generated.resources.settings_meta_background_mode_cinematic
-import nuvio.composeapp.generated.resources.settings_meta_background_mode_normal
 import org.jetbrains.compose.resources.stringResource
 
-internal fun LazyListScope.streamsSettingsContent(isTablet: Boolean) {
+internal fun LazyListScope.streamsSettingsContent(streamBadgeSettingsRepository: StreamBadgeSettingsRepositoryWorkflow, isTablet: Boolean) {
     item {
         val currentSettings by remember {
-            StreamBadgeSettingsRepository.ensureLoaded()
-            StreamBadgeSettingsRepository.uiState
+            streamBadgeSettingsRepository.ensureLoaded()
+            streamBadgeSettingsRepository.uiState
         }.collectAsStateWithLifecycle()
         val currentRules = currentSettings.rules
         var showBadgeImportDialog by rememberSaveable { mutableStateOf(false) }
@@ -125,7 +124,7 @@ internal fun LazyListScope.streamsSettingsContent(isTablet: Boolean) {
                     description = stringResource(Res.string.settings_stream_size_badges_description),
                     checked = currentSettings.showFileSizeBadges,
                     isTablet = isTablet,
-                    onCheckedChange = StreamBadgeSettingsRepository::setShowFileSizeBadges,
+                    onCheckedChange = streamBadgeSettingsRepository::setShowFileSizeBadges,
                 )
                 SettingsNavigationRow(
                     title = stringResource(Res.string.settings_stream_badge_position_title),
@@ -145,7 +144,7 @@ internal fun LazyListScope.streamsSettingsContent(isTablet: Boolean) {
                     checked = currentSettings.showInPlayer,
                     enabled = currentRules.hasImport,
                     isTablet = isTablet,
-                    onCheckedChange = StreamBadgeSettingsRepository::setShowInPlayer,
+                    onCheckedChange = streamBadgeSettingsRepository::setShowInPlayer,
                 )
                 if (currentSettings.showInPlayer && currentRules.hasImport) {
                     SettingsNavigationRow(
@@ -182,7 +181,7 @@ internal fun LazyListScope.streamsSettingsContent(isTablet: Boolean) {
                     description = stringResource(Res.string.settings_stream_addon_logo_description),
                     checked = currentSettings.showAddonLogo,
                     isTablet = isTablet,
-                    onCheckedChange = StreamBadgeSettingsRepository::setShowAddonLogo,
+                    onCheckedChange = streamBadgeSettingsRepository::setShowAddonLogo,
                 )
             }
         }
@@ -199,7 +198,7 @@ internal fun LazyListScope.streamsSettingsContent(isTablet: Boolean) {
                 rules = currentRules,
                 selectedSource = currentSettings.playerBadgeSource,
                 onSourceSelected = { source ->
-                    StreamBadgeSettingsRepository.setPlayerBadgeSource(source)
+                    streamBadgeSettingsRepository.setPlayerBadgeSource(source)
                     showPlayerBadgesDialog = false
                 },
                 onDismiss = { showPlayerBadgesDialog = false },
@@ -210,7 +209,7 @@ internal fun LazyListScope.streamsSettingsContent(isTablet: Boolean) {
             StreamBackgroundModeDialog(
                 selectedMode = currentSettings.backgroundMode,
                 onModeSelected = { mode ->
-                    StreamBadgeSettingsRepository.setBackgroundMode(mode)
+                    streamBadgeSettingsRepository.setBackgroundMode(mode)
                     showBackgroundDialog = false
                 },
                 onDismiss = { showBackgroundDialog = false },
@@ -221,7 +220,7 @@ internal fun LazyListScope.streamsSettingsContent(isTablet: Boolean) {
             StreamBadgePositionDialog(
                 selectedPlacement = currentSettings.badgePlacement,
                 onPlacementSelected = { placement ->
-                    StreamBadgeSettingsRepository.setBadgePlacement(placement)
+                    streamBadgeSettingsRepository.setBadgePlacement(placement)
                     showBadgePositionDialog = false
                 },
                 onDismiss = { showBadgePositionDialog = false },

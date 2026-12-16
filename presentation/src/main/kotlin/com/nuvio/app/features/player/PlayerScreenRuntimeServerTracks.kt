@@ -1,13 +1,11 @@
 package com.nuvio.app.features.player
 
-import com.nuvio.app.text.resource
-
 import androidx.compose.runtime.Composable
 import com.nuvio.app.core.ui.NuvioToastController
-import com.nuvio.app.features.servers.ServerPlayback
 import com.nuvio.app.features.servers.ServerPlaybackSession
 import com.nuvio.app.features.servers.label
 import com.nuvio.app.features.servers.readableTranscodeReason
+import com.nuvio.app.text.resource
 import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.servers_audio_switch_failed
@@ -17,10 +15,10 @@ import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 
 internal val PlayerScreenRuntime.hasBurnedInServerSubtitle: Boolean
-    get() = ServerPlayback.burnInSubtitles(activeSourceUrl).any { it.selected }
+    get() = services.serverPlayback.burnInSubtitles(activeSourceUrl).any { it.selected }
 
 internal fun PlayerScreenRuntime.refreshServerTracks() {
-    serverAudioTracks = ServerPlayback.audioTracks(activeSourceUrl).map { track ->
+    serverAudioTracks = services.serverPlayback.audioTracks(activeSourceUrl).map { track ->
         AudioTrack(
             index = track.index,
             id = track.index.toString(),
@@ -29,7 +27,7 @@ internal fun PlayerScreenRuntime.refreshServerTracks() {
             isSelected = track.selected,
         )
     }
-    serverSubtitleTracks = ServerPlayback.burnInSubtitles(activeSourceUrl).map { track ->
+    serverSubtitleTracks = services.serverPlayback.burnInSubtitles(activeSourceUrl).map { track ->
         SubtitleTrack(
             index = track.index,
             id = track.index.toString(),
@@ -60,7 +58,7 @@ internal fun PlayerScreenRuntime.applyPreferredServerAudioTrack() {
     serverAudioPreferenceKey = key
     val index = preferredServerAudioIndex(
         tracks = serverAudioTracks,
-        preference = PlayerTrackPreferenceStorage.load(parentMetaId),
+        preference = services.playerTrackPreferenceStore.load(parentMetaId),
         targets = preferredAudioLanguageTargets,
     ) ?: return
     switchServerAudioTrack(index)
@@ -91,16 +89,16 @@ internal fun PlayerScreenRuntime.selectServerSubtitleTrack(index: Int) {
         playerController?.selectSubtitleTrack(-1)
     }
     useCustomSubtitles = false
-    restartServerStream(Res.string.servers_subtitle_switch_failed) { url -> ServerPlayback.switchSubtitle(url, index) }
+    restartServerStream(Res.string.servers_subtitle_switch_failed) { url -> services.serverPlayback.switchSubtitle(url, index) }
 }
 
 internal fun PlayerScreenRuntime.clearServerSubtitleTrack() {
-    restartServerStream(Res.string.servers_subtitle_switch_failed) { url -> ServerPlayback.switchSubtitle(url, null) }
+    restartServerStream(Res.string.servers_subtitle_switch_failed) { url -> services.serverPlayback.switchSubtitle(url, null) }
 }
 
 private fun PlayerScreenRuntime.switchServerAudioTrack(index: Int) {
     if (serverAudioTracks.any { it.isSelected && it.index == index }) return
-    restartServerStream(Res.string.servers_audio_switch_failed) { url -> ServerPlayback.switchAudio(url, index) }
+    restartServerStream(Res.string.servers_audio_switch_failed) { url -> services.serverPlayback.switchAudio(url, index) }
 }
 
 private fun PlayerScreenRuntime.restartServerStream(
@@ -117,7 +115,7 @@ private fun PlayerScreenRuntime.restartServerStream(
             return@launch
         }
         if (activeSourceUrl != url) {
-            ServerPlayback.stop(playback.url)
+            services.serverPlayback.stop(playback.url)
             return@launch
         }
         externalSubtitles = playback.subtitles

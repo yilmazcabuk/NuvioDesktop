@@ -1,5 +1,7 @@
 package com.nuvio.app.features.updater
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -31,10 +33,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -44,17 +44,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.nuvio.app.core.ui.SolarIcons
 import com.nuvio.app.core.build.AppFeaturePolicy
 import com.nuvio.app.core.ui.AppTheme
 import com.nuvio.app.core.ui.DialogButton
-import com.nuvio.app.core.ui.DialogButtons
 import com.nuvio.app.core.ui.DialogButtonStyle
+import com.nuvio.app.core.ui.DialogButtons
 import com.nuvio.app.core.ui.DialogSurface
-import com.nuvio.app.core.ui.themePalette
+import com.nuvio.app.core.ui.SolarIcons
 import com.nuvio.app.core.ui.accentBrush
 import com.nuvio.app.core.ui.appTheme
 import com.nuvio.app.core.ui.nuvio
+import com.nuvio.app.core.ui.themePalette
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.action_close
 import nuvio.composeapp.generated.resources.action_continue
@@ -162,6 +162,7 @@ private fun AppUpdateBanner(
     onShowReleaseNotes: () -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val screenGraph = com.nuvio.app.LocalGraph.current
     val tokens = MaterialTheme.nuvio
     val targetProgress = when {
         state.isDownloading -> state.downloadProgress ?: 0f
@@ -194,7 +195,7 @@ private fun AppUpdateBanner(
     }
     val updateLabel = listOfNotNull(
         update.tag,
-        update.assetSizeBytes?.let(::formatFileSize),
+        update.assetSizeBytes?.let({ formatFileSize(screenGraph.ports.messages, it) }),
     ).joinToString(separator = " • ")
 
     Box(

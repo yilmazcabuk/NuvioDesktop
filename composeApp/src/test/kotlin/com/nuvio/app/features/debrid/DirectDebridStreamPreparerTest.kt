@@ -1,7 +1,7 @@
 package com.nuvio.app.features.debrid
 
-import com.nuvio.app.workflows
-
+import com.nuvio.app.TestRemoteServices
+import com.nuvio.app.WindowsAdapters
 import com.nuvio.app.features.player.PlayerSettingsUiState
 import com.nuvio.app.features.streams.StreamAutoPlayMode
 import com.nuvio.app.features.streams.StreamClientResolve
@@ -10,6 +10,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class DirectDebridStreamPreparerTest {
+    private val testApp by lazy { WindowsAdapters(::TestRemoteServices) }
 
     @Test
     fun `prioritizes autoplay direct debrid match before display order`() {
@@ -17,7 +18,7 @@ class DirectDebridStreamPreparerTest {
         val autoPlayMatch = directDebridStream(name = "2160p WEB", infoHash = "hash-2")
         val remaining = directDebridStream(name = "720p", infoHash = "hash-3")
 
-        val selected = workflows.directDebridStreamPreparer.prioritizeCandidates(
+        val selected = testApp.graph.directDebridStreamPreparer.prioritizeCandidates(
             streams = listOf(first, autoPlayMatch, remaining),
             limit = 2,
             playerSettings = PlayerSettingsUiState(
@@ -40,7 +41,7 @@ class DirectDebridStreamPreparerTest {
             url = "https://example.com/ready.mp4",
         )
 
-        val selected = workflows.directDebridStreamPreparer.prioritizeCandidates(
+        val selected = testApp.graph.directDebridStreamPreparer.prioritizeCandidates(
             streams = listOf(unresolved, duplicate, alreadyResolved),
             limit = 5,
             playerSettings = PlayerSettingsUiState(),

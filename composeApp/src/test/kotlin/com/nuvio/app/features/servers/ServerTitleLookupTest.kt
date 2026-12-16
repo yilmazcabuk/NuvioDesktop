@@ -1,37 +1,45 @@
 package com.nuvio.app.features.servers
 
+import com.nuvio.app.TestRemoteServices
+import com.nuvio.app.WindowsAdapters
 import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.tracking.TrackingExternalIds
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.async
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.test.TestScope
-import kotlinx.coroutines.test.currentTime
-import kotlinx.coroutines.test.runTest
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.currentTime
+import kotlinx.coroutines.test.runTest
 
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 class ServerTitleLookupTest {
+    private val testApp by lazy { WindowsAdapters(::TestRemoteServices) }
+
     private val ids = TrackingExternalIds(imdb = "tt0078788", tmdb = 28)
     private val movie = MatchRequest(ServerMediaKind.MOVIE, "tt0078788", ids)
     private val show = MetaDetails("tt0078788", "series", "Below", releaseInfo = "2025")
 
     @AfterTest
     fun tearDown() {
-        removeFakeServer()
-        removeFakeServer("cother")
-        ServerMatcher.shared.clear()
+        testApp.removeFakeServer()
+        testApp.removeFakeServer("cother")
+        testApp.graph.serverMatcher.clear()
     }
 
     private fun TestScope.matcher(
         cached: () -> MetaDetails? = { null },
         fetch: suspend (String, String) -> MetaDetails? = { _, _ -> null },
     ) = ServerMatcher(
+        lazy { testApp.graph.metaDetailsRepository },
+        lazy { testApp.graph.serverRepository },
+        lazy { testApp.graph.tmdbMetadataService },
+        lazy { testApp.graph.tmdbService },
         cachedMeta = { _, _ -> cached() },
         fetchMeta = fetch,
         originalTitle = { _, _ -> null },
@@ -53,7 +61,7 @@ class ServerTitleLookupTest {
         val provider = FakeServerProvider().apply {
             titleLookup = { _, query -> if (query.ids == ids) listOf(ServerIndexEntry("42", ids)) else emptyList() }
         }
-        val connection = installFakeServer(provider)
+        val connection = testApp.installFakeServer(provider)
         val matcher = matcher(fetch = { _, _ -> error("ID lookup must not fetch metadata") })
         val missing = movie.copy(ids = TrackingExternalIds(imdb = "tt404", tmdb = 404))
         repeat(2) {
@@ -73,7 +81,7 @@ class ServerTitleLookupTest {
     fun remembersTheShowAfterCachedDetailsDisappear() = runTest {
         var cached: MetaDetails? = show
         val provider = nameProvider()
-        val connection = installFakeServer(provider)
+        val connection = testApp.installFakeServer(provider)
         val matcher = matcher(cached = { cached }, fetch = { _, _ -> error("Name should be remembered") })
         val third = matcher.request("series", "tt0078788:1:3", null, null)!!.copy(ids = ids)
         assertEquals(listOf(ServerItemRef(connection.id, "ep3")), matcher.match(connection, third, false))
@@ -93,7 +101,7 @@ class ServerTitleLookupTest {
     fun fetchesMissingDetailsAndReusesTheNameForLaterEpisodes() = runTest {
         var fetches = 0
         val provider = nameProvider()
-        val connection = installFakeServer(provider)
+        val connection = testApp.installFakeServer(provider)
         val matcher = matcher(fetch = { type, id ->
             assertEquals("series", type)
             assertEquals(show.id, id)
@@ -114,7 +122,7 @@ class ServerTitleLookupTest {
     @Test
     fun slowMetadataFallsBackAfterThreeSeconds() = runTest {
         val provider = nameProvider()
-        val connection = installFakeServer(provider)
+        val connection = testApp.installFakeServer(provider)
         val matcher = matcher(fetch = { _, _ -> delay(20_000); show })
         val request = MatchRequest(ServerMediaKind.SERIES, show.id, ids, 1, 4)
         assertEquals(listOf(ServerItemRef(connection.id, "ep4")), matcher.match(connection, request, false))
@@ -125,7 +133,7 @@ class ServerTitleLookupTest {
     @Test
     fun missingOrFailedMetadataUsesTheIndex() = runTest {
         val provider = nameProvider()
-        val connection = installFakeServer(provider)
+        val connection = testApp.installFakeServer(provider)
         val request = MatchRequest(ServerMediaKind.SERIES, show.id, ids, 1, 4)
         for (fetch in listOf<suspend (String, String) -> MetaDetails?>(
             { _, _ -> null },
@@ -140,7 +148,7 @@ class ServerTitleLookupTest {
     @Test
     fun cancellationDoesNotStartAnIndex() = runTest {
         val provider = nameProvider()
-        val connection = installFakeServer(provider)
+        val connection = testApp.installFakeServer(provider)
         val matcher = matcher(fetch = { _, _ -> throw CancellationException("cancelled") })
         assertFailsWith<CancellationException> { matcher.match(connection, movie, false) }
         assertEquals(0, provider.indexRequests)
@@ -154,8 +162,8 @@ class ServerTitleLookupTest {
                 listOf(ServerIndexEntry("42", ids))
             }
         }
-        val slow = installFakeServer(provider, libraries = listOf(FakeServerProvider.MOVIE_LIBRARY.copy(id = "slow")))
-        val quick = installFakeServer(provider, connectionId = "cother")
+        val slow = testApp.installFakeServer(provider, libraries = listOf(FakeServerProvider.MOVIE_LIBRARY.copy(id = "slow")))
+        val quick = testApp.installFakeServer(provider, connectionId = "cother")
         val matcher = matcher()
         val waiting = async { runCatching { matcher.match(slow, movie, false) } }
         assertEquals(listOf(ServerItemRef(quick.id, "42")), matcher.match(quick, movie, false))
@@ -170,7 +178,7 @@ class ServerTitleLookupTest {
         val provider = FakeServerProvider().apply {
             titleLookup = { _, _ -> delay(100); listOf(ServerIndexEntry("42", ids)) }
         }
-        val connection = installFakeServer(provider)
+        val connection = testApp.installFakeServer(provider)
         val matcher = matcher()
         val first = async { matcher.match(connection, movie, false) }
         val second = async { matcher.match(connection, movie, false) }
@@ -198,7 +206,7 @@ class ServerTitleLookupTest {
         val provider = FakeServerProvider().apply {
             titleLookup = { _, _ -> listOf(ServerIndexEntry("wrong", TrackingExternalIds(imdb = "tt999"))) }
         }
-        val connection = installFakeServer(provider)
+        val connection = testApp.installFakeServer(provider)
         assertTrue(matcher().match(connection, movie.copy(name = "Apocalypse Now"), false).isEmpty())
         assertEquals(0, provider.indexRequests)
     }
@@ -206,8 +214,12 @@ class ServerTitleLookupTest {
     @Test
     fun passesTheCachedOriginalTitleToTheProvider() = runTest {
         val provider = FakeServerProvider().apply { titleLookup = { _, _ -> emptyList() } }
-        val connection = installFakeServer(provider)
+        val connection = testApp.installFakeServer(provider)
         val matcher = ServerMatcher(
+            lazy { testApp.graph.metaDetailsRepository },
+            lazy { testApp.graph.serverRepository },
+            lazy { testApp.graph.tmdbMetadataService },
+            lazy { testApp.graph.tmdbService },
             originalTitle = { id, kind ->
                 assertEquals(28, id)
                 assertEquals(ServerMediaKind.MOVIE, kind)
@@ -224,7 +236,7 @@ class ServerTitleLookupTest {
     fun clearDiscardsRememberedNamesAndLookups() = runTest {
         var cached: MetaDetails? = show
         val provider = nameProvider()
-        val connection = installFakeServer(provider)
+        val connection = testApp.installFakeServer(provider)
         val matcher = matcher(cached = { cached })
         val request = matcher.request("series", "tt0078788:1:4", null, null)!!.copy(ids = ids)
         matcher.match(connection, request, false)
@@ -238,14 +250,14 @@ class ServerTitleLookupTest {
     @Test
     fun libraryChangesInvalidateLookupsWithoutBuildingAnIndex() = runTest {
         val provider = FakeServerProvider().apply { titleLookup = { _, _ -> emptyList() } }
-        val connection = installFakeServer(provider)
+        val connection = testApp.installFakeServer(provider)
         val matcher = matcher()
         assertTrue(matcher.supports(connection, ServerMediaKind.MOVIE))
         assertEquals(0, provider.titleQueries.size)
         matcher.match(connection, movie, false)
-        ServerRepository.setLibrarySelected(connection.id, provider.movies.id, false)
-        ServerRepository.setLibrarySelected(connection.id, provider.movies.id, true)
-        matcher.match(ServerRepository.connection(connection.id)!!, movie, false)
+        testApp.graph.serverRepository.setLibrarySelected(connection.id, provider.movies.id, false)
+        testApp.graph.serverRepository.setLibrarySelected(connection.id, provider.movies.id, true)
+        matcher.match(testApp.graph.serverRepository.connection(connection.id)!!, movie, false)
         assertEquals(2, provider.titleQueries.size)
         assertEquals(0, provider.indexRequests)
     }

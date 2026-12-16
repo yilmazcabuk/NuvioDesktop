@@ -1,35 +1,31 @@
 package com.nuvio.app
 
-import com.nuvio.app.core.build.AppVersionConfig.PACKAGE_NAME
-
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.ui.ExperimentalComposeUiApi
-import androidx.compose.ui.awt.SwingWindow
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
-import org.jetbrains.compose.resources.painterResource
+import androidx.compose.ui.awt.SwingWindow
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
-import androidx.compose.ui.unit.dp
+import com.nuvio.app.core.build.AppVersionConfig.PACKAGE_NAME
 import com.nuvio.app.core.deeplink.handleAppUrl
-import com.nuvio.app.core.diagnostics.SentryInitializer
-import com.nuvio.app.core.storage.DesktopJnaBootstrap
 import com.nuvio.app.core.ui.NuvioTheme
 import com.nuvio.app.core.ui.ProvideDesktopWindowInsets
 import com.nuvio.app.core.ui.platformTouchScroll
-import com.nuvio.app.features.plugins.configureDesktopQuickJsLibrary
+import com.nuvio.app.features.player.InfusePlaybackCallbacks
 import com.nuvio.app.features.player.PlatformPlayerSurface
 import com.nuvio.app.features.player.desktop.DesktopAppFullscreenController
 import com.nuvio.app.features.player.desktop.DesktopWindowGeometry
@@ -40,28 +36,31 @@ import com.nuvio.app.features.player.desktop.installDesktopAppFullscreenShortcut
 import com.nuvio.app.features.player.desktop.preloadNativePlayerBridgeAsync
 import com.nuvio.app.features.player.desktop.registerDesktopAppFullscreenToggle
 import com.nuvio.app.features.player.desktop.trackMaximizedBoundsForCurrentScreen
+import com.nuvio.app.features.plugins.configureDesktopQuickJsLibrary
 import com.nuvio.app.features.settings.LocalAppIconPreview
 import com.nuvio.app.features.settings.WindowsAppShortcutIconUpdater
 import com.nuvio.app.features.settings.applyDesktopRendererPreference
 import com.nuvio.app.features.settings.transparentPreviewResource
 import com.nuvio.app.features.settings.windowIcons
 import com.nuvio.app.features.settings.windowsIconPreview
-import java.awt.Desktop
+import com.nuvio.app.features.tracking.TrackingProviders
 import java.awt.Color as AwtColor
+import java.awt.Desktop
 import javax.swing.JComponent
+import org.jetbrains.compose.resources.painterResource
 
 private val NuvioDesktopNativeBackground = AwtColor(0x0D, 0x0D, 0x0D)
 
 @OptIn(ExperimentalComposeUiApi::class)
-fun launchWindowsApplication(args: Array<String>, graph: ApplicationGraph, images: ImageServices) {
+fun launchWindowsApplication(args: Array<String>, graph: ApplicationGraph, images: ImageServices, desktopServices: DesktopServices) {
     check(System.getProperty("os.name").startsWith("Windows")) { "Nuvio requires Windows." }
-    applyDesktopRendererPreference()
-    SentryInitializer.start()
-    DesktopJnaBootstrap.configure()
-    configureDesktopQuickJsLibrary()
-    installDesktopOpenUriHandler()
-    handleDesktopLaunchArgs(args)
-    preloadNativePlayerBridgeAsync()
+    applyDesktopRendererPreference(graph.desktopRendererSettings)
+    desktopServices.sentryInitializer.start()
+    desktopServices.desktopJnaBootstrap.configure()
+    configureDesktopQuickJsLibrary(graph.ports.cache)
+    installDesktopOpenUriHandler(graph.infuseCallbacks, graph::registerTrackingProviders, graph.trackingProviders)
+    handleDesktopLaunchArgs(graph.infuseCallbacks, graph::registerTrackingProviders, graph.trackingProviders, args)
+    preloadNativePlayerBridgeAsync(desktopServices.nativePlayerBridge)
     // Load cached profile data synchronously so the profile color is available
     // on the very first Compose frame.
     graph.profileRepository.loadCachedProfiles()
@@ -93,11 +92,11 @@ fun launchWindowsApplication(args: Array<String>, graph: ApplicationGraph, image
             // rather than driven by WindowPlacement, so it's restored separately below.
             placement = windowedPlacement,
         )
-        val fullscreenController = remember { DesktopAppFullscreenController() }
+        val fullscreenController = remember { DesktopAppFullscreenController(lazy { desktopServices.nativePlayerBridge }) }
         val closeApplication = {
             graph.ports.streamingEngine.shutdown()
             graph.discordPresenceManager.shutdown()
-            SentryInitializer.close()
+            desktopServices.sentryInitializer.close()
             exitApplication()
         }
 
@@ -123,7 +122,7 @@ fun launchWindowsApplication(args: Array<String>, graph: ApplicationGraph, image
 
             var captionHwnd by remember(window) { mutableStateOf<Long?>(null) }
             LaunchedEffect(window) {
-                captionHwnd = applyNativeDesktopWindowChrome(window, extendTitleBar = smokePlayerUrl == null)
+                captionHwnd = applyNativeDesktopWindowChrome(desktopServices.nativePlayerBridge, window, extendTitleBar = smokePlayerUrl == null)
                 installWindowsTouchScroll()
                 // Windows fullscreen is emulated natively and isn't reflected by
                 // WindowPlacement, so it must be re-applied once the window peer exists.
@@ -194,7 +193,7 @@ fun launchWindowsApplication(args: Array<String>, graph: ApplicationGraph, image
                             LocalAppIconPreview provides ::windowsIconPreview,
                         ) {
                             WindowsCaptionBackdrop(enabled = captionHwnd != null && !fullscreen) {
-                                MiddleClickAutoscroll { App(graph, images) }
+                                MiddleClickAutoscroll { App(graph, images, desktopServices) }
                             }
                         }
                     }
@@ -219,7 +218,7 @@ fun launchWindowsApplication(args: Array<String>, graph: ApplicationGraph, image
     }
 }
 
-private fun installDesktopOpenUriHandler() {
+private fun installDesktopOpenUriHandler(infuseCallbacks: InfusePlaybackCallbacks, registerProviders: () -> Unit, trackingProviders: TrackingProviders) {
     if (!Desktop.isDesktopSupported()) return
     val desktop = runCatching { Desktop.getDesktop() }.getOrNull() ?: return
     if (!desktop.isSupported(Desktop.Action.APP_OPEN_URI)) return
@@ -230,16 +229,16 @@ private fun installDesktopOpenUriHandler() {
                 ?.toString()
                 ?.trim()
                 ?.takeIf(::isDesktopAppUrl)
-                ?.let(::handleAppUrl)
+                ?.let({ handleAppUrl(infuseCallbacks, registerProviders, trackingProviders, it) })
         }
     }
 }
 
-private fun handleDesktopLaunchArgs(args: Array<String>) {
+private fun handleDesktopLaunchArgs(infuseCallbacks: InfusePlaybackCallbacks, registerProviders: () -> Unit, trackingProviders: TrackingProviders, args: Array<String>) {
     args.asSequence()
         .map(String::trim)
         .filter(::isDesktopAppUrl)
-        .forEach(::handleAppUrl)
+        .forEach({ handleAppUrl(infuseCallbacks, registerProviders, trackingProviders, it) })
 }
 
 private fun isDesktopAppUrl(value: String): Boolean =

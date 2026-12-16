@@ -1,5 +1,7 @@
 package com.nuvio.app.features.settings
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -7,7 +9,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -20,12 +21,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
-import com.nuvio.app.core.ui.SolarIcons
-import com.nuvio.app.core.ui.DialogButton
-import com.nuvio.app.core.ui.DialogButtons
-import com.nuvio.app.core.ui.DialogButtonStyle
-import com.nuvio.app.core.ui.DialogSurface
-import com.nuvio.app.core.ui.NuvioLoadingIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -33,11 +28,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -49,16 +42,22 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.core.build.AppFeaturePolicy
+import com.nuvio.app.core.ui.DialogButton
+import com.nuvio.app.core.ui.DialogButtonStyle
+import com.nuvio.app.core.ui.DialogButtons
+import com.nuvio.app.core.ui.DialogSurface
 import com.nuvio.app.core.ui.NuvioAsyncImage as AsyncImage
+import com.nuvio.app.core.ui.NuvioLoadingIndicator
 import com.nuvio.app.core.ui.NuvioScreen
 import com.nuvio.app.core.ui.NuvioScreenHeader
 import com.nuvio.app.core.ui.NuvioSurfaceCard
-import com.nuvio.app.features.addons.httpRequestRaw
+import com.nuvio.app.core.ui.SolarIcons
+import com.nuvio.app.features.addons.AddonHttp
+import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
-import kotlin.math.roundToInt
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
@@ -149,7 +148,9 @@ internal data class SupportersResult(
     val progress: DonationProgress?,
 )
 
-private object SupportersContributorsRepository {
+internal class SupportersContributorsRepository(
+    private val addonHttp: AddonHttp,
+) {
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
 
     suspend fun getContributors(): Result<List<CommunityContributor>> = runCatching {
@@ -158,7 +159,7 @@ private object SupportersContributorsRepository {
             getString(Res.string.community_error_unable_load_contributors)
         }
 
-        val response = httpRequestRaw(
+        val response = addonHttp.httpRequestRaw(
             method = "GET",
             url = contributionsUrl,
             headers = emptyMap(),
@@ -183,7 +184,7 @@ private object SupportersContributorsRepository {
             getString(Res.string.community_supporters_not_configured)
         }
 
-        val response = httpRequestRaw(
+        val response = addonHttp.httpRequestRaw(
             method = "GET",
             url = wallUrl,
             headers = emptyMap(),
@@ -223,7 +224,7 @@ private object SupportersContributorsRepository {
         val baseUrl = CommunityConfig.DONATIONS_BASE_URL.trim().removeSuffix("/")
         if (baseUrl.isBlank()) return@runCatching null
 
-        val response = httpRequestRaw(
+        val response = addonHttp.httpRequestRaw(
             method = "GET",
             url = "$baseUrl/api/donations?view=recent",
             headers = emptyMap(),
@@ -290,6 +291,7 @@ internal fun LazyListScope.supportersContributorsContent(
 private fun SupportersContributorsBody(
     isTablet: Boolean,
 ) {
+    val screenDesktop = com.nuvio.app.LocalDesktop.current
     val graph = com.nuvio.app.LocalGraph.current
     val uriHandler = LocalUriHandler.current
     val scope = rememberCoroutineScope()
@@ -315,7 +317,7 @@ private fun SupportersContributorsBody(
                 isContributorsLoading = true,
                 contributorsErrorMessage = null,
             )
-            SupportersContributorsRepository.getContributors()
+            screenDesktop.supportersContributorsRepository.getContributors()
                 .onSuccess { contributors ->
                     uiState = uiState.copy(
                         isContributorsLoading = false,
@@ -343,7 +345,7 @@ private fun SupportersContributorsBody(
                 isSupportersLoading = true,
                 supportersErrorMessage = null,
             )
-            SupportersContributorsRepository.getSupporters()
+            screenDesktop.supportersContributorsRepository.getSupporters()
                 .onSuccess { result ->
                     uiState = uiState.copy(
                         isSupportersLoading = false,

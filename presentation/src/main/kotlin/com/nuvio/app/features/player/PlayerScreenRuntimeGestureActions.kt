@@ -75,7 +75,7 @@ internal fun PlayerScreenRuntime.lockPlayerControls() {
     showEpisodesPanel = false
     showChaptersPanel = false
     episodeStreamsPanelState = EpisodeStreamsPanelState()
-    PlayerStreamsRepository.clearEpisodeStreams()
+    services.playerStreamsRepository.clearEpisodeStreams()
 }
 
 internal fun PlayerScreenRuntime.unlockPlayerControls() {
@@ -356,7 +356,7 @@ internal fun PlayerScreenRuntime.cycleResizeMode() {
     val nextMode = resizeMode.next()
     resizeMode = nextMode
     lastSyncedSettingsResizeMode = nextMode
-    PlayerSettingsRepository.setResizeMode(nextMode)
+    services.playerSettingsRepository.setResizeMode(nextMode)
     showGestureMessage(
         when (nextMode) {
             PlayerResizeMode.Fit -> resizeModeFitLabel

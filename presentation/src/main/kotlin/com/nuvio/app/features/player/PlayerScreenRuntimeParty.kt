@@ -1,18 +1,16 @@
 package com.nuvio.app.features.player
 
-import androidx.compose.animation.AnimatedVisibility
-import com.nuvio.app.features.party.OwnSeek
-import com.nuvio.app.features.party.PartyMember
-import com.nuvio.app.features.party.AvatarStack
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.animation.togetherWith
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.animateContentSize
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxScope
@@ -23,49 +21,53 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeContent
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import co.touchlab.kermit.Logger
-import com.nuvio.app.features.party.ActiveParty
-import com.nuvio.app.features.party.PartyAction
 import com.nuvio.app.core.sync.AppVisibility
 import com.nuvio.app.core.ui.NuvioToastController
-import com.nuvio.app.features.party.PartyChat
+import com.nuvio.app.features.party.ActiveParty
+import com.nuvio.app.features.party.AvatarStack
+import com.nuvio.app.features.party.OwnSeek
+import com.nuvio.app.features.party.PartyAction
 import com.nuvio.app.features.party.PartyCorrection
 import com.nuvio.app.features.party.PartyEvent
 import com.nuvio.app.features.party.PartyMedia
+import com.nuvio.app.features.party.PartyMember
 import com.nuvio.app.features.party.PartyMemberStatus
 import com.nuvio.app.features.party.PartyNotice
 import com.nuvio.app.features.party.PartyPanel
 import com.nuvio.app.features.party.PartyPlayback
-import com.nuvio.app.features.party.PartyRepository
 import com.nuvio.app.features.party.PartySource
 import com.nuvio.app.features.party.PartyStream
-import com.nuvio.app.features.party.isShareableStreamUrl
 import com.nuvio.app.features.party.PartySync
-import com.nuvio.app.features.party.message
 import com.nuvio.app.features.party.UnreadBadge
+import com.nuvio.app.features.party.isShareableStreamUrl
+import com.nuvio.app.features.party.message
 import com.nuvio.app.features.party.messageRes
 import com.nuvio.app.features.party.partyMediaKey
 import com.nuvio.app.isDesktop
+import kotlin.math.abs
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.isActive
@@ -84,19 +86,15 @@ import nuvio.composeapp.generated.resources.party_waiting
 import nuvio.composeapp.generated.resources.party_waiting_for
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
-import kotlin.math.abs
-import kotlin.time.Duration.Companion.milliseconds
-import kotlin.time.TimeMark
-import kotlin.time.TimeSource
 
 internal val PlayerScreenRuntime.partyKey: String
     get() = partyMediaKey(parentMetaType, parentMetaId, activeSeasonNumber, activeEpisodeNumber)
 
 internal val PlayerScreenRuntime.isPartySynced: Boolean
-    get() = PartyRepository.state.value.party?.media?.key == partyKey
+    get() = services.partyRepository.state.value.party?.media?.key == partyKey
 
 internal val PlayerScreenRuntime.isPartyControlLocked: Boolean
-    get() = PartyRepository.state.value.party?.let { party -> !party.canControl && party.media.key == partyKey } == true
+    get() = services.partyRepository.state.value.party?.let { party -> !party.canControl && party.media.key == partyKey } == true
 
 internal fun PlayerScreenRuntime.partyBlocksControl(): Boolean {
     if (!isPartyControlLocked) return false
@@ -114,7 +112,7 @@ internal fun PlayerScreenRuntime.showPartyMessage(message: String) {
 }
 
 internal fun PlayerScreenRuntime.openPartyPanel() {
-    if (PartyChat.unread.value > 0) showPartyChat = true
+    if (services.partyChat.unread.value > 0) showPartyChat = true
     showPartyPanel = true
     if (!isDesktop) controlsVisible = false
     partyPanelToken += 1L
@@ -122,11 +120,11 @@ internal fun PlayerScreenRuntime.openPartyPanel() {
 }
 
 internal fun PlayerScreenRuntime.switchPartyMedia() {
-    PartyRepository.publishMedia(currentPartyMedia(), positionMs = playbackSnapshot.positionMs)
+    services.partyRepository.publishMedia(currentPartyMedia(), positionMs = playbackSnapshot.positionMs)
 }
 
 internal fun PlayerScreenRuntime.watchWithParty() {
-    val media = PartyRepository.state.value.party?.media ?: return
+    val media = services.partyRepository.state.value.party?.media ?: return
     showPartyPanel = false
     flushWatchProgress()
     args.onOpenPartyMedia(media)
@@ -139,12 +137,12 @@ internal fun PlayerScreenRuntime.catchUpWithParty() {
 
 internal fun PlayerScreenRuntime.leaveParty() {
     showPartyPanel = false
-    PartyRepository.leave()
+    services.partyRepository.leave()
 }
 
 internal fun PlayerScreenRuntime.endParty() {
     showPartyPanel = false
-    PartyRepository.end()
+    services.partyRepository.end()
 }
 
 internal fun PlayerScreenRuntime.toggleOwnPlayback(revealControls: Boolean = true) {
@@ -164,8 +162,8 @@ internal fun PlayerScreenRuntime.toggleOwnPlayback(revealControls: Boolean = tru
 }
 
 internal fun PlayerScreenRuntime.ownSeekTarget(targetMs: Long): Long? {
-    val playback = PartyRepository.playback.value ?: return targetMs
-    val partyPositionMs = PartySync.expectedPositionMs(playback, PartyRepository.nowMs(), playbackSnapshot.durationMs)
+    val playback = services.partyRepository.playback.value ?: return targetMs
+    val partyPositionMs = PartySync.expectedPositionMs(playback, services.partyRepository.nowMs(), playbackSnapshot.durationMs)
     return when (val seek = PartySync.ownSeek(targetMs, partyPositionMs, partyBehind)) {
         is OwnSeek.Behind -> {
             partyBehind = true
@@ -230,7 +228,7 @@ internal fun PlayerScreenRuntime.currentPartyStream(): PartyStream? {
 }
 
 internal fun PlayerScreenRuntime.partyBaseRate(): Float =
-    PartyRepository.playback.value?.rate ?: playbackSnapshot.playbackSpeed
+    services.partyRepository.playback.value?.rate ?: playbackSnapshot.playbackSpeed
 
 internal fun PlayerScreenRuntime.currentPlaybackPositionMs(): Long {
     val snapshot = playbackSnapshot
@@ -244,12 +242,12 @@ internal fun PlayerScreenRuntime.publishPartyPlayback(
     rate: Float = partyBaseRate(),
 ) {
     if (!isPartySynced) return
-    PartyRepository.publishPlayback(paused = !shouldPlay, positionMs = positionMs, rate = rate)
+    services.partyRepository.publishPlayback(paused = !shouldPlay, positionMs = positionMs, rate = rate)
 }
 
 internal fun PlayerScreenRuntime.startParty() {
     scope.launch {
-        val error = PartyRepository.create(currentPartyMedia()) ?: return@launch
+        val error = services.partyRepository.create(currentPartyMedia()) ?: return@launch
         val message = getString(error.messageRes)
         if (isDesktop) showPartyMessage(message) else NuvioToastController.show(message)
     }
@@ -537,7 +535,7 @@ internal fun PlayerScreenRuntime.BindPartyEffects() {
     }
 }
 
-private fun PlayerScreenRuntime.clearPartyNudge(playback: PartyPlayback? = PartyRepository.playback.value) {
+private fun PlayerScreenRuntime.clearPartyNudge(playback: PartyPlayback? = services.partyRepository.playback.value) {
     if (partyRateNudge == null) return
     partyRateNudge = null
     playerController?.setPlaybackSpeed(playback?.rate ?: 1f)

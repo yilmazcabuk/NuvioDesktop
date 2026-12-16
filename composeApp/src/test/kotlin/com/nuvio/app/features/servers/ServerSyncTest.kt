@@ -1,18 +1,21 @@
 package com.nuvio.app.features.servers
 
-import com.nuvio.app.features.profiles.ProfileRepository
-import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonObject
+import com.nuvio.app.TestRemoteServices
+import com.nuvio.app.WindowsAdapters
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
 
 class ServerSyncTest {
+    private val testApp by lazy { WindowsAdapters(::TestRemoteServices) }
+
     @AfterTest
-    fun tearDown() = removeFakeServer()
+    fun tearDown() = testApp.removeFakeServer()
 
     private fun synced(id: String, server: String, token: String = "token-$id") = SyncedServer(
         id = id,
@@ -75,15 +78,15 @@ class ServerSyncTest {
 
     @Test
     fun localChangesAreQueuedWithTheirTokens() {
-        installFakeServer()
+        testApp.installFakeServer()
 
-        val snapshot = assertNotNull(ServerRepository.syncSnapshot(ProfileRepository.activeProfileId))
+        val snapshot = assertNotNull(testApp.graph.serverRepository.syncSnapshot(testApp.graph.profileRepository.activeProfileId))
         assertTrue(snapshot.pendingPush)
         assertEquals("token", snapshot.servers.single().token)
         assertEquals(listOf("10", "20"), snapshot.servers.single().libraries.map { it.id })
 
-        ServerRepository.markPushed(snapshot)
-        val pushed = assertNotNull(ServerRepository.syncSnapshot(snapshot.profileId))
+        testApp.graph.serverRepository.markPushed(snapshot)
+        val pushed = assertNotNull(testApp.graph.serverRepository.syncSnapshot(snapshot.profileId))
         assertFalse(pushed.pendingPush)
         assertEquals(setOf(snapshot.servers.single().key), pushed.syncedKeys)
     }
@@ -91,43 +94,43 @@ class ServerSyncTest {
     @Test
     fun syncsMixedLibraries() {
         val mixed = ServerLibrary("90", "Everything", ServerMediaKind.MIXED)
-        val connection = installFakeServer(libraries = listOf(mixed))
+        val connection = testApp.installFakeServer(libraries = listOf(mixed))
 
-        val snapshot = assertNotNull(ServerRepository.syncSnapshot(ProfileRepository.activeProfileId))
+        val snapshot = assertNotNull(testApp.graph.serverRepository.syncSnapshot(testApp.graph.profileRepository.activeProfileId))
         assertEquals(listOf(SyncedLibrary("90", "Everything", "mixed", selected = true)), snapshot.servers.single().libraries)
 
         val remote = snapshot.servers.single().copy(libraries = listOf(SyncedLibrary("90", "Everything", "mixed", selected = false)))
-        assertTrue(ServerRepository.applySync(snapshot, listOf(remote), setOf(remote.key)))
+        assertTrue(testApp.graph.serverRepository.applySync(snapshot, listOf(remote), setOf(remote.key)))
 
-        assertEquals(listOf(mixed.copy(selected = false)), assertNotNull(ServerRepository.connection(connection.id)).libraries)
+        assertEquals(listOf(mixed.copy(selected = false)), assertNotNull(testApp.graph.serverRepository.connection(connection.id)).libraries)
     }
 
     @Test
     fun appliesRemoteServersWithoutQueueingAPush() {
-        val connection = installFakeServer()
-        val snapshot = assertNotNull(ServerRepository.syncSnapshot(ProfileRepository.activeProfileId))
+        val connection = testApp.installFakeServer()
+        val snapshot = assertNotNull(testApp.graph.serverRepository.syncSnapshot(testApp.graph.profileRepository.activeProfileId))
         val remote = snapshot.servers.single().copy(
             id = "remote-id",
             token = "shared",
             libraries = listOf(SyncedLibrary("10", "Movies", "movie", selected = false)),
         )
 
-        assertTrue(ServerRepository.applySync(snapshot, listOf(remote), setOf(remote.key)))
+        assertTrue(testApp.graph.serverRepository.applySync(snapshot, listOf(remote), setOf(remote.key)))
 
-        val updated = assertNotNull(ServerRepository.connection(connection.id))
-        assertEquals("shared", ServerRepository.session(connection.id)?.token)
+        val updated = assertNotNull(testApp.graph.serverRepository.connection(connection.id))
+        assertEquals("shared", testApp.graph.serverRepository.session(connection.id)?.token)
         assertFalse(updated.libraries.single().selected)
-        assertFalse(assertNotNull(ServerRepository.syncSnapshot(snapshot.profileId)).pendingPush)
+        assertFalse(assertNotNull(testApp.graph.serverRepository.syncSnapshot(snapshot.profileId)).pendingPush)
     }
 
     @Test
     fun skipsStaleRemoteAppliesAfterLocalEdits() {
-        val connection = installFakeServer()
-        val snapshot = assertNotNull(ServerRepository.syncSnapshot(ProfileRepository.activeProfileId))
+        val connection = testApp.installFakeServer()
+        val snapshot = assertNotNull(testApp.graph.serverRepository.syncSnapshot(testApp.graph.profileRepository.activeProfileId))
 
-        ServerRepository.setEnabled(connection.id, false)
+        testApp.graph.serverRepository.setEnabled(connection.id, false)
 
-        assertFalse(ServerRepository.applySync(snapshot, emptyList(), emptySet()))
-        assertNotNull(ServerRepository.connection(connection.id))
+        assertFalse(testApp.graph.serverRepository.applySync(snapshot, emptyList(), emptySet()))
+        assertNotNull(testApp.graph.serverRepository.connection(connection.id))
     }
 }

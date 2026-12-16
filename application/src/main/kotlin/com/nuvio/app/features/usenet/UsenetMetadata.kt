@@ -1,7 +1,6 @@
 package com.nuvio.app.features.usenet
 
 import com.nuvio.app.features.addons.AddonHttp
-import com.nuvio.app.features.addons.httpGetText
 import com.nuvio.app.features.tmdb.TmdbServiceWorkflow
 import com.nuvio.app.features.tmdb.TmdbSettingsRepositoryWorkflow
 import com.nuvio.app.features.tmdb.buildTmdbUrl

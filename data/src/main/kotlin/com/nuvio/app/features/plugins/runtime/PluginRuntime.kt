@@ -1,10 +1,8 @@
 package com.nuvio.app.features.plugins.runtime
 
-import com.nuvio.app.text.MessageKey
-import com.nuvio.app.text.messageText
-
+import com.nuvio.app.features.addons.AddonHttp
 import com.nuvio.app.features.plugins.PluginRuntimeResult
-import com.nuvio.app.features.plugins.PluginStorage
+import com.nuvio.app.features.plugins.PluginStore
 import com.nuvio.app.features.plugins.runtime.crypto.CryptoBridge
 import com.nuvio.app.features.plugins.runtime.dom.DomBridge
 import com.nuvio.app.features.plugins.runtime.host.HostApiRegistry
@@ -14,6 +12,10 @@ import com.nuvio.app.features.plugins.runtime.js.JsRuntime
 import com.nuvio.app.features.plugins.runtime.network.FetchBridge
 import com.nuvio.app.features.plugins.runtime.network.UrlBridge
 import com.nuvio.app.features.plugins.runtime.wasm.WasmBridge
+import com.nuvio.app.features.streams.toStreamClearKeys
+import com.nuvio.app.features.tmdb.TmdbSettingsRepositoryWorkflow
+import com.nuvio.app.text.MessageKey
+import com.nuvio.app.text.Messages
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.coroutineScope
@@ -36,12 +38,16 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonPrimitive
-import com.nuvio.app.features.streams.toStreamClearKeys
 
 const val MAX_CONCURRENT_PLUGINS = 10
 const val PLUGIN_TIMEOUT_MS = 60_000L
 
-object QuickJsPluginExecutor : PluginExecutor {
+class QuickJsPluginExecutor(
+    private val addonHttp: AddonHttp,
+    private val messages: Messages,
+    private val pluginStore: PluginStore,
+    private val tmdbSettingsRepositoryRef: Lazy<TmdbSettingsRepositoryWorkflow>,
+) : PluginExecutor {
     private val json = Json { ignoreUnknownKeys = true }
     private val scraperSemaphore = Semaphore(MAX_CONCURRENT_PLUGINS)
     private val searchPaused = MutableStateFlow(false)
@@ -60,7 +66,7 @@ object QuickJsPluginExecutor : PluginExecutor {
         respectSearchPause: Boolean,
     ): List<PluginRuntimeResult> {
         suspend fun run(): List<PluginRuntimeResult> {
-            val scraperSettingsJson = PluginStorage.loadScraperSettings(scraperId) ?: "{}"
+            val scraperSettingsJson = pluginStore.loadScraperSettings(scraperId) ?: "{}"
             val scraperSettingsMap = runCatching {
                 json.decodeFromString<Map<String, JsonElement>>(scraperSettingsJson)
             }.getOrElse { emptyMap() }
@@ -100,11 +106,12 @@ object QuickJsPluginExecutor : PluginExecutor {
                 try {
                     jsRuntime.use {
                         HostFunctions(
+                            lazy { tmdbSettingsRepositoryRef.value },
                             scraperId = scraperId,
                             scraperSettingsJson = "{}",
                             onResult = { deferred.complete(it) },
                         ).register(this)
-                        FetchBridge().register(this)
+                        FetchBridge(addonHttp).register(this)
                         UrlBridge().register(this)
                         CryptoBridge().register(this)
 
@@ -147,13 +154,14 @@ object QuickJsPluginExecutor : PluginExecutor {
         val hostRegistry = HostApiRegistry().apply {
             addModule(
                 HostFunctions(
+                    lazy { tmdbSettingsRepositoryRef.value },
                     scraperId = scraperId,
                     scraperSettingsJson = settingsJson,
                     callArgsJson = callArgsJson,
                     onResult = { deferred.complete(it) },
                 ),
             )
-            addModule(FetchBridge())
+            addModule(FetchBridge(addonHttp))
             addModule(UrlBridge())
             addModule(CryptoBridge())
             addModule(WasmBridge())
@@ -232,7 +240,7 @@ object QuickJsPluginExecutor : PluginExecutor {
                 }?.takeIf { it.isNotEmpty() }
 
                 PluginRuntimeResult(
-                    title = item.stringOrNull("title") ?: item.stringOrNull("name") ?: runBlocking { messageText(MessageKey.generic_unknown) },
+                    title = item.stringOrNull("title") ?: item.stringOrNull("name") ?: runBlocking { messages.resolve(MessageKey.generic_unknown) },
                     name = item.stringOrNull("name"),
                     url = url,
                     quality = item.stringOrNull("quality"),
@@ -279,5 +287,5 @@ object QuickJsPluginExecutor : PluginExecutor {
         }
     }
 
-    private const val PAUSED_MESSAGE = "plugin-search-paused"
+    private val PAUSED_MESSAGE = "plugin-search-paused"
 }

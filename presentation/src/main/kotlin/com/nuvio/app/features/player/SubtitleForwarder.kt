@@ -3,7 +3,9 @@ package com.nuvio.app.features.player
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 
-object SubtitleForwarder {
+class SubtitleForwarder(
+    private val subtitleRepositoryRef: Lazy<SubtitleRepositoryWorkflow>,
+) {
 
     /**
      * Fetches addon subtitles for the given content and filters them by the user's
@@ -25,18 +27,18 @@ object SubtitleForwarder {
     ): List<SubtitleInput>? {
         return try {
             withTimeoutOrNull(timeoutMs) {
-                SubtitleRepository.fetchAddonSubtitles(type, videoId, extras)
+                subtitleRepositoryRef.value.fetchAddonSubtitles(type, videoId, extras)
 
                 // Give the internal coroutine a chance to start and set isLoading = true
                 kotlinx.coroutines.delay(50)
 
                 // Wait for loading to complete (isLoading goes from true back to false)
                 // If it's already false (fetch completed very quickly or never started), skip waiting
-                if (SubtitleRepository.isLoading.value) {
-                    SubtitleRepository.isLoading.first { !it }
+                if (subtitleRepositoryRef.value.isLoading.value) {
+                    subtitleRepositoryRef.value.isLoading.first { !it }
                 }
 
-                val allSubtitles = SubtitleRepository.addonSubtitles.value
+                val allSubtitles = subtitleRepositoryRef.value.addonSubtitles.value
 
                 val filtered = allSubtitles.filter { subtitle ->
                     languageMatchesPreference(subtitle.language, preferredLanguage) ||

@@ -1,11 +1,11 @@
 package com.nuvio.app.features.home
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.core.ui.ScreenActivityEffect
 import com.nuvio.app.features.details.MetaDetails
@@ -15,12 +15,14 @@ import com.nuvio.app.features.shuffle.EpisodeShuffleProfile
 import com.nuvio.app.features.shuffle.ShuffleSurface
 import com.nuvio.app.features.shuffle.shuffleEpisodeProgress
 import com.nuvio.app.features.shuffle.watchedShuffleEpisodes
+import com.nuvio.app.features.watching.application.WatchingStateWorkflow
 import com.nuvio.app.features.watchprogress.ContinueWatchingItem
-import com.nuvio.app.features.watchprogress.WatchProgressEntry
 import com.nuvio.app.features.watchprogress.WatchProgressClock
+import com.nuvio.app.features.watchprogress.WatchProgressEntry
 import com.nuvio.app.features.watchprogress.buildContinueWatchingEpisodeSubtitle
-import com.nuvio.app.features.watchprogress.toUpNextContinueWatchingItem
 import com.nuvio.app.features.watchprogress.toContinueWatchingItem
+import com.nuvio.app.features.watchprogress.toUpNextContinueWatchingItem
+import com.nuvio.app.text.Messages
 import kotlinx.coroutines.CancellationException
 
 @Composable
@@ -67,7 +69,7 @@ internal fun rememberShuffleHomeItems(
         val withResumes = items.map { item ->
             val resume = resumes[item.parentMetaId]
             if (resume == null || (!item.isNextUp && item.videoId == resume.videoId)) item
-            else resume.toContinueWatchingItem()
+            else resume.toContinueWatchingItem(graph.ports.messages)
         }
         val seeds = candidates.filter { candidate ->
             items.none { it.parentMetaId == candidate.content.id } &&
@@ -75,14 +77,16 @@ internal fun rememberShuffleHomeItems(
         }.mapNotNull { candidate ->
             val meta = metadata[candidate.content.id] ?: return@mapNotNull null
             val video = meta.videos.firstOrNull() ?: return@mapNotNull null
-            candidate.toContinueWatchingSeed(meta).toUpNextContinueWatchingItem(video)
+            candidate.toContinueWatchingSeed(meta).toUpNextContinueWatchingItem(graph.ports.messages, video)
         }
-        applyHomeShuffle(withResumes + seeds, profileId, profile, progress, watchedKeys,
+        applyHomeShuffle(graph.ports.messages, graph.watchingState, withResumes + seeds, profileId, profile, progress, watchedKeys,
             graph.episodeShuffleRepository.shuffle, visit) { id -> metadata[id]?.videos }
     }
 }
 
 internal fun applyHomeShuffle(
+    messages: Messages,
+    watchingState: WatchingStateWorkflow,
     items: List<ContinueWatchingItem>,
     profileId: Int,
     profile: EpisodeShuffleProfile,
@@ -105,7 +109,7 @@ internal fun applyHomeShuffle(
         val resume = resumable[item.parentMetaId]
         if (resume != null) return@mapNotNull item.takeIf { it == resume }?.copy(shufflePlayback = true)
         val catalogue = videos(item.parentMetaId) ?: return@mapNotNull null
-        val watched = watchedShuffleEpisodes(item.parentMetaId, item.parentMetaType, catalogue, watchedKeys)
+        val watched = watchedShuffleEpisodes(watchingState, item.parentMetaId, item.parentMetaType, catalogue, watchedKeys)
         val episodeProgress = shuffleEpisodeProgress(item.parentMetaId, progress)
         val selected = shuffle.select(
             profileId, item.parentMetaId, catalogue, settings.includeWatched,
@@ -115,7 +119,7 @@ internal fun applyHomeShuffle(
             videoId = selected.id, seasonNumber = selected.season, episodeNumber = selected.episode,
             episodeTitle = selected.title, episodeThumbnail = selected.thumbnail,
             pauseDescription = selected.overview, imageUrl = selected.thumbnail ?: item.background ?: item.poster,
-            subtitle = buildContinueWatchingEpisodeSubtitle(selected.season, selected.episode, selected.title),
+            subtitle = buildContinueWatchingEpisodeSubtitle(messages, selected.season, selected.episode, selected.title),
             released = selected.released, shufflePlayback = true,
             isWatched = (selected.season to selected.episode) in watched ||
                 episodeProgress[selected.season to selected.episode]?.isEffectivelyCompleted == true,

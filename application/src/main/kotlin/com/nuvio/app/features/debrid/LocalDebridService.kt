@@ -143,5 +143,3 @@ suspend fun resolveTorboxAliasMatches(
     }
     return resolved
 }
-
-val LocalDebridService: LocalDebridServiceWorkflow get() = com.nuvio.app.workflows.localDebridService

@@ -1,20 +1,20 @@
 package com.nuvio.app.features.settings
 
-import com.nuvio.app.core.build.AppFeaturePolicy
+import androidx.compose.runtime.getValue
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nuvio.app.core.build.AppFeaturePolicy
 import com.nuvio.app.core.ui.NuvioScreen
 import com.nuvio.app.core.ui.NuvioScreenHeader
-import com.nuvio.app.features.addons.rememberAddonListRows
 import com.nuvio.app.features.addons.enabledAddons
 import com.nuvio.app.features.addons.firstEnabledManifestError
 import com.nuvio.app.features.addons.hasPendingEnabledManifests
 import com.nuvio.app.features.addons.isWaitingForFirstEnabledManifest
+import com.nuvio.app.features.addons.rememberAddonListRows
 import com.nuvio.app.features.home.buildAddonCatalogRefreshSignature
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.compose_settings_page_account
@@ -44,6 +44,8 @@ fun HomescreenSettingsScreen(
             )
         }
         homescreenSettingsContent(
+            graph.homeCatalogSettingsRepository,
+            graph.posterCardStyleRepository,
             isTablet = false,
             heroEnabled = homescreenSettingsUiState.heroEnabled,
             showCatalogType = homescreenSettingsUiState.showCatalogType,
@@ -64,7 +66,7 @@ fun CatalogsSettingsScreen(
 
     NuvioScreen(
         modifier = Modifier.fillMaxSize(),
-        onReorder = ::moveSettingsListRow,
+        onReorder = { from, to -> moveSettingsListRow(graph.addonRepository, graph.homeCatalogSettingsRepository, graph.usenetRepository, from, to) },
     ) {
         stickyHeader {
             NuvioScreenHeader(
@@ -73,6 +75,8 @@ fun CatalogsSettingsScreen(
             )
         }
         catalogsSettingsContent(
+            graph.addonRepository,
+            graph.homeCatalogSettingsRepository,
             isTablet = false,
             followAddonsOrder = homescreenSettingsUiState.followAddonsOrder,
             items = homescreenSettingsUiState.items,
@@ -129,6 +133,8 @@ fun MetaScreenSettingsScreen(
             )
         }
         metaScreenSettingsContent(
+            graph.episodeShuffleRepository,
+            graph.metaScreenSettingsRepository,
             isTablet = false,
             uiState = metaScreenSettingsUiState,
         )
@@ -155,6 +161,7 @@ fun ContinueWatchingSettingsScreen(
             )
         }
         continueWatchingSettingsContent(
+            graph.continueWatchingPreferencesRepository,
             isTablet = false,
             isVisible = continueWatchingPreferencesUiState.isVisible,
             style = continueWatchingPreferencesUiState.style,
@@ -174,11 +181,12 @@ fun ContinueWatchingSettingsScreen(
 fun AddonsSettingsScreen(
     onBack: () -> Unit,
 ) {
+    val screenGraph = com.nuvio.app.LocalGraph.current
     val addonListRows = rememberAddonListRows()
 
     NuvioScreen(
         modifier = Modifier.fillMaxSize(),
-        onReorder = ::moveSettingsListRow,
+        onReorder = { from, to -> moveSettingsListRow(screenGraph.addonRepository, screenGraph.homeCatalogSettingsRepository, screenGraph.usenetRepository, from, to) },
     ) {
         stickyHeader {
             NuvioScreenHeader(

@@ -3,9 +3,6 @@
  */
 package com.nuvio.app.controller.audio
 
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import java.io.BufferedInputStream
 import java.io.ByteArrayInputStream
 import javax.sound.sampled.AudioFormat
@@ -15,10 +12,12 @@ import javax.sound.sampled.Clip
 import javax.sound.sampled.FloatControl
 import kotlin.math.PI
 import kotlin.math.exp
-import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sin
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 /**
  * Desktop (javax.sound) implementation of the navigation sounds.
@@ -26,7 +25,9 @@ import kotlin.math.sin
  * Clips are loaded asynchronously so app startup never blocks on audio initialisation. When the
  * bundled WAV files are unavailable (e.g. an unpackaged run), small PCM variants are synthesised.
  */
-object DesktopControllerSound : ControllerSoundPlayer.Backend {
+class DesktopControllerSound(
+    private val controllerSoundSettingsRef: Lazy<ControllerSoundSettingsWorkflow>,
+) : ControllerSoundPlayer.Backend {
     private val scope = CoroutineScope(Dispatchers.IO.limitedParallelism(1))
 
     @Volatile
@@ -40,10 +41,10 @@ object DesktopControllerSound : ControllerSoundPlayer.Backend {
 
     @Volatile
     private var lastNavigateTime = 0L
-    private const val NAVIGATE_DEBOUNCE_MS = 60L
+    private val NAVIGATE_DEBOUNCE_MS = 60L
 
     fun install() {
-        ControllerSoundSettings.ensureLoaded()
+        controllerSoundSettingsRef.value.ensureLoaded()
         ControllerSoundPlayer.backend = this
         scope.launch { initClips() }
     }
@@ -90,7 +91,7 @@ object DesktopControllerSound : ControllerSoundPlayer.Backend {
     }
 
     override fun playNavigate() {
-        if (!ControllerSoundSettings.isEnabled()) return
+        if (!controllerSoundSettingsRef.value.isEnabled()) return
         val now = System.currentTimeMillis()
         if (now - lastNavigateTime < NAVIGATE_DEBOUNCE_MS) return
         lastNavigateTime = now
@@ -98,12 +99,12 @@ object DesktopControllerSound : ControllerSoundPlayer.Backend {
     }
 
     override fun playSelect() {
-        if (!ControllerSoundSettings.isEnabled()) return
+        if (!controllerSoundSettingsRef.value.isEnabled()) return
         play(selectClip)
     }
 
     override fun playBack() {
-        if (!ControllerSoundSettings.isEnabled()) return
+        if (!controllerSoundSettingsRef.value.isEnabled()) return
         play(backClip)
     }
 

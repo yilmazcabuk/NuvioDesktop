@@ -1,8 +1,7 @@
 package com.nuvio.app.features.mdblist
 
 import com.nuvio.app.text.MessageKey
-import com.nuvio.app.text.messageText
-
+import com.nuvio.app.text.Messages
 import kotlinx.coroutines.runBlocking
 
 fun MdbListAuthError.messageResource(): MessageKey = when (this) {
@@ -24,10 +23,10 @@ fun MdbListSyncError.messageResource(): MessageKey = when (this) {
 fun Throwable.mdbListMessageResource(): MessageKey =
     (this as? MdbListAuthException)?.error?.messageResource() ?: toMdbListSyncError().messageResource()
 
-fun Throwable.localizedMdbListMessage(): String = mdbListMessageResource().localizedMdbListMessage()
+fun Throwable.localizedMdbListMessage(messages: Messages): String = mdbListMessageResource().localizedMdbListMessage(messages)
 
-fun MdbListSyncError.localizedMdbListMessage(): String = messageResource().localizedMdbListMessage()
+fun MdbListSyncError.localizedMdbListMessage(messages: Messages): String = messageResource().localizedMdbListMessage(messages)
 
-private fun MessageKey.localizedMdbListMessage(): String =
-    runCatching { runBlocking { messageText(this@localizedMdbListMessage) } }
+private fun MessageKey.localizedMdbListMessage(messages: Messages): String =
+    runCatching { runBlocking { messages.resolve(this@localizedMdbListMessage) } }
         .getOrDefault("Could not sync with MDBList. Please try again.")

@@ -39,5 +39,3 @@ class SimklAnimeWatchedFallbackWorkflow(
         optimisticallyRemoved.clear()
     }
 }
-
-val SimklAnimeWatchedFallback: SimklAnimeWatchedFallbackWorkflow get() = com.nuvio.app.workflows.simklAnimeWatchedFallback

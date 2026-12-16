@@ -1,11 +1,11 @@
 package com.nuvio.app.features.servers.mediabrowser
 
+import com.nuvio.app.TestRemoteServices
+import com.nuvio.app.WindowsAdapters
 import com.nuvio.app.features.servers.ServerConnection
-import com.nuvio.app.features.servers.ServerTitleQuery
-import com.nuvio.app.features.servers.ServerIndexEntry
-import com.nuvio.app.features.tracking.TrackingExternalIds
 import com.nuvio.app.features.servers.ServerException
 import com.nuvio.app.features.servers.ServerFailure
+import com.nuvio.app.features.servers.ServerIndexEntry
 import com.nuvio.app.features.servers.ServerItemRef
 import com.nuvio.app.features.servers.ServerLibrary
 import com.nuvio.app.features.servers.ServerMediaKind
@@ -15,8 +15,10 @@ import com.nuvio.app.features.servers.ServerPlaybackRequest
 import com.nuvio.app.features.servers.ServerPlaybackTarget
 import com.nuvio.app.features.servers.ServerPlayerCapabilities
 import com.nuvio.app.features.servers.ServerSession
+import com.nuvio.app.features.servers.ServerTitleQuery
 import com.nuvio.app.features.servers.emby.EmbyProvider
 import com.nuvio.app.features.servers.jellyfin.JellyfinProvider
+import com.nuvio.app.features.tracking.TrackingExternalIds
 import io.ktor.http.HttpMethod
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -27,13 +29,15 @@ import kotlin.test.assertTrue
 import kotlinx.coroutines.test.runTest
 
 class MediaBrowserRequestTest {
+    private val testApp by lazy { WindowsAdapters(::TestRemoteServices) }
+
     @Test
     fun embyLooksUpATitleByItsProviderIdsInOneRequest() = runTest {
         val http = TestHttp {
             """{"Items": [{"Id": "m1", "Name": "Apocalypse Now", "Type": "Movie", "ProductionYear": 1979,
                 "ProviderIds": {"Imdb": "tt0078788", "Tmdb": "28"}}]}"""
         }
-        val emby = EmbyProvider(http.client)
+        val emby = EmbyProvider(lazy { testApp.graph.serverRepository }, lazy { testApp.graph.syncClientIdentity }, http.client)
         val query = ServerTitleQuery(TrackingExternalIds(imdb = "tt0078788", tmdb = 28), name = "Apocalypse Now", year = 1979)
 
         val found = emby.lookupTitle(session("emby", "https://media.example.com"), ServerLibrary("lib1", "Movies", ServerMediaKind.MOVIE), query)
@@ -52,7 +56,7 @@ class MediaBrowserRequestTest {
     @Test
     fun embyCannotLookUpATitleWithoutImdbTmdbOrTvdbIds() = runTest {
         val http = TestHttp()
-        val emby = EmbyProvider(http.client)
+        val emby = EmbyProvider(lazy { testApp.graph.serverRepository }, lazy { testApp.graph.syncClientIdentity }, http.client)
         val query = ServerTitleQuery(TrackingExternalIds(kitsu = 1), name = "Show", year = null)
 
         assertNull(emby.lookupTitle(session("emby", "https://media.example.com"), ServerLibrary("lib1", "Shows", ServerMediaKind.SERIES), query))
@@ -62,7 +66,7 @@ class MediaBrowserRequestTest {
     @Test
     fun jellyfinLooksUpATitleByName() = runTest {
         val http = TestHttp { """{"Items": [{"Id": "m1", "ProductionYear": 1979, "ProviderIds": {"Imdb": "tt0078788"}}]}""" }
-        val jellyfin = JellyfinProvider(http.client)
+        val jellyfin = JellyfinProvider(lazy { testApp.graph.serverRepository }, lazy { testApp.graph.syncClientIdentity }, http.client)
         val session = session("jellyfin", "https://media.example.com")
         val library = ServerLibrary("lib1", "Movies", ServerMediaKind.MOVIE)
         val ids = TrackingExternalIds(imdb = "tt0078788")
@@ -91,7 +95,7 @@ class MediaBrowserRequestTest {
                 """{"Items": [{"Id": "m9", "ProductionYear": 2011, "ProviderIds": {"Imdb": "tt0000009"}}]}"""
             }
         }
-        val jellyfin = JellyfinProvider(http.client)
+        val jellyfin = JellyfinProvider(lazy { testApp.graph.serverRepository }, lazy { testApp.graph.syncClientIdentity }, http.client)
         val session = session("jellyfin", "https://media.example.com")
         val library = ServerLibrary("lib1", "Movies", ServerMediaKind.MOVIE)
         val ids = TrackingExternalIds(imdb = "tt1675434")
@@ -112,7 +116,7 @@ class MediaBrowserRequestTest {
     @Test
     fun embyAsksOnceWhateverTheOriginalTitle() = runTest {
         val http = TestHttp { """{"Items": []}""" }
-        val emby = EmbyProvider(http.client)
+        val emby = EmbyProvider(lazy { testApp.graph.serverRepository }, lazy { testApp.graph.syncClientIdentity }, http.client)
         val query = ServerTitleQuery(TrackingExternalIds(imdb = "tt1675434"), "The Intouchables", 2011, originalName = "Intouchables")
 
         val found = emby.lookupTitle(session("emby", "https://media.example.com"), ServerLibrary("lib1", "Movies", ServerMediaKind.MOVIE), query)
@@ -144,7 +148,7 @@ class MediaBrowserRequestTest {
                 else -> """{"Items": [{"Id": "m1", "Name": "Heat", "Type": "Movie"}]}"""
             }
         }
-        val jellyfin = JellyfinProvider(http.client)
+        val jellyfin = JellyfinProvider(lazy { testApp.graph.serverRepository }, lazy { testApp.graph.syncClientIdentity }, http.client)
         val session = session("jellyfin", "https://media.example.com/jellyfin")
         val libraries = listOf(ServerLibrary("lib1", "Popular", ServerMediaKind.MOVIE), ServerLibrary("lib2", "Trending", ServerMediaKind.MOVIE))
 
@@ -172,7 +176,7 @@ class MediaBrowserRequestTest {
                 else -> """{"Items": [], "TotalRecordCount": 0}"""
             }
         }
-        val jellyfin = JellyfinProvider(http.client)
+        val jellyfin = JellyfinProvider(lazy { testApp.graph.serverRepository }, lazy { testApp.graph.syncClientIdentity }, http.client)
         val session = session("jellyfin", "https://media.example.com/jellyfin")
         val library = ServerLibrary("lib1", "By genre", ServerMediaKind.MOVIE)
 
@@ -197,7 +201,7 @@ class MediaBrowserRequestTest {
                 """{"Items": [{"Id": "m1", "Name": "Heat", "Type": "Movie"}], "TotalRecordCount": 1}"""
             }
         }
-        val jellyfin = JellyfinProvider(http.client)
+        val jellyfin = JellyfinProvider(lazy { testApp.graph.serverRepository }, lazy { testApp.graph.syncClientIdentity }, http.client)
         val session = session("jellyfin", "https://media.example.com/jellyfin")
 
         val libraries = jellyfin.libraries(session)
@@ -215,7 +219,7 @@ class MediaBrowserRequestTest {
                 else -> """{"Items": [{"Id": "m1", "Name": "Heat", "Type": "Movie"}]}"""
             }
         }
-        val jellyfin = JellyfinProvider(http.client)
+        val jellyfin = JellyfinProvider(lazy { testApp.graph.serverRepository }, lazy { testApp.graph.syncClientIdentity }, http.client)
         val libraries = listOf(ServerLibrary("lib1", "Movies", ServerMediaKind.MOVIE), ServerLibrary("lib2", "4K", ServerMediaKind.MOVIE))
 
         val results = jellyfin.search(session("jellyfin", "https://media.example.com/jellyfin"), ServerMediaKind.MOVIE, libraries, "heat", 30)
@@ -236,7 +240,7 @@ class MediaBrowserRequestTest {
                 else -> error("Unexpected ${request.url}")
             }
         }
-        val signIn = EmbyProvider(http.client).signIn("http://den.local:8096/emby/web/index.html", "viewer", "pw")
+        val signIn = EmbyProvider(lazy { testApp.graph.serverRepository }, lazy { testApp.graph.syncClientIdentity }, http.client).signIn("http://den.local:8096/emby/web/index.html", "viewer", "pw")
 
         assertEquals("http://den.local:8096", signIn.address)
         assertEquals("Den", signIn.serverName)
@@ -256,7 +260,7 @@ class MediaBrowserRequestTest {
     fun embyRejectsJellyfinServers() = runTest {
         val http = TestHttp { """{"ServerName": "Den", "Version": "10.10.7", "ProductName": "Jellyfin Server", "Id": "srv"}""" }
         val error = assertFailsWith<ServerException> {
-            EmbyProvider(http.client).signIn("http://den.local:8096", "viewer", "pw")
+            EmbyProvider(lazy { testApp.graph.serverRepository }, lazy { testApp.graph.syncClientIdentity }, http.client).signIn("http://den.local:8096", "viewer", "pw")
         }
         assertEquals(ServerFailure.UNSUPPORTED, error.failure)
         assertEquals(1, http.requests.size)
@@ -272,7 +276,7 @@ class MediaBrowserRequestTest {
                 else -> ""
             }
         }
-        val emby = EmbyProvider(http.client)
+        val emby = EmbyProvider(lazy { testApp.graph.serverRepository }, lazy { testApp.graph.syncClientIdentity }, http.client)
         val session = session("emby", "https://media.example.com")
 
         val libraries = emby.libraries(session)
@@ -301,7 +305,7 @@ class MediaBrowserRequestTest {
         val http = TestHttp { request ->
             if (request.url.encodedPath.endsWith("/UserViews")) """{"Items": []}""" else ""
         }
-        val jellyfin = JellyfinProvider(http.client)
+        val jellyfin = JellyfinProvider(lazy { testApp.graph.serverRepository }, lazy { testApp.graph.syncClientIdentity }, http.client)
         val session = session("jellyfin", "https://media.example.com/jellyfin")
 
         jellyfin.libraries(session)
@@ -325,7 +329,7 @@ class MediaBrowserRequestTest {
         val http = TestHttp {
             """{"PlaySessionId": "ps1", "MediaSources": [{"Id": "ms1", "SupportsDirectPlay": true, "TranscodingUrl": "/videos/i1/master.m3u8"}]}"""
         }
-        val jellyfin = JellyfinProvider(http.client)
+        val jellyfin = JellyfinProvider(lazy { testApp.graph.serverRepository }, lazy { testApp.graph.syncClientIdentity }, http.client)
         val session = session("jellyfin", "https://media.example.com/jellyfin")
         val target = ServerPlaybackTarget(ServerItemRef("cabc", "i1"), mediaSourceId = "ms1")
 
@@ -345,7 +349,7 @@ class MediaBrowserRequestTest {
     @Test
     fun transcodesHevcAndBurnsInImageSubtitles() = runTest {
         val http = TestHttp { """{"PlaySessionId": "ps1", "MediaSources": [{"Id": "ms1", "TranscodingUrl": "/videos/i1/master.m3u8"}]}""" }
-        val jellyfin = JellyfinProvider(http.client)
+        val jellyfin = JellyfinProvider(lazy { testApp.graph.serverRepository }, lazy { testApp.graph.syncClientIdentity }, http.client)
         val target = ServerPlaybackTarget(ServerItemRef("cabc", "i1"), mediaSourceId = "ms1")
 
         jellyfin.preparePlayback(
@@ -370,7 +374,7 @@ class MediaBrowserRequestTest {
                 ""
             }
         }
-        val emby = EmbyProvider(http.client)
+        val emby = EmbyProvider(lazy { testApp.graph.serverRepository }, lazy { testApp.graph.syncClientIdentity }, http.client)
         val session = session("emby", "https://media.example.com")
         val playback = emby.preparePlayback(
             session,

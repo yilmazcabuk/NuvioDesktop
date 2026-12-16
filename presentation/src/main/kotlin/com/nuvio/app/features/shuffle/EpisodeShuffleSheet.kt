@@ -1,5 +1,7 @@
 package com.nuvio.app.features.shuffle
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,12 +23,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -35,11 +35,11 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
-import com.nuvio.app.core.ui.SolarIcons
 import com.nuvio.app.core.i18n.localizedSeasonEpisodeCode
 import com.nuvio.app.core.ui.NuvioModalBottomSheet
 import com.nuvio.app.core.ui.NuvioPrimaryButton
 import com.nuvio.app.core.ui.NuvioToastController
+import com.nuvio.app.core.ui.SolarIcons
 import com.nuvio.app.core.ui.dismissNuvioBottomSheet
 import com.nuvio.app.core.ui.nuvioSafeBottomPadding
 import com.nuvio.app.features.details.MetaDetails
@@ -66,6 +66,7 @@ internal fun EpisodeShuffleSheet(
     onPlayManually: ((MetaVideo) -> Unit)?,
     onStartFromBeginning: (MetaVideo) -> Unit,
 ) {
+    val screenGraph = com.nuvio.app.LocalGraph.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
     val availability = rememberPlaybackAvailability()
@@ -73,7 +74,7 @@ internal fun EpisodeShuffleSheet(
     val picker by produceState<RandomEpisodePicker?>(null, meta, watchedKeys, progress) {
         val updated = withContext(Dispatchers.Default) {
             RandomEpisodePicker(meta.id, meta.videos,
-                watchedShuffleEpisodes(meta.id, meta.type, meta.videos, watchedKeys), progress)
+                watchedShuffleEpisodes(screenGraph.watchingState, meta.id, meta.type, meta.videos, watchedKeys), progress)
         }
         updated.inheritHistoryFrom(value)
         value = updated
@@ -170,7 +171,7 @@ internal fun EpisodeShuffleSheet(
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(stringResource(Res.string.shuffle_preview_title), style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.primary)
-                Text(localizedSeasonEpisodeCode(preview.season, preview.episode).orEmpty(),
+                Text(localizedSeasonEpisodeCode(screenGraph.ports.messages, preview.season, preview.episode).orEmpty(),
                     style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(preview.title, style = MaterialTheme.typography.headlineSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 preview.overview?.takeIf { it.isNotBlank() }?.let {

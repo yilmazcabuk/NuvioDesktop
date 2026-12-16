@@ -88,5 +88,3 @@ class AppIconRepositoryWorkflow(
     private fun isEntitled(access: MemberAccess): Boolean =
         _state.value.selected.entitlement?.let(access.entitlements::includes) ?: true
 }
-
-val AppIconRepository: AppIconRepositoryWorkflow get() = com.nuvio.app.workflows.appIconRepository

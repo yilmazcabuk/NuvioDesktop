@@ -1,16 +1,19 @@
 package com.nuvio.app.features.servers
 
-import com.nuvio.app.features.profiles.ProfileRepository
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.test.runTest
+import com.nuvio.app.TestRemoteServices
+import com.nuvio.app.WindowsAdapters
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.test.runTest
 
 class ServerTokenRenewalTest {
+    private val testApp by lazy { WindowsAdapters(::TestRemoteServices) }
+
     private open class RenewingProvider : ServerProvider by FakeServerProvider() {
         var due = false
         var renewals = 0
@@ -26,8 +29,8 @@ class ServerTokenRenewalTest {
     }
 
     private fun install(provider: ServerProvider, token: String = "token-1"): ServerConnection {
-        ServerProviders.registered.removeAll { it.id == provider.id }
-        ServerProviders.registered += provider
+        testApp.graph.serverProviders.registered.removeAll { it.id == provider.id }
+        testApp.graph.serverProviders.registered += provider
         val connection = ServerConnection(
             id = CONNECTION,
             providerId = provider.id,
@@ -38,19 +41,19 @@ class ServerTokenRenewalTest {
             userName = "viewer",
             credentialRef = "k$CONNECTION",
         )
-        ServerRepository.store(connection, token)
+        testApp.graph.serverRepository.store(connection, token)
         return connection
     }
 
     @AfterTest
-    fun tearDown() = removeFakeServer(CONNECTION)
+    fun tearDown() = testApp.removeFakeServer(CONNECTION)
 
     @Test
     fun anExpiredTokenIsRenewedAndTheCallRepeated() = runTest {
         install(RenewingProvider())
         val seen = mutableListOf<String>()
 
-        val result = ServerRepository.call(CONNECTION) { _, session ->
+        val result = testApp.graph.serverRepository.call(CONNECTION) { _, session ->
             seen += session.token
             if (session.token == "token-1") throw ServerException(ServerFailure.AUTH_REQUIRED)
             "done"
@@ -58,14 +61,14 @@ class ServerTokenRenewalTest {
 
         assertEquals("done", result)
         assertEquals(listOf("token-1", "token-2"), seen)
-        assertEquals("token-2", ServerRepository.session(CONNECTION)?.token)
+        assertEquals("token-2", testApp.graph.serverRepository.session(CONNECTION)?.token)
     }
 
     @Test
     fun aTokenRunningOutIsRenewedBeforeTheCall() = runTest {
         install(RenewingProvider().apply { due = true })
 
-        val token = ServerRepository.call(CONNECTION) { _, session -> session.token }
+        val token = testApp.graph.serverRepository.call(CONNECTION) { _, session -> session.token }
 
         assertEquals("token-2", token)
     }
@@ -77,7 +80,7 @@ class ServerTokenRenewalTest {
 
         val tokens = (1..5).map {
             async {
-                ServerRepository.call(CONNECTION) { _, session ->
+                testApp.graph.serverRepository.call(CONNECTION) { _, session ->
                     if (session.token == "token-1") throw ServerException(ServerFailure.AUTH_REQUIRED)
                     session.token
                 }
@@ -91,12 +94,12 @@ class ServerTokenRenewalTest {
     @Test
     fun aRenewalIsQueuedForTheAccount() = runTest {
         install(RenewingProvider().apply { due = true })
-        val before = assertNotNull(ServerRepository.syncSnapshot(ProfileRepository.activeProfileId))
-        ServerRepository.markPushed(before)
+        val before = assertNotNull(testApp.graph.serverRepository.syncSnapshot(testApp.graph.profileRepository.activeProfileId))
+        testApp.graph.serverRepository.markPushed(before)
 
-        ServerRepository.call(CONNECTION) { _, _ -> Unit }
+        testApp.graph.serverRepository.call(CONNECTION) { _, _ -> Unit }
 
-        val after = assertNotNull(ServerRepository.syncSnapshot(ProfileRepository.activeProfileId))
+        val after = assertNotNull(testApp.graph.serverRepository.syncSnapshot(testApp.graph.profileRepository.activeProfileId))
         assertTrue(after.pendingPush)
         assertEquals("token-2", after.servers.single().token)
     }
@@ -106,13 +109,13 @@ class ServerTokenRenewalTest {
         install(object : RenewingProvider() {
             override fun renewalChangesAccount(previous: String, renewed: String): Boolean = false
         }.apply { due = true })
-        val before = assertNotNull(ServerRepository.syncSnapshot(ProfileRepository.activeProfileId))
-        ServerRepository.markPushed(before)
+        val before = assertNotNull(testApp.graph.serverRepository.syncSnapshot(testApp.graph.profileRepository.activeProfileId))
+        testApp.graph.serverRepository.markPushed(before)
 
-        ServerRepository.call(CONNECTION) { _, _ -> Unit }
+        testApp.graph.serverRepository.call(CONNECTION) { _, _ -> Unit }
 
-        assertEquals("token-2", ServerRepository.session(CONNECTION)?.token)
-        val after = assertNotNull(ServerRepository.syncSnapshot(ProfileRepository.activeProfileId))
+        assertEquals("token-2", testApp.graph.serverRepository.session(CONNECTION)?.token)
+        val after = assertNotNull(testApp.graph.serverRepository.syncSnapshot(testApp.graph.profileRepository.activeProfileId))
         assertEquals(before.version, after.version)
         assertTrue(!after.pendingPush)
     }
@@ -126,11 +129,11 @@ class ServerTokenRenewalTest {
             },
             token = "device-token",
         )
-        val snapshot = assertNotNull(ServerRepository.syncSnapshot(ProfileRepository.activeProfileId))
+        val snapshot = assertNotNull(testApp.graph.serverRepository.syncSnapshot(testApp.graph.profileRepository.activeProfileId))
 
         assertEquals("account-copy", snapshot.servers.single().token)
-        assertTrue(ServerRepository.applySync(snapshot, snapshot.servers, snapshot.servers.map { it.key }.toSet()))
-        assertEquals("device-token", ServerRepository.session(CONNECTION)?.token)
+        assertTrue(testApp.graph.serverRepository.applySync(snapshot, snapshot.servers, snapshot.servers.map { it.key }.toSet()))
+        assertEquals("device-token", testApp.graph.serverRepository.session(CONNECTION)?.token)
     }
 
     @Test
@@ -142,21 +145,21 @@ class ServerTokenRenewalTest {
             token = "device-token",
         )
 
-        val snapshot = assertNotNull(ServerRepository.syncSnapshot(ProfileRepository.activeProfileId))
+        val snapshot = assertNotNull(testApp.graph.serverRepository.syncSnapshot(testApp.graph.profileRepository.activeProfileId))
         assertTrue(snapshot.servers.isEmpty())
 
-        assertTrue(ServerRepository.applySync(snapshot, emptyList(), emptySet()))
-        assertEquals(listOf(CONNECTION), ServerRepository.uiState.value.connections.map { it.id })
-        assertEquals("device-token", ServerRepository.session(CONNECTION)?.token)
+        assertTrue(testApp.graph.serverRepository.applySync(snapshot, emptyList(), emptySet()))
+        assertEquals(listOf(CONNECTION), testApp.graph.serverRepository.uiState.value.connections.map { it.id })
+        assertEquals("device-token", testApp.graph.serverRepository.session(CONNECTION)?.token)
     }
 
     @Test
     fun aPlayingReportOutlastsAServerListChange() = runTest {
         install(RenewingProvider())
-        val started = assertNotNull(ServerRepository.session(CONNECTION))
-        ServerRepository.remove(CONNECTION)
+        val started = assertNotNull(testApp.graph.serverRepository.session(CONNECTION))
+        testApp.graph.serverRepository.remove(CONNECTION)
 
-        val token = ServerRepository.callForPlayback(started) { _, session -> session.token }
+        val token = testApp.graph.serverRepository.callForPlayback(started) { _, session -> session.token }
 
         assertEquals("token-1", token)
     }
@@ -164,10 +167,10 @@ class ServerTokenRenewalTest {
     @Test
     fun aPlayingReportRenewsOnceAfterAnExpiredToken() = runTest {
         install(RenewingProvider())
-        val started = assertNotNull(ServerRepository.session(CONNECTION))
+        val started = assertNotNull(testApp.graph.serverRepository.session(CONNECTION))
         var calls = 0
 
-        val token = ServerRepository.callForPlayback(started) { _, session ->
+        val token = testApp.graph.serverRepository.callForPlayback(started) { _, session ->
             if (calls++ == 0) throw ServerException(ServerFailure.AUTH_REQUIRED)
             session.token
         }
@@ -181,11 +184,11 @@ class ServerTokenRenewalTest {
         install(RenewingProvider().apply { refuse = true })
 
         val error = runCatching {
-            ServerRepository.call(CONNECTION) { _, _ -> throw ServerException(ServerFailure.AUTH_REQUIRED) }
+            testApp.graph.serverRepository.call(CONNECTION) { _, _ -> throw ServerException(ServerFailure.AUTH_REQUIRED) }
         }.exceptionOrNull() as ServerException
 
         assertEquals(ServerFailure.AUTH_REQUIRED, error.failure)
-        assertEquals(ServerFailure.AUTH_REQUIRED, ServerRepository.uiState.value.failures[CONNECTION])
+        assertEquals(ServerFailure.AUTH_REQUIRED, testApp.graph.serverRepository.uiState.value.failures[CONNECTION])
     }
 
     private companion object {

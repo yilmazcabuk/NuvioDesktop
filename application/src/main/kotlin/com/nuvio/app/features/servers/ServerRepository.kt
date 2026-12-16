@@ -39,6 +39,7 @@ fun profileScopedDeviceId(clientId: String, profileId: Int): String =
     if (profileId == 1) clientId else "$clientId-p$profileId"
 
 class ServerRepositoryWorkflow(
+    private val serverMatcherRef: Lazy<ServerMatcher>,
     profileRepositoryRef: Lazy<ProfileRepositoryWorkflow>,
     serverProvidersRef: Lazy<ServerProvidersWorkflow>,
     private val serverStorage: ServerStore,
@@ -85,7 +86,7 @@ class ServerRepositoryWorkflow(
         syncState = ServerSyncState()
         runCatching { serverStorage.clear() }.onFailure { log.w(it) { "Unable to clear server storage" } }
         _uiState.value = ServersUiState(revision = _uiState.value.revision + 1)
-        ServerMatcher.shared.clear()
+        serverMatcherRef.value.clear()
     }
 
     fun removeProfile(profileId: Int) {
@@ -369,7 +370,7 @@ class ServerRepositoryWorkflow(
         synchronized(lock) { tokens.clear() }
         loadedProfileId = profileId
         syncState = readSyncState(profileId)
-        ServerMatcher.shared.clear()
+        serverMatcherRef.value.clear()
         _uiState.value = ServersUiState(
             connections = readConnections(profileId),
             revision = _uiState.value.revision + 1,
@@ -461,5 +462,3 @@ class ServerRepositoryWorkflow(
     private fun newId(prefix: String): String =
         prefix + (0 until 15).joinToString("") { Random.nextInt(16).toString(16) }
 }
-
-val ServerRepository: ServerRepositoryWorkflow get() = com.nuvio.app.workflows.serverRepository

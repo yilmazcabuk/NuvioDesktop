@@ -1,26 +1,21 @@
 package com.nuvio.app.features.player
 
-import com.nuvio.app.features.addons.AddonEventDispatcher
 import com.nuvio.app.features.addons.AddonPlayerAction
 import com.nuvio.app.features.addons.AddonPlayerEventTarget
 import com.nuvio.app.features.servers.ServerItemRef
-import com.nuvio.app.features.servers.ServerStreams
-import com.nuvio.app.features.tmdb.TmdbService
 import com.nuvio.app.features.tracking.TrackingMediaReference
 import com.nuvio.app.features.tracking.TrackingScrobbleAction
-import com.nuvio.app.features.tracking.TrackingScrobbleCoordinator
 import com.nuvio.app.features.tracking.TrackingScrobbleEvent
 import com.nuvio.app.features.tracking.buildTrackingMediaReference
+import com.nuvio.app.features.watching.domain.isShortPlaceholderDuration
 import com.nuvio.app.features.watchprogress.WatchProgressClock
 import com.nuvio.app.features.watchprogress.WatchProgressPlaybackSession
-import com.nuvio.app.features.watchprogress.WatchProgressRepository
 import com.nuvio.app.features.watchprogress.buildPlaybackVideoId
-import com.nuvio.app.features.watching.domain.isShortPlaceholderDuration
+import kotlin.math.abs
+import kotlin.time.TimeSource
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlin.math.abs
-import kotlin.time.TimeSource
 
 internal fun PlayerScreenRuntime.finishTimelineScrub(positionMs: Long) {
     lastManualSkipSeekPositions = playbackSnapshot.positionMs to positionMs
@@ -98,7 +93,7 @@ internal val PlayerScreenRuntime.playbackSession: WatchProgressPlaybackSession
         lastStreamTitle = activeStreamTitle,
         lastStreamSubtitle = activeStreamSubtitle,
         pauseDescription = activePauseDescription,
-        lastSourceUrl = activeSourceUrl.takeUnless { ServerStreams.isServerSourceId(activeProviderAddonId) },
+        lastSourceUrl = activeSourceUrl.takeUnless { services.serverStreams.isServerSourceId(activeProviderAddonId) },
     )
 
 internal fun PlayerScreenRuntime.currentLaunch(launch: PlayerLaunch): PlayerLaunch {
@@ -186,7 +181,7 @@ internal fun PlayerScreenRuntime.resetAddonSubtitlesIfSourceChanged() {
     val sourceIdentity = sourcePlaybackKey
     if (lastAddonSubtitleSourceIdentity == sourceIdentity) return
     lastAddonSubtitleSourceIdentity = sourceIdentity
-    SubtitleRepository.clear()
+    services.subtitleRepository.clear()
     autoFetchedAddonSubtitlesForKey = null
 }
 
@@ -258,7 +253,7 @@ internal fun PlayerScreenRuntime.emitTrackingScrobbleStart() {
             return@launch
         }
         currentTrackingMedia = media
-        TrackingScrobbleCoordinator.scrobble(
+        services.trackingScrobbleCoordinator.scrobble(
             profileId = profileId,
             action = TrackingScrobbleAction.START,
             event = TrackingScrobbleEvent(
@@ -297,7 +292,7 @@ private fun PlayerScreenRuntime.emitTrackingScrobbleTerminal(
     scope.launch(NonCancellable) {
         val media = mediaSnapshot ?: inputsSnapshot.buildMedia()
         if (!media.hasResolvableIdentity) return@launch
-        TrackingScrobbleCoordinator.scrobble(
+        services.trackingScrobbleCoordinator.scrobble(
             profileId = profileId,
             action = action,
             event = TrackingScrobbleEvent(media = media, progressPercent = percent.toDouble()),
@@ -334,7 +329,7 @@ internal fun PlayerScreenRuntime.emitTrackingSeekScrobbleStart() {
         if (isShortPlaceholderDuration(playbackSnapshot.durationMs)) return@launch
         val media = mediaSnapshot ?: inputsSnapshot.buildMedia()
         if (!media.hasResolvableIdentity) return@launch
-        TrackingScrobbleCoordinator.scrobbleSeek(
+        services.trackingScrobbleCoordinator.scrobbleSeek(
             profileId = profileId,
             action = TrackingScrobbleAction.START,
             event = TrackingScrobbleEvent(
@@ -364,7 +359,7 @@ internal suspend fun PlayerScreenRuntime.resolveParentalGuideImdbId(): String? {
         ?.takeIf { it.startsWith("tt") }
     if (metaImdbId != null) return metaImdbId
     val tmdbId = candidates.firstNotNullOfOrNull(::extractParentalGuideTmdbId) ?: return null
-    return TmdbService.tmdbToImdb(
+    return services.tmdbService.tmdbToImdb(
         tmdbId = tmdbId,
         mediaType = contentType ?: parentMetaType,
     )
@@ -379,20 +374,20 @@ internal fun PlayerScreenRuntime.emitAddonPlayerEvent(action: AddonPlayerAction)
         if (active == null) return
         activeAddonPlayerEventTarget = null
         lastAddonPlayerAction = null
-        AddonEventDispatcher.player(active, AddonPlayerAction.STOP, positionMs, durationMs)
+        services.addonEventDispatcher.player(active, AddonPlayerAction.STOP, positionMs, durationMs)
         return
     }
     val session = playbackSession
     val target = AddonPlayerEventTarget(type = session.contentType, videoId = session.videoId)
     if (active != null && active != target) {
-        AddonEventDispatcher.player(active, AddonPlayerAction.STOP, positionMs, durationMs)
+        services.addonEventDispatcher.player(active, AddonPlayerAction.STOP, positionMs, durationMs)
         activeAddonPlayerEventTarget = null
         lastAddonPlayerAction = null
     }
     if (action == AddonPlayerAction.PAUSE && activeAddonPlayerEventTarget == null) return
     activeAddonPlayerEventTarget = target
     lastAddonPlayerAction = action
-    AddonEventDispatcher.player(target, action, positionMs, durationMs)
+    services.addonEventDispatcher.player(target, action, positionMs, durationMs)
 }
 
 internal fun PlayerScreenRuntime.resendAddonPlayerStateAfterSeek() {
@@ -413,7 +408,7 @@ internal fun PlayerScreenRuntime.flushWatchProgress(
         TrackingScrobbleAction.STOP -> emitAddonPlayerEvent(AddonPlayerAction.STOP)
         TrackingScrobbleAction.START -> Unit
     }
-    WatchProgressRepository.flushPlaybackProgress(
+    services.watchProgressRepository.flushPlaybackProgress(
         session = playbackSession,
         snapshot = playbackSnapshot,
     )
@@ -425,7 +420,7 @@ internal fun PlayerScreenRuntime.scheduleProgressSyncAfterSeek() {
     seekProgressSyncJob = scope.launch {
         delay(PlayerSeekProgressSyncDebounceMs)
         if (isShortPlaceholderDuration(playbackSnapshot.durationMs)) return@launch
-        WatchProgressRepository.upsertPlaybackProgress(
+        services.watchProgressRepository.upsertPlaybackProgress(
             session = playbackSession,
             snapshot = playbackSnapshot,
         )
@@ -449,7 +444,7 @@ internal fun PlayerScreenRuntime.scheduleProgressSyncAfterSeek() {
         )
         scope.launch {
             if (isShortPlaceholderDuration(playbackSnapshot.durationMs)) return@launch
-            TrackingScrobbleCoordinator.scrobbleSeek(
+            services.trackingScrobbleCoordinator.scrobbleSeek(
                 profileId = profileId,
                 action = TrackingScrobbleAction.STOP,
                 event = stopEvent,
@@ -459,7 +454,7 @@ internal fun PlayerScreenRuntime.scheduleProgressSyncAfterSeek() {
             ) return@launch
             if (playbackSnapshot.isPlaying) {
                 pendingSeekScrobbleRestart = false
-                TrackingScrobbleCoordinator.scrobbleSeek(
+                services.trackingScrobbleCoordinator.scrobbleSeek(
                     profileId = profileId,
                     action = TrackingScrobbleAction.START,
                     event = stopEvent.copy(
@@ -477,7 +472,7 @@ internal fun PlayerScreenRuntime.persistPlaybackProgressTick() {
     val now = WatchProgressClock.nowEpochMs()
     if (now - lastProgressPersistEpochMs < PlaybackProgressPersistIntervalMs) return
     lastProgressPersistEpochMs = now
-    WatchProgressRepository.upsertPlaybackProgress(
+    services.watchProgressRepository.upsertPlaybackProgress(
         session = playbackSession,
         snapshot = playbackSnapshot,
         syncRemote = false,

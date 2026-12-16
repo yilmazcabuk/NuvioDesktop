@@ -132,5 +132,3 @@ private fun WatchedItem.toDomainWatchedRecord(): WatchingWatchedRecord =
         episodeNumber = episode,
         markedAtEpochMs = normalizeWatchedMarkedAtEpochMs(markedAtEpochMs),
     )
-
-val WatchingState: WatchingStateWorkflow get() = com.nuvio.app.workflows.watchingState

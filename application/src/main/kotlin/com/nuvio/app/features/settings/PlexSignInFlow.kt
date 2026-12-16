@@ -2,16 +2,17 @@ package com.nuvio.app.features.settings
 
 import com.nuvio.app.features.servers.ServerConnection
 import com.nuvio.app.features.servers.ServerFailure
-import com.nuvio.app.features.servers.ServerRepository
-import com.nuvio.app.features.servers.ServerStorage
+import com.nuvio.app.features.servers.ServerRepositoryWorkflow
+import com.nuvio.app.features.servers.ServerStore
 import com.nuvio.app.features.servers.plex.PlexAccount
 import com.nuvio.app.features.servers.plex.PlexHomeUser
+import com.nuvio.app.features.servers.plex.PlexMediaServer
 import com.nuvio.app.features.servers.plex.PlexPin
 import com.nuvio.app.features.servers.plex.PlexPinStatus
-import com.nuvio.app.features.servers.plex.PlexMediaServer
 import com.nuvio.app.features.servers.plex.PlexReach
 import com.nuvio.app.features.servers.plex.PlexServer
 import com.nuvio.app.features.servers.serverFailure
+import kotlin.time.Clock
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -26,7 +27,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import kotlin.time.Clock
 
 enum class PlexSignInStep { CODE, SERVERS, USERS, PIN, SIGNING_IN, FAILED }
 
@@ -57,11 +57,13 @@ data class PlexSignInState(
  * account's servers, then a Plex Home user when there are several.
  */
 class PlexSignInFlow(
+    private val serverRepositoryRef: Lazy<ServerRepositoryWorkflow>,
+    private val serverStore: ServerStore,
     private val provider: PlexMediaServer,
     private val scope: CoroutineScope,
     private val onConnected: (ServerConnection) -> Unit,
     private val clock: () -> Long = { Clock.System.now().toEpochMilliseconds() },
-    private val pending: PendingPlexPin = PendingPlexPin(),
+    private val pending: PendingPlexPin = PendingPlexPin(serverStore),
 ) {
     private val mutableState = MutableStateFlow(PlexSignInState())
     val state: StateFlow<PlexSignInState> = mutableState.asStateFlow()
@@ -235,7 +237,7 @@ class PlexSignInFlow(
                 }
                 mutableState.update { it.copy(step = PlexSignInStep.SIGNING_IN) }
                 val serverForUser = provider.serverFor(switched, owner, server)
-                ServerRepository.connect(provider) { provider.signIn(serverForUser, switched) }
+                serverRepositoryRef.value.connect(provider) { provider.signIn(serverForUser, switched) }
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
@@ -267,20 +269,22 @@ class PlexSignInFlow(
 }
 
 /** The browser sign-in still waiting for approval, kept so it survives the app being closed while the browser is open. */
-open class PendingPlexPin {
+open class PendingPlexPin(
+    private val serverStore: ServerStore,
+) {
     open fun load(): PlexPin? = runCatching {
-        ServerStorage.read(KEY)?.let { json.decodeFromString(Saved.serializer(), it) }
+        serverStore.read(KEY)?.let { json.decodeFromString(Saved.serializer(), it) }
             ?.let { PlexPin(it.id, it.code, it.expiresAtMs, strong = true) }
     }.getOrNull()
 
     open fun save(pin: PlexPin) {
         runCatching {
-            ServerStorage.write(KEY, json.encodeToString(Saved.serializer(), Saved(pin.id, pin.code, pin.expiresAtMs)))
+            serverStore.write(KEY, json.encodeToString(Saved.serializer(), Saved(pin.id, pin.code, pin.expiresAtMs)))
         }
     }
 
     open fun clear() {
-        runCatching { ServerStorage.write(KEY, null) }
+        runCatching { serverStore.write(KEY, null) }
     }
 
     @Serializable

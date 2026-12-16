@@ -245,5 +245,3 @@ class UsenetPlaybackWorkflow(
         else -> null
     }
 }
-
-val UsenetPlayback: UsenetPlaybackWorkflow get() = com.nuvio.app.workflows.usenetPlayback

@@ -1,14 +1,16 @@
 package com.nuvio.app.features.autosync
 
-import com.nuvio.app.core.storage.appStorage
+import com.nuvio.app.core.storage.Storage
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-object WindowsAutoSyncMpvPlatform : AutoSyncMpvPlatform {
+class WindowsAutoSyncMpvPlatform(
+    private val storage: Storage,
+) : AutoSyncMpvPlatform {
     override suspend fun writeSubtitleFile(fileName: String, stalePrefix: String, content: String): String? =
         withContext(Dispatchers.IO) {
-            val cacheDir = appStorage.cacheDir.resolve("subtitles").toFile().also { it.mkdirs() }
+            val cacheDir = storage.cacheDir.resolve("subtitles").toFile().also { it.mkdirs() }
             val file = File(cacheDir, fileName)
             cacheDir.listFiles { candidate -> candidate.name.startsWith(stalePrefix) && candidate != file }
                 ?.forEach { it.delete() }

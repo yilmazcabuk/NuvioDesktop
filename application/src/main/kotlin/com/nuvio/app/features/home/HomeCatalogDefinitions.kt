@@ -1,15 +1,14 @@
 package com.nuvio.app.features.home
 
-import com.nuvio.app.text.MessageKey
-import com.nuvio.app.text.messageText
-
 import com.nuvio.app.core.i18n.localizedMediaTypeLabel
 import com.nuvio.app.features.addons.AddonCatalog
 import com.nuvio.app.features.addons.AddonManifest
 import com.nuvio.app.features.addons.ManagedAddon
 import com.nuvio.app.features.addons.enabledAddons
 import com.nuvio.app.features.catalog.supportsPagination
-import com.nuvio.app.features.servers.ServerCatalog
+import com.nuvio.app.features.servers.ServerCatalogWorkflow
+import com.nuvio.app.text.MessageKey
+import com.nuvio.app.text.Messages
 import kotlinx.coroutines.runBlocking
 
 data class HomeCatalogDefinition(
@@ -42,7 +41,7 @@ fun buildAddonCatalogRefreshSignature(addons: List<ManagedAddon>): List<String> 
         signature.value()
     }.sorted()
 
-fun buildHomeCatalogDefinitions(addons: List<ManagedAddon>): List<HomeCatalogDefinition> =
+fun buildHomeCatalogDefinitions(messages: Messages, serverCatalog: ServerCatalogWorkflow, addons: List<ManagedAddon>): List<HomeCatalogDefinition> =
     addons.enabledAddons().mapNotNull { addon ->
         val manifest = addon.manifest ?: return@mapNotNull null
         addon to manifest
@@ -53,14 +52,14 @@ fun buildHomeCatalogDefinitions(addons: List<ManagedAddon>): List<HomeCatalogDef
                 HomeCatalogDefinition(
                     key = "${manifest.id}:${catalog.type}:${catalog.id}",
                     defaultTitle = runBlocking {
-                        messageText(
+                        messages.resolve(
                             MessageKey.home_catalog_default_title,
                             catalog.name,
-                            localizedMediaTypeLabel(catalog.type),
+                            localizedMediaTypeLabel(messages, catalog.type),
                         )
                     },
                     catalogName = catalog.name,
-                    addonName = addon.displayTitle,
+                    addonName = addon.displayTitle(messages),
                     manifestUrl = addon.manifestUrl,
                     type = catalog.type,
                     catalogId = catalog.id,
@@ -68,7 +67,7 @@ fun buildHomeCatalogDefinitions(addons: List<ManagedAddon>): List<HomeCatalogDef
                     descriptorSignature = buildHomeCatalogDescriptorSignature(addon, manifest, catalog),
                 )
             }
-    }.distinctBy(HomeCatalogDefinition::key) + ServerCatalog.homeDefinitions()
+    }.distinctBy(HomeCatalogDefinition::key) + serverCatalog.homeDefinitions()
 
 private fun buildHomeCatalogDescriptorSignature(
     addon: ManagedAddon,
@@ -151,4 +150,4 @@ private class CatalogDescriptorSignature {
     }
 }
 
-fun String.displayLabel(): String = localizedMediaTypeLabel(this)
+fun String.displayLabel(messages: Messages): String = localizedMediaTypeLabel(messages, this)

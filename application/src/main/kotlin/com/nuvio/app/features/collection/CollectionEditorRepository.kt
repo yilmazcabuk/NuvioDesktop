@@ -936,5 +936,3 @@ private fun String.isTraktListIdentifierInput(): Boolean {
     if (trimmed.contains("trakt.tv/", ignoreCase = true)) return true
     return Regex("""[?&]id=([^&#/]+)""").containsMatchIn(trimmed)
 }
-
-val CollectionEditorRepository: CollectionEditorRepositoryWorkflow get() = com.nuvio.app.workflows.collectionEditorRepository

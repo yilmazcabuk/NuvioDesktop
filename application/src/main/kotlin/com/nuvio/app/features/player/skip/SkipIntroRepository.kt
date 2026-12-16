@@ -15,7 +15,6 @@ class SkipIntroRepositoryWorkflow(
     private val simklIdResolver by simklIdResolverRef
     private val tmdbService by tmdbServiceRef
 
-
     private val cache = HashMap<String, List<SkipInterval>>()
     private val animeSkipShowIdCache = HashMap<String, String>()
     private val NO_ID = "__none__"
@@ -384,5 +383,3 @@ fun segmentCategory(type: String): String? = when (type.lowercase()) {
     "recap" -> "recap"
     else -> null
 }
-
-val SkipIntroRepository: SkipIntroRepositoryWorkflow get() = com.nuvio.app.workflows.skipIntroRepository

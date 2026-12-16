@@ -103,8 +103,9 @@ data class UsenetLabels(
 private class ListedOutcome(val failed: Boolean, val played: Boolean, val sibling: SiblingOutcome?)
 
 class BuiltInUsenetService(
+    private val tmdbUsenetMetadataSourceRef: Lazy<TmdbUsenetMetadataSourceWorkflow>,
     private val client: IndexerSearch,
-    private val metadata: UsenetMetadataSource = TmdbUsenetMetadataSource,
+    private val metadata: UsenetMetadataSource = tmdbUsenetMetadataSourceRef.value,
     private val unplayable: UnplayableReleases? = null,
     private val labels: suspend () -> UsenetLabels = { UsenetLabels() },
     /** Counts each indexer's searches; null in unit tests that do not look. */
@@ -740,6 +741,3 @@ class BuiltInUsenetService(
             }
     }
 }
-
-
-val TmdbUsenetMetadataSource: TmdbUsenetMetadataSourceWorkflow get() = com.nuvio.app.workflows.tmdbUsenetMetadataSource

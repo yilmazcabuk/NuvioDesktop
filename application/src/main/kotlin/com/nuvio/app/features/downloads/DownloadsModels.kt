@@ -1,12 +1,11 @@
 package com.nuvio.app.features.downloads
 
-import com.nuvio.app.text.MessageKey
-import com.nuvio.app.text.messageText
-
 import com.nuvio.app.features.player.SubtitleAddonRequest
 import com.nuvio.app.features.streams.StreamSubtitle
-import kotlinx.serialization.Serializable
+import com.nuvio.app.text.MessageKey
+import com.nuvio.app.text.Messages
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.Serializable
 
 @Serializable
 enum class DownloadStatus {
@@ -100,13 +99,13 @@ enum class DownloadEnqueueResult {
     UnsupportedFormat,
     P2pDisabled;
 
-    fun toastMessage(): String = runBlocking {
+    fun toastMessage(messages: Messages): String = runBlocking {
         when (this@DownloadEnqueueResult) {
-            Started -> messageText(MessageKey.downloads_enqueue_started)
-            Replaced -> messageText(MessageKey.downloads_enqueue_replaced)
-            MissingUrl -> messageText(MessageKey.downloads_enqueue_missing_url)
-            UnsupportedFormat -> messageText(MessageKey.downloads_enqueue_unsupported_format)
-            P2pDisabled -> messageText(MessageKey.downloads_enqueue_p2p_disabled)
+            Started -> messages.resolve(MessageKey.downloads_enqueue_started)
+            Replaced -> messages.resolve(MessageKey.downloads_enqueue_replaced)
+            MissingUrl -> messages.resolve(MessageKey.downloads_enqueue_missing_url)
+            UnsupportedFormat -> messages.resolve(MessageKey.downloads_enqueue_unsupported_format)
+            P2pDisabled -> messages.resolve(MessageKey.downloads_enqueue_p2p_disabled)
         }
     }
 }

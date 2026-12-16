@@ -2,18 +2,16 @@ package com.nuvio.app.features.player
 
 import com.nuvio.app.core.i18n.localizedNoSubtitleLinesFound
 import com.nuvio.app.core.i18n.localizedSubtitleLinesLoadError
-import com.nuvio.app.features.addons.httpGetTextWithHeaders
 import com.nuvio.app.features.autosync.AutoSyncPlayerController
-import com.nuvio.app.features.streams.StreamLinkCacheRepository
 import kotlinx.coroutines.launch
 
 internal fun PlayerScreenRuntime.fetchAddonSubtitlesForActiveItem() {
     if (activeSourceUrl.startsWith("file:") && externalSubtitles.isNotEmpty()) {
-        SubtitleRepository.clear()
+        services.subtitleRepository.clear()
         return
     }
     // Without a network the addon lookup can only hang; keep the local state untouched.
-    if (isNetworkOffline()) return
+    if (isNetworkOffline(services.networkStatusRepository)) return
     val type = activeAddonSubtitleType.takeIf { it.isNotBlank() } ?: return
     val videoId = activeVideoId?.takeIf { it.isNotBlank() } ?: return
     val extras = activeSubtitleExtras
@@ -25,7 +23,7 @@ internal fun PlayerScreenRuntime.fetchAddonSubtitlesForActiveItem() {
         (hashableUrl.startsWith("http://", true) || hashableUrl.startsWith("https://", true))
     ) {
         // Compute hash lazily — same pattern as NuvioTV.
-        SubtitleRepository.fetchAddonSubtitlesWithHashComputation(
+        services.subtitleRepository.fetchAddonSubtitlesWithHashComputation(
             type = type,
             videoId = videoId,
             extras = extras,
@@ -37,7 +35,7 @@ internal fun PlayerScreenRuntime.fetchAddonSubtitlesForActiveItem() {
             },
         )
     } else {
-        SubtitleRepository.fetchAddonSubtitles(type, videoId, extras)
+        services.subtitleRepository.fetchAddonSubtitles(type, videoId, extras)
     }
 }
 
@@ -50,21 +48,21 @@ internal fun PlayerScreenRuntime.fetchAddonSubtitlesForActiveItem() {
 private fun PlayerScreenRuntime.persistComputedVideoHash(enriched: SubtitleRequestExtras) {
     if (!playerSettingsUiState.streamReuseLastLinkEnabled) return
     val vid = activeVideoId ?: return
-    val cacheKey = StreamLinkCacheRepository.contentKey(
+    val cacheKey = services.streamLinkCacheRepository.contentKey(
         type = contentType ?: parentMetaType,
         videoId = vid,
         parentMetaId = parentMetaId,
         season = activeSeasonNumber,
         episode = activeEpisodeNumber,
     )
-    StreamLinkCacheRepository.updateVideoHash(cacheKey, enriched.videoHash, enriched.videoSize)
+    services.streamLinkCacheRepository.updateVideoHash(cacheKey, enriched.videoHash, enriched.videoSize)
 }
 
 internal fun PlayerScreenRuntime.setSubtitleDelay(delayMs: Int) {
     (playerController as? AutoSyncPlayerController)?.cancelForManualSubtitleDelay() // AutoSync hook
     val clamped = delayMs.coerceIn(SUBTITLE_DELAY_MIN_MS, SUBTITLE_DELAY_MAX_MS)
     subtitleDelayMs = clamped
-    PlayerTrackPreferenceStorage.saveSubtitleDelayMs(playbackSession.videoId, clamped)
+    services.playerTrackPreferenceStore.saveSubtitleDelayMs(playbackSession.videoId, clamped)
     playerController?.setSubtitleDelayMs(clamped)
 }
 
@@ -72,11 +70,11 @@ internal fun PlayerScreenRuntime.loadSubtitleAutoSyncCues(force: Boolean = false
     val subtitle = selectedAddonSubtitle ?: return
     if (!force && subtitleAutoSyncState.cues.isNotEmpty()) return
     // Offline: the cue download would only hang, so skip it and leave the state as is.
-    if (isNetworkOffline()) return
+    if (isNetworkOffline(services.networkStatusRepository)) return
     subtitleAutoSyncState = subtitleAutoSyncState.copy(isLoading = true, errorMessage = null)
     scope.launch {
         val result = runCatching {
-            val body = httpGetTextWithHeaders(
+            val body = services.addonHttp.httpGetTextWithHeaders(
                 url = subtitle.url,
                 headers = sanitizePlaybackHeaders(activeSourceHeaders),
             )
@@ -87,13 +85,13 @@ internal fun PlayerScreenRuntime.loadSubtitleAutoSyncCues(force: Boolean = false
                 subtitleAutoSyncState = subtitleAutoSyncState.copy(
                     cues = cues,
                     isLoading = false,
-                    errorMessage = if (cues.isEmpty()) localizedNoSubtitleLinesFound() else null,
+                    errorMessage = if (cues.isEmpty()) localizedNoSubtitleLinesFound(services.messages) else null,
                 )
             },
             onFailure = { error ->
                 subtitleAutoSyncState = subtitleAutoSyncState.copy(
                     isLoading = false,
-                    errorMessage = error.message ?: localizedSubtitleLinesLoadError(),
+                    errorMessage = error.message ?: localizedSubtitleLinesLoadError(services.messages),
                 )
             },
         )

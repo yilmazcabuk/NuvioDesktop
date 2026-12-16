@@ -1874,5 +1874,3 @@ fun projectWatchProgressUiState(
     hasLoadedRemoteProgress =
         providerSnapshot?.hasLoadedRemoteProgress ?: hasLoadedNuvioRemoteProgress,
 )
-
-val WatchProgressRepository: WatchProgressRepositoryWorkflow get() = com.nuvio.app.workflows.watchProgressRepository

@@ -1,8 +1,8 @@
 package com.nuvio.app.features.player
 
-import com.nuvio.app.features.downloads.DownloadSubtitles
+import com.nuvio.app.features.downloads.DownloadSubtitlesWorkflow
 import com.nuvio.app.features.player.skip.SkipInterval
-import com.nuvio.app.features.player.skip.SkipIntroRepository
+import com.nuvio.app.features.player.skip.SkipIntroRepositoryWorkflow
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -31,6 +31,10 @@ private val skipResolveScope = CoroutineScope(SupervisorJob() + Dispatchers.Defa
  * request for the caller to dispatch.
  */
 suspend fun prepareExternalPlayerLaunch(
+    subtitleForwarder: SubtitleForwarder,
+    downloadSubtitles: DownloadSubtitlesWorkflow,
+    subtitleCache: ExternalSubtitleCache,
+    skipIntroRepository: SkipIntroRepositoryWorkflow,
     request: ExternalPlayerPlaybackRequest,
     type: String,
     videoId: String,
@@ -48,7 +52,7 @@ suspend fun prepareExternalPlayerLaunch(
         async {
             onOverlayMessage(getString(Res.string.player_external_loading_subtitles))
 
-            val downloadedSubtitles = DownloadSubtitles.localSubtitles(request.sourceUrl)
+            val downloadedSubtitles = downloadSubtitles.localSubtitles(request.sourceUrl)
             val subtitles = if (downloadedSubtitles.isNotEmpty()) {
                 downloadedSubtitles
                     .filter {
@@ -58,7 +62,7 @@ suspend fun prepareExternalPlayerLaunch(
                     .map { SubtitleInput(it.url, it.name ?: it.language, it.language) }
                     .ifEmpty { null }
             } else {
-                SubtitleForwarder.fetchForExternalPlayer(
+                subtitleForwarder.fetchForExternalPlayer(
                     type = type,
                     videoId = videoId,
                     preferredLanguage = preferredLanguage,
@@ -69,7 +73,7 @@ suspend fun prepareExternalPlayerLaunch(
 
             if (subtitles != null) {
                 onOverlayMessage(getString(Res.string.player_external_downloading_subtitles))
-                val cachedSubtitles = SubtitleCacheProvider.cacheForExternalPlayer(subtitles)
+                val cachedSubtitles = subtitleCache.cacheForExternalPlayer(subtitles)
                 // Fallback: use original URLs if caching fails
                 cachedSubtitles ?: subtitles
             } else {
@@ -81,7 +85,7 @@ suspend fun prepareExternalPlayerLaunch(
     }
 
     val skipSegmentsDeferred = if (sendSkipSegments) {
-        async { resolveSkipSegmentsJson(type, videoId, request.season, request.episode, contentId) }
+        async { resolveSkipSegmentsJson(skipIntroRepository, type, videoId, request.season, request.episode, contentId) }
     } else {
         null
     }
@@ -106,6 +110,7 @@ suspend fun prepareExternalPlayerLaunch(
  * this is its own opt-in setting.
  */
 private suspend fun resolveSkipSegmentsJson(
+    skipIntroRepository: SkipIntroRepositoryWorkflow,
     type: String,
     videoId: String,
     season: Int?,
@@ -116,7 +121,7 @@ private suspend fun resolveSkipSegmentsJson(
     val intervals = skipResolveScope.async {
         withTimeoutOrNull(SkipSegmentResolveTimeoutMs) {
             if (type.equals("movie", ignoreCase = true)) {
-                return@withTimeoutOrNull SkipIntroRepository.getMovieSkipIntervals(
+                return@withTimeoutOrNull skipIntroRepository.getMovieSkipIntervals(
                     contentId, videoId, requireSkipIntroEnabled = false,
                 )
             }
@@ -124,16 +129,16 @@ private suspend fun resolveSkipSegmentsJson(
             when {
                 videoId.startsWith("mal:") -> {
                     val malId = videoId.removePrefix("mal:").substringBefore(':')
-                    SkipIntroRepository.getSkipIntervalsForMal(malId, ep, requireSkipIntroEnabled = false, imdbId = imdbFromContent, imdbSeason = season, imdbEpisode = episode)
+                    skipIntroRepository.getSkipIntervalsForMal(malId, ep, requireSkipIntroEnabled = false, imdbId = imdbFromContent, imdbSeason = season, imdbEpisode = episode)
                 }
                 videoId.startsWith("kitsu:") -> {
                     val kitsuId = videoId.removePrefix("kitsu:").substringBefore(':')
-                    SkipIntroRepository.getSkipIntervalsForKitsu(kitsuId, ep, requireSkipIntroEnabled = false, imdbId = imdbFromContent, imdbSeason = season, imdbEpisode = episode)
+                    skipIntroRepository.getSkipIntervalsForKitsu(kitsuId, ep, requireSkipIntroEnabled = false, imdbId = imdbFromContent, imdbSeason = season, imdbEpisode = episode)
                 }
                 else -> {
                     val imdbId = videoId.substringBefore(':').takeIf { it.startsWith("tt") } ?: return@withTimeoutOrNull null
                     val s = season ?: return@withTimeoutOrNull null
-                    SkipIntroRepository.getSkipIntervals(imdbId, s, ep, requireSkipIntroEnabled = false)
+                    skipIntroRepository.getSkipIntervals(imdbId, s, ep, requireSkipIntroEnabled = false)
                 }
             }
         }

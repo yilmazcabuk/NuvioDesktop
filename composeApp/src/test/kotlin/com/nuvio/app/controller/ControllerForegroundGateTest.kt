@@ -1,5 +1,7 @@
 package com.nuvio.app.controller
 
+import com.nuvio.app.TestRemoteServices
+import com.nuvio.app.WindowsAdapters
 import com.nuvio.app.controller.DesktopControllerInput.AnalogScrollState
 import com.nuvio.app.controller.DesktopControllerInput.ForegroundGate
 import com.nuvio.app.controller.DesktopControllerInput.PadState
@@ -9,10 +11,12 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class ControllerForegroundGateTest {
+    private val testApp by lazy { WindowsAdapters(::TestRemoteServices) }
+
     private val events = mutableListOf<ControllerEvent>()
     private val pad = PadState(dispatch = events::add)
     private val analog = AnalogScrollState(dispatch = events::add)
-    private val gate = ForegroundGate()
+    private val gate = ForegroundGate(testApp.graph.controllerInput)
 
     private fun poll(
         foreground: Boolean,
@@ -30,21 +34,21 @@ class ControllerForegroundGateTest {
 
     @Test
     fun disablingInputReleasesButtonsAndWaitsForNeutralOnResume() {
-        val original = controllerInputEnabled
+        val original = testApp.graph.controllerInput.enabled
         val pads = listOf(pad)
         try {
-            controllerInputEnabled = true
+            testApp.graph.controllerInput.enabled = true
             poll(true, buttons = setOf(XboxButton.A), stickY = 0.9f)
             events.clear()
             ControllerManager.notifyControllerInput()
-            controllerInputEnabled = false
+            testApp.graph.controllerInput.enabled = false
             assertTrue(gate.pauseIfDisabled(pads, analog))
             assertFalse(ControllerManager.isControllerActive.value)
             assertTrue(ControllerEvent.ButtonReleased(XboxButton.A) in events)
             assertTrue(ControllerEvent.AnalogScroll(0f, 0f) in events)
             events.clear()
             assertTrue(gate.pauseIfDisabled(pads, analog))
-            controllerInputEnabled = true
+            testApp.graph.controllerInput.enabled = true
             assertFalse(gate.pauseIfDisabled(pads, analog))
             poll(true, buttons = setOf(XboxButton.A), stickY = 0.9f)
             assertTrue(events.isEmpty())
@@ -52,7 +56,7 @@ class ControllerForegroundGateTest {
             poll(true, buttons = setOf(XboxButton.A))
             assertEquals(listOf<ControllerEvent>(ControllerEvent.ButtonPressed(XboxButton.A)), events)
         } finally {
-            controllerInputEnabled = original
+            testApp.graph.controllerInput.enabled = original
             ControllerManager.forceDeactivateController()
         }
     }
@@ -152,7 +156,7 @@ class ControllerForegroundGateTest {
         val pad1 = PadState(dispatch = events::add)
         val pad2 = PadState(dispatch = events::add)
         val sharedAnalog = AnalogScrollState(dispatch = events::add)
-        val multiGate = ForegroundGate()
+        val multiGate = ForegroundGate(testApp.graph.controllerInput)
 
         assertFalse(multiGate.onForeground(sharedAnalog))
         pad1.update(emptySet(), setOf(XboxButton.A), 1_000L)
@@ -178,7 +182,7 @@ class ControllerForegroundGateTest {
         val pad1 = PadState(dispatch = events::add)
         val pad2 = PadState(dispatch = events::add)
         val sharedAnalog = AnalogScrollState(dispatch = events::add)
-        val multiGate = ForegroundGate()
+        val multiGate = ForegroundGate(testApp.graph.controllerInput)
 
         multiGate.onBackground(listOf(pad1, pad2), sharedAnalog)
 

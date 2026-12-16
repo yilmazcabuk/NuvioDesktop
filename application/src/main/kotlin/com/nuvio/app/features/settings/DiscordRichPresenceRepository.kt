@@ -28,5 +28,3 @@ class DiscordRichPresenceRepositoryWorkflow(
         discordRichPresenceStorage.saveEnabled(enabled)
     }
 }
-
-val DiscordRichPresenceRepository: DiscordRichPresenceRepositoryWorkflow get() = com.nuvio.app.workflows.discordRichPresenceRepository

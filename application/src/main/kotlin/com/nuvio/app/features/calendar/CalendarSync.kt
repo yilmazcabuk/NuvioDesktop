@@ -1,7 +1,6 @@
 package com.nuvio.app.features.calendar
 
 import com.nuvio.app.core.sync.AccountSync
-import com.nuvio.app.core.sync.accountSync
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer

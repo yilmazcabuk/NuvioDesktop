@@ -1,5 +1,7 @@
 package com.nuvio.app.features.calendar
 
+import com.nuvio.app.TestRemoteServices
+import com.nuvio.app.WindowsAdapters
 import com.nuvio.app.core.time.isoEpochDay
 import com.nuvio.app.features.watched.watchedItemKey
 import com.nuvio.app.features.watchprogress.WatchProgressEntry
@@ -10,6 +12,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class CalendarDaysTest {
+    private val testApp by lazy { WindowsAdapters(::TestRemoteServices) }
 
     private val today = isoEpochDay("2026-11-30")
 
@@ -140,8 +143,8 @@ class CalendarDaysTest {
         )
 
         assertEquals(setOf("tt1|1|2"), completed)
-        assertTrue(watched.contains(entry("tt1", episode(1, "2026-11-25"))))
-        assertTrue(watched.contains(entry("tt1", episode(2, "2026-11-26"))))
+        assertTrue(watched.contains(testApp.graph.simklAnimeWatchedFallback, entry("tt1", episode(1, "2026-11-25"))))
+        assertTrue(watched.contains(testApp.graph.simklAnimeWatchedFallback, entry("tt1", episode(2, "2026-11-26"))))
     }
 
     private fun entry(id: String, episode: CalendarEpisode) = CalendarEntry(

@@ -1,9 +1,11 @@
 package com.nuvio.app.features.addons
 
-import com.nuvio.app.text.MessageKey
-import com.nuvio.app.text.messageText
-
 import com.nuvio.app.core.network.DesktopIPv4FirstDns
+import com.nuvio.app.text.MessageKey
+import com.nuvio.app.text.Messages
+import java.io.ByteArrayOutputStream
+import java.io.InputStream
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
@@ -12,11 +14,10 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.ResponseBody
-import java.io.ByteArrayOutputStream
-import java.io.InputStream
-import java.util.concurrent.TimeUnit
 
-object WindowsAddonTransport : AddonTransport {
+class WindowsAddonTransport(
+    private val messages: Messages,
+) : AddonTransport {
     val client = OkHttpClient.Builder()
         .dns(DesktopIPv4FirstDns())
         .connectTimeout(60, TimeUnit.SECONDS)
@@ -70,10 +71,10 @@ object WindowsAddonTransport : AddonTransport {
         client.newCall(request).execute().use { response ->
             val payload = readResponseBody(response.body)
             if (!response.isSuccessful) {
-                error(runBlocking { messageText(MessageKey.network_request_failed_http, response.code) })
+                error(runBlocking { messages.resolve(MessageKey.network_request_failed_http, response.code) })
             }
             if (payload.isBlank()) {
-                throw IllegalStateException(runBlocking { messageText(MessageKey.network_empty_response_body) })
+                throw IllegalStateException(runBlocking { messages.resolve(MessageKey.network_empty_response_body) })
             }
             payload
         }
@@ -173,5 +174,3 @@ private fun readResponseBody(body: ResponseBody?): String {
         String(bytes, Charsets.UTF_8)
     }
 }
-
-internal val desktopHttpClient: OkHttpClient get() = WindowsAddonTransport.client

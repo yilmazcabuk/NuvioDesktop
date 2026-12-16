@@ -1,5 +1,7 @@
 package com.nuvio.app.features.watchprogress
 
+import com.nuvio.app.TestRemoteServices
+import com.nuvio.app.WindowsAdapters
 import com.nuvio.app.features.cloud.TorboxCloudLibraryPosterUrl
 import com.nuvio.app.features.details.MetaVideo
 import com.nuvio.app.features.trakt.parseTraktIsoDateTimeToEpochMs
@@ -10,6 +12,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class WatchProgressRulesTest {
+    private val testApp by lazy { WindowsAdapters(::TestRemoteServices) }
 
     @Test
     fun `codec round trips entries in descending updated order`() {
@@ -143,7 +146,7 @@ class WatchProgressRulesTest {
             lastPositionMs = 120_000L,
             durationMs = 1_000_000L,
             lastUpdatedEpochMs = 1L,
-        ).toContinueWatchingItem()
+        ).toContinueWatchingItem(testApp.graph.ports.messages)
 
         assertEquals(TorboxCloudLibraryPosterUrl, item.poster)
         assertEquals(TorboxCloudLibraryPosterUrl, item.imageUrl)
@@ -469,6 +472,7 @@ class WatchProgressRulesTest {
             seasonNumber = 1,
             episodeNumber = 1,
         ).toUpNextContinueWatchingItem(
+            testApp.graph.ports.messages,
             MetaVideo(
                 id = "kitsu:244:2",
                 title = "Episode 2",

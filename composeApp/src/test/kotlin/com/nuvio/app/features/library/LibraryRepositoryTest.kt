@@ -1,8 +1,10 @@
 package com.nuvio.app.features.library
 
+import com.nuvio.app.TestRemoteServices
+import com.nuvio.app.WindowsAdapters
 import com.nuvio.app.features.details.MetaDetails
-import com.nuvio.app.features.home.PosterShape
 import com.nuvio.app.features.home.MetaPreview
+import com.nuvio.app.features.home.PosterShape
 import com.nuvio.app.features.tracking.TrackingLibraryTab
 import com.nuvio.app.features.tracking.TrackingLibraryTabKind
 import com.nuvio.app.features.tracking.TrackingProviderId
@@ -14,13 +16,14 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class LibraryRepositoryTest {
+    private val testApp by lazy { WindowsAdapters(::TestRemoteServices) }
 
     @Test
     fun `display title uses exact type formatting`() {
-        assertEquals("Movie", "movie".toLibraryDisplayTitle())
-        assertEquals("Anime Series", "anime-series".toLibraryDisplayTitle())
-        assertEquals("Tv", "tv".toLibraryDisplayTitle())
-        assertEquals("Other", "".toLibraryDisplayTitle())
+        assertEquals("Movie", "movie".toLibraryDisplayTitle(testApp.graph.ports.messages))
+        assertEquals("Anime Series", "anime-series".toLibraryDisplayTitle(testApp.graph.ports.messages))
+        assertEquals("Tv", "tv".toLibraryDisplayTitle(testApp.graph.ports.messages))
+        assertEquals("Other", "".toLibraryDisplayTitle(testApp.graph.ports.messages))
     }
 
     @Test
@@ -79,7 +82,7 @@ class LibraryRepositoryTest {
             kind = TrackingLibraryTabKind.WATCHLIST,
         )
 
-        val tabs = libraryTabsWithLocal(listOf(traktTab))
+        val tabs = libraryTabsWithLocal(testApp.graph.ports.messages, listOf(traktTab))
 
         assertEquals(listOf("local", "trakt:watchlist"), tabs.map { it.key })
         assertEquals("Nuvio Library", tabs.first().title)

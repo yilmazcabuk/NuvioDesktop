@@ -1,5 +1,7 @@
 package com.nuvio.app.features.home
 
+import com.nuvio.app.setWindowContent
+
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -31,7 +33,7 @@ class HomePosterBadgeTest {
         val lookup = LibraryMembershipLookup { id, type -> id == item.id && type == item.type }
         var watched by mutableStateOf(false)
         var membershipOverride by mutableStateOf<Boolean?>(null)
-        compose.setContent {
+        compose.setWindowContent() {
             NuvioTheme {
                 CompositionLocalProvider(
                     LocalPosterCardStyleUiState provides PosterCardStyleUiState(),

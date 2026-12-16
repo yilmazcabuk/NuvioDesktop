@@ -1,5 +1,7 @@
 package com.nuvio.app.features.player
 
+import com.nuvio.app.TestRemoteServices
+import com.nuvio.app.WindowsAdapters
 import com.nuvio.app.features.player.desktop.DesktopHostOs
 import java.io.File
 import kotlin.io.path.createTempDirectory
@@ -11,6 +13,8 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class DesktopExternalPlayerTest {
+    private val testApp by lazy { WindowsAdapters(::TestRemoteServices) }
+
     private val request = ExternalPlayerPlaybackRequest(
         sourceUrl = "https://example.invalid/video%20clip.mp4?part=4&format=hd",
         title = "Episode & credits",
@@ -112,7 +116,7 @@ class DesktopExternalPlayerTest {
             assertNull(player.command(request.copy(sourceHeaders = mapOf("Origin" to "https://example.invalid,Extra: x"))))
             assertNull(player.command(request.copy(sourceHeaders = mapOf("Authorization" to "private"))))
         }
-        assertEquals(ExternalPlayerIntentResult.NotConfigured, ExternalPlayerPlatform.buildIntent(request, "missing"))
+        assertEquals(ExternalPlayerIntentResult.NotConfigured, testApp.desktopServices.externalPlayerPlatform.buildIntent(request, "missing"))
     }
 
     private fun player(id: String, os: DesktopHostOs = DesktopHostOs.WINDOWS) =

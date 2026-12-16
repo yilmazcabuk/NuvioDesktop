@@ -2,6 +2,7 @@ package com.nuvio.app.features.simkl
 
 import co.touchlab.kermit.Logger
 import com.nuvio.app.features.tracking.TrackingRefreshIntent
+import com.nuvio.app.features.tracking.TrackingSettingsRepositoryWorkflow
 
 enum class SimklRefreshOrigin {
     AUTHORIZATION,
@@ -15,7 +16,9 @@ enum class SimklRefreshOrigin {
     WATCHED_SERIES,
 }
 
-object SimklWatchDiagnostics {
+class SimklWatchDiagnostics(
+    private val trackingSettingsRepositoryRef: Lazy<TrackingSettingsRepositoryWorkflow>,
+) {
     private val log = Logger.withTag("SimklDiag")
 
     fun logSnapshot(
@@ -43,7 +46,7 @@ object SimklWatchDiagnostics {
                 "episodeRows=$episodeRows exactWatchedEpisodeRows=$exactWatchedEpisodeRows " +
                 "playbackMovies=${snapshot.playback.count { it.mediaType == SimklMediaType.MOVIES }} " +
                 "playbackEpisodes=${snapshot.playback.count { it.mediaType != SimklMediaType.MOVIES }} " +
-                "missingCanonicalIds=${entries.count { it.media?.canonicalContentId() == null }} " +
+                "missingCanonicalIds=${entries.count { it.media?.canonicalContentId(trackingSettingsRepositoryRef.value) == null }} " +
                 "hasWatermark=${snapshot.watermark != null} hasLastChecked=${snapshot.lastCheckedAtEpochMs != null}"
         }
     }

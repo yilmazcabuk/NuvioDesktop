@@ -250,5 +250,3 @@ fun ContinueWatchingItem.toWatchedItem(markedAtEpochMs: Long = 0L): WatchedItem 
         videoId = videoId,
         markedAtEpochMs = markedAtEpochMs,
     )
-
-val WatchingActions: WatchingActionsWorkflow get() = com.nuvio.app.workflows.watchingActions

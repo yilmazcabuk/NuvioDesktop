@@ -1,5 +1,7 @@
 package com.nuvio.app.features.home
 
+import com.nuvio.app.TestRemoteServices
+import com.nuvio.app.WindowsAdapters
 import com.nuvio.app.features.addons.AddonCatalog
 import com.nuvio.app.features.addons.AddonManifest
 import com.nuvio.app.features.addons.AddonResource
@@ -10,6 +12,8 @@ import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
 class HomeCatalogDefinitionTest {
+    private val testApp by lazy { WindowsAdapters(::TestRemoteServices) }
+
     private val definition = HomeCatalogDefinition(
         key = "addon:movie:popular",
         defaultTitle = "Popular - Movie",
@@ -71,8 +75,8 @@ class HomeCatalogDefinitionTest {
         val localAddon = catalogAddon()
         val serverAddon = localAddon.copy(userSetName = "My addon", errorMessage = "Timed out")
 
-        val localKeys = buildHomeCatalogDefinitions(listOf(localAddon)).map(HomeCatalogDefinition::cacheKey)
-        val serverDefinitions = buildHomeCatalogDefinitions(listOf(serverAddon))
+        val localKeys = buildHomeCatalogDefinitions(testApp.graph.ports.messages, testApp.graph.serverCatalog, listOf(localAddon)).map(HomeCatalogDefinition::cacheKey)
+        val serverDefinitions = buildHomeCatalogDefinitions(testApp.graph.ports.messages, testApp.graph.serverCatalog, listOf(serverAddon))
 
         assertEquals(localKeys, serverDefinitions.map(HomeCatalogDefinition::cacheKey))
         assertEquals("My addon", serverDefinitions.single().addonName)
@@ -84,8 +88,8 @@ class HomeCatalogDefinitionTest {
         val updated = addon.copy(manifest = addon.manifest?.copy(version = "2.0.0"))
 
         assertNotEquals(
-            buildHomeCatalogDefinitions(listOf(addon)).single().cacheKey,
-            buildHomeCatalogDefinitions(listOf(updated)).single().cacheKey,
+            buildHomeCatalogDefinitions(testApp.graph.ports.messages, testApp.graph.serverCatalog, listOf(addon)).single().cacheKey,
+            buildHomeCatalogDefinitions(testApp.graph.ports.messages, testApp.graph.serverCatalog, listOf(updated)).single().cacheKey,
         )
     }
 

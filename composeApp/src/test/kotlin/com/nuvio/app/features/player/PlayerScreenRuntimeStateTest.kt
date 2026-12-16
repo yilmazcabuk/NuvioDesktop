@@ -2,14 +2,12 @@ package com.nuvio.app.features.player
 
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.ui.Modifier
+import com.nuvio.app.TestRemoteServices
+import com.nuvio.app.WindowsAdapters
 import com.nuvio.app.features.details.MetaVideo
 import com.nuvio.app.features.streams.StreamAutoPlayMode
 import com.nuvio.app.features.streams.StreamItem
 import com.nuvio.app.features.streams.StreamsUiState
-import com.nuvio.app.features.watchprogress.WatchProgressRepository
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.test.advanceTimeBy
-import kotlinx.coroutines.test.runTest
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -17,20 +15,26 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runTest
 
 class PlayerScreenRuntimeStateTest {
+    private val testApp by lazy { WindowsAdapters(::TestRemoteServices) }
 
     @AfterTest
     fun tearDown() {
-        WatchProgressRepository.clearLocalState()
+        testApp.graph.watchProgressRepository.clearLocalState()
     }
 
     @Test
     fun controlsStartHidden() {
-        assertFalse(PlayerScreenRuntime(testPlayerScreenArgs()).controlsVisible)
+        assertFalse(PlayerScreenRuntime(testApp.desktopServices.player, lazy { testApp.graph.watchProgressRepository }, testPlayerScreenArgs()).controlsVisible)
     }
 
     private fun autoSelectedRuntime() = PlayerScreenRuntime(
+        testApp.desktopServices.player,
+        lazy { testApp.graph.watchProgressRepository },
         testPlayerScreenArgs().copy(
             sourceUrl = "https://example.com/video.mp4?token=expired",
             sourceAutoSelected = true,
@@ -67,7 +71,7 @@ class PlayerScreenRuntimeStateTest {
 
     @Test
     fun subtitleAppearanceUpdatesWithoutAPlaybackSnapshot() {
-        val runtime = PlayerScreenRuntime(testPlayerScreenArgs())
+        val runtime = PlayerScreenRuntime(testApp.desktopServices.player, lazy { testApp.graph.watchProgressRepository }, testPlayerScreenArgs())
         val visibleStyle = derivedStateOf { runtime.subtitleStyle }
         assertEquals(SubtitleAppearance(), visibleStyle.value.appearance)
         val style = runtime.subtitleStyle.copy(appearance = SubtitleAppearance(fontId = "serif", shadowEnabled = true))
@@ -77,7 +81,7 @@ class PlayerScreenRuntimeStateTest {
 
     @Test
     fun endedSnapshotRetainsDurationOnlyForTheSamePlayback() {
-        val runtime = PlayerScreenRuntime(testPlayerScreenArgs())
+        val runtime = PlayerScreenRuntime(testApp.desktopServices.player, lazy { testApp.graph.watchProgressRepository }, testPlayerScreenArgs())
         runtime.updatePlaybackSnapshot(PlayerPlaybackSnapshot(durationMs = 30_000L))
         runtime.updatePlaybackSnapshot(PlayerPlaybackSnapshot(isLoading = false, isEnded = true))
         assertEquals(30_000L, runtime.playbackSnapshot.durationMs)
@@ -94,7 +98,7 @@ class PlayerScreenRuntimeStateTest {
 
     @Test
     fun shortErrorClipsDoNotStartOrCompleteScrobbling() = runTest {
-        val runtime = PlayerScreenRuntime(testPlayerScreenArgs()).apply { scope = backgroundScope }
+        val runtime = PlayerScreenRuntime(testApp.desktopServices.player, lazy { testApp.graph.watchProgressRepository }, testPlayerScreenArgs()).apply { scope = backgroundScope }
         runtime.updatePlaybackSnapshot(PlayerPlaybackSnapshot(
             isLoading = false, isPlaying = true, positionMs = 29_000L, durationMs = 30_000L,
         ))
@@ -112,7 +116,7 @@ class PlayerScreenRuntimeStateTest {
 
     @Test
     fun bufferedScrubKeepsReleasedPositionUntilThePlayerAcknowledgesIt() {
-        val runtime = PlayerScreenRuntime(testPlayerScreenArgs())
+        val runtime = PlayerScreenRuntime(testApp.desktopServices.player, lazy { testApp.graph.watchProgressRepository }, testPlayerScreenArgs())
         val buffering = PlayerPlaybackSnapshot(isLoading = true, positionMs = 30_000L, durationMs = 120_000L)
         runtime.playbackSnapshot = buffering
         runtime.isScrubbingTimeline = true
@@ -133,7 +137,7 @@ class PlayerScreenRuntimeStateTest {
 
     @Test
     fun backwardScrubAlsoKeepsTheTargetDuringBuffering() {
-        val runtime = PlayerScreenRuntime(testPlayerScreenArgs())
+        val runtime = PlayerScreenRuntime(testApp.desktopServices.player, lazy { testApp.graph.watchProgressRepository }, testPlayerScreenArgs())
         val buffering = PlayerPlaybackSnapshot(isLoading = true, positionMs = 90_000L, durationMs = 120_000L)
         runtime.playbackSnapshot = buffering
 
@@ -147,7 +151,7 @@ class PlayerScreenRuntimeStateTest {
 
     @Test
     fun bufferingEndReleasesThePreviewEvenWhenThePlayerLandsOnAnotherKeyframe() {
-        val runtime = PlayerScreenRuntime(testPlayerScreenArgs())
+        val runtime = PlayerScreenRuntime(testApp.desktopServices.player, lazy { testApp.graph.watchProgressRepository }, testPlayerScreenArgs())
         runtime.playbackSnapshot = PlayerPlaybackSnapshot(isLoading = true, positionMs = 30_000L)
         runtime.finishTimelineScrub(80_000L)
 
@@ -159,7 +163,7 @@ class PlayerScreenRuntimeStateTest {
 
     @Test
     fun activePlaybackKeepsItsExistingScrubReleaseBehavior() {
-        val runtime = PlayerScreenRuntime(testPlayerScreenArgs())
+        val runtime = PlayerScreenRuntime(testApp.desktopServices.player, lazy { testApp.graph.watchProgressRepository }, testPlayerScreenArgs())
         runtime.playbackSnapshot = PlayerPlaybackSnapshot(isLoading = false, isPlaying = true, positionMs = 30_000L)
         runtime.isScrubbingTimeline = true
         runtime.scrubbingPositionMs = 80_000L
@@ -173,7 +177,7 @@ class PlayerScreenRuntimeStateTest {
 
     @Test
     fun oldSeekUpdatesDoNotOverrideANewerScrub() {
-        val runtime = PlayerScreenRuntime(testPlayerScreenArgs())
+        val runtime = PlayerScreenRuntime(testApp.desktopServices.player, lazy { testApp.graph.watchProgressRepository }, testPlayerScreenArgs())
         runtime.playbackSnapshot = PlayerPlaybackSnapshot(isLoading = true, positionMs = 30_000L)
         runtime.finishTimelineScrub(80_000L)
         runtime.isScrubbingTimeline = true
@@ -187,7 +191,7 @@ class PlayerScreenRuntimeStateTest {
 
     @Test
     fun tappingNextEpisodeDuringSearchKeepsTheCurrentJob() {
-        val runtime = PlayerScreenRuntime(testPlayerScreenArgs())
+        val runtime = PlayerScreenRuntime(testApp.desktopServices.player, lazy { testApp.graph.watchProgressRepository }, testPlayerScreenArgs())
         val job = Job()
         runtime.nextEpisodeAutoPlayJob = job
         runtime.nextEpisodeAutoPlaySearching = true
@@ -201,7 +205,7 @@ class PlayerScreenRuntimeStateTest {
 
     @Test
     fun tappingNextEpisodeDuringCountdownKeepsTheCurrentJob() {
-        val runtime = PlayerScreenRuntime(testPlayerScreenArgs())
+        val runtime = PlayerScreenRuntime(testApp.desktopServices.player, lazy { testApp.graph.watchProgressRepository }, testPlayerScreenArgs())
         val job = Job()
         runtime.nextEpisodeAutoPlayJob = job
         runtime.nextEpisodeAutoPlayCountdown = 2
@@ -215,7 +219,7 @@ class PlayerScreenRuntimeStateTest {
 
     @Test
     fun parentalGuideDoesNotRevealPlaybackControls() {
-        val runtime = PlayerScreenRuntime(testPlayerScreenArgs())
+        val runtime = PlayerScreenRuntime(testApp.desktopServices.player, lazy { testApp.graph.watchProgressRepository }, testPlayerScreenArgs())
         runtime.parentalWarnings = listOf(ParentalWarning(label = "Violence", severity = "Mild"))
 
         runtime.tryShowParentalGuide()
@@ -226,7 +230,7 @@ class PlayerScreenRuntimeStateTest {
 
     @Test
     fun sourceFilterUpdatesInvalidateUiWithoutPlaybackUpdates() {
-        val runtime = PlayerScreenRuntime(testPlayerScreenArgs())
+        val runtime = PlayerScreenRuntime(testApp.desktopServices.player, lazy { testApp.graph.watchProgressRepository }, testPlayerScreenArgs())
         val selectedFilter = derivedStateOf { runtime.sourceStreamsState.selectedFilter }
 
         assertNull(selectedFilter.value)
@@ -238,7 +242,7 @@ class PlayerScreenRuntimeStateTest {
 
     @Test
     fun addonSubtitleUpdatesInvalidateUiWithoutPlaybackUpdates() {
-        val runtime = PlayerScreenRuntime(testPlayerScreenArgs())
+        val runtime = PlayerScreenRuntime(testApp.desktopServices.player, lazy { testApp.graph.watchProgressRepository }, testPlayerScreenArgs())
         val visible = derivedStateOf { runtime.addonSubtitles.map { it.id } to runtime.isLoadingAddonSubtitles }
 
         assertEquals(emptyList<String>() to false, visible.value)
@@ -251,7 +255,7 @@ class PlayerScreenRuntimeStateTest {
 
     @Test
     fun episodeFilterUpdatesInvalidateUiWithoutPlaybackUpdates() {
-        val runtime = PlayerScreenRuntime(testPlayerScreenArgs())
+        val runtime = PlayerScreenRuntime(testApp.desktopServices.player, lazy { testApp.graph.watchProgressRepository }, testPlayerScreenArgs())
         val selectedFilter = derivedStateOf { runtime.episodeStreamsRepoState.selectedFilter }
 
         assertNull(selectedFilter.value)
@@ -263,7 +267,7 @@ class PlayerScreenRuntimeStateTest {
 
     @Test
     fun restoredLaunchResumesFromTheCurrentPosition() {
-        val runtime = PlayerScreenRuntime(testPlayerScreenArgs().copy(initialPositionMs = 351_000L))
+        val runtime = PlayerScreenRuntime(testApp.desktopServices.player, lazy { testApp.graph.watchProgressRepository }, testPlayerScreenArgs().copy(initialPositionMs = 351_000L))
 
         assertEquals(351_000L, runtime.currentLaunch(testPlayerLaunch()).initialPositionMs)
 
@@ -277,7 +281,7 @@ class PlayerScreenRuntimeStateTest {
 
     @Test
     fun restoredLaunchFollowsTheActiveEpisode() {
-        val runtime = PlayerScreenRuntime(testPlayerScreenArgs())
+        val runtime = PlayerScreenRuntime(testApp.desktopServices.player, lazy { testApp.graph.watchProgressRepository }, testPlayerScreenArgs())
         runtime.updatePlaybackSnapshot(
             PlayerPlaybackSnapshot(isPlaying = true, positionMs = 442_000L, durationMs = 1_200_000L),
         )
@@ -368,7 +372,7 @@ class PlayerScreenRuntimeStateTest {
 
     @Test
     fun stillWatchingPromptPausesLikeAManualPause() = runTest {
-        val runtime = PlayerScreenRuntime(testPlayerScreenArgs()).apply { scope = backgroundScope }
+        val runtime = PlayerScreenRuntime(testApp.desktopServices.player, lazy { testApp.graph.watchProgressRepository }, testPlayerScreenArgs()).apply { scope = backgroundScope }
         runtime.enterStillWatchingPrompt()
         assertFalse(runtime.shouldPlay)
         assertEquals(STILL_WATCHING_COUNTDOWN_SECONDS, runtime.stillWatchingCountdown)
@@ -376,7 +380,7 @@ class PlayerScreenRuntimeStateTest {
 
     @Test
     fun stillWatchingPromptIgnoresThePlayingSnapshotFromBeforeItsPause() = runTest {
-        val runtime = PlayerScreenRuntime(testPlayerScreenArgs()).apply { scope = backgroundScope }
+        val runtime = PlayerScreenRuntime(testApp.desktopServices.player, lazy { testApp.graph.watchProgressRepository }, testPlayerScreenArgs()).apply { scope = backgroundScope }
         runtime.enterStillWatchingPrompt()
         runtime.onStillWatchingPlaybackChanged(isPlaying = true)
         assertEquals(STILL_WATCHING_COUNTDOWN_SECONDS, runtime.stillWatchingCountdown)
@@ -384,7 +388,7 @@ class PlayerScreenRuntimeStateTest {
 
     @Test
     fun resumingPlaybackAnswersTheStillWatchingPrompt() = runTest {
-        val runtime = PlayerScreenRuntime(testPlayerScreenArgs()).apply {
+        val runtime = PlayerScreenRuntime(testApp.desktopServices.player, lazy { testApp.graph.watchProgressRepository }, testPlayerScreenArgs()).apply {
             scope = backgroundScope
             consecutiveAutoPlayCount = 3
             showNextEpisodeCard = true
@@ -403,7 +407,7 @@ class PlayerScreenRuntimeStateTest {
     @Test
     fun stillWatchingCountdownClosesThePlayer() = runTest {
         var closed = false
-        val runtime = PlayerScreenRuntime(testPlayerScreenArgs().copy(onBack = { closed = true })).apply {
+        val runtime = PlayerScreenRuntime(testApp.desktopServices.player, lazy { testApp.graph.watchProgressRepository }, testPlayerScreenArgs().copy(onBack = { closed = true })).apply {
             scope = backgroundScope
             consecutiveAutoPlayCount = 3
         }
@@ -420,7 +424,7 @@ class PlayerScreenRuntimeStateTest {
 
     @Test
     fun onlyAutoPlayedEpisodeSwitchesCountTowardsStillWatching() {
-        val runtime = PlayerScreenRuntime(testPlayerScreenArgs())
+        val runtime = PlayerScreenRuntime(testApp.desktopServices.player, lazy { testApp.graph.watchProgressRepository }, testPlayerScreenArgs())
         val episode = MetaVideo(id = "tt1234567:1:2", title = "Episode 2", season = 1, episode = 2)
         val stream = StreamItem(url = "https://example.com/episode.mp4", addonName = "Addon", addonId = "addon")
 
@@ -435,13 +439,13 @@ class PlayerScreenRuntimeStateTest {
     @Test
     fun runtimeCarriesSubtitleRequestExtrasFromItsLaunch() {
         val extras = SubtitleRequestExtras(filename = "Movie.2024.mkv", videoSize = 42L)
-        assertEquals(extras, PlayerScreenRuntime(testPlayerScreenArgs(subtitleExtras = extras)).activeSubtitleExtras)
-        assertNull(PlayerScreenRuntime(testPlayerScreenArgs()).activeSubtitleExtras)
+        assertEquals(extras, PlayerScreenRuntime(testApp.desktopServices.player, lazy { testApp.graph.watchProgressRepository }, testPlayerScreenArgs(subtitleExtras = extras)).activeSubtitleExtras)
+        assertNull(PlayerScreenRuntime(testApp.desktopServices.player, lazy { testApp.graph.watchProgressRepository }, testPlayerScreenArgs()).activeSubtitleExtras)
     }
 
     @Test
     fun activeSubtitleExtrasIsMutableForHashEnrichment() {
-        val runtime = PlayerScreenRuntime(testPlayerScreenArgs(
+        val runtime = PlayerScreenRuntime(testApp.desktopServices.player, lazy { testApp.graph.watchProgressRepository }, testPlayerScreenArgs(
             subtitleExtras = SubtitleRequestExtras(filename = "Movie.mkv", videoSize = 500L),
         ))
         assertEquals("Movie.mkv", runtime.activeSubtitleExtras?.filename)
@@ -458,7 +462,7 @@ class PlayerScreenRuntimeStateTest {
 
     @Test
     fun activeSubtitleExtrasCanBeResetToNull() {
-        val runtime = PlayerScreenRuntime(testPlayerScreenArgs(
+        val runtime = PlayerScreenRuntime(testApp.desktopServices.player, lazy { testApp.graph.watchProgressRepository }, testPlayerScreenArgs(
             subtitleExtras = SubtitleRequestExtras(filename = "Movie.mkv", videoHash = "abc"),
         ))
         assertEquals("abc", runtime.activeSubtitleExtras?.videoHash)
@@ -470,7 +474,7 @@ class PlayerScreenRuntimeStateTest {
 
     @Test
     fun activeSubtitleExtrasCanBeReplacedWithNewStreamExtras() {
-        val runtime = PlayerScreenRuntime(testPlayerScreenArgs(
+        val runtime = PlayerScreenRuntime(testApp.desktopServices.player, lazy { testApp.graph.watchProgressRepository }, testPlayerScreenArgs(
             subtitleExtras = SubtitleRequestExtras(filename = "OldFile.mkv", videoHash = "oldhash", videoSize = 100L),
         ))
 

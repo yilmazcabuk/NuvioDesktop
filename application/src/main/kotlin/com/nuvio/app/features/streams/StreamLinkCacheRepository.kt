@@ -159,5 +159,3 @@ class StreamLinkCacheRepositoryWorkflow(
         return "stream_link_$hash"
     }
 }
-
-val StreamLinkCacheRepository: StreamLinkCacheRepositoryWorkflow get() = com.nuvio.app.workflows.streamLinkCacheRepository

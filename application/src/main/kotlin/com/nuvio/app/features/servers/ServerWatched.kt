@@ -18,6 +18,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 
 class ServerWatchedWorkflow(
+    private val serverMatcherRef: Lazy<ServerMatcher>,
     serverCatalogRef: Lazy<ServerCatalogWorkflow>,
     serverRepositoryRef: Lazy<ServerRepositoryWorkflow>,
     serverUserStateProjectionRef: Lazy<ServerUserStateProjectionWorkflow>,
@@ -61,11 +62,11 @@ class ServerWatchedWorkflow(
         return scope.launch {
             var lookupFailures = 0
             val targets = items.filterNot(::isServerItem).flatMap { item ->
-                val request = ServerMatcher.shared.request(item.type, item.videoId ?: item.id, item.season, item.episode)
+                val request = serverMatcherRef.value.request(item.type, item.videoId ?: item.id, item.season, item.episode)
                     ?: return@flatMap emptyList()
-                connections.filter { ServerMatcher.shared.supports(it, request.kind) }.flatMap { connection ->
+                connections.filter { serverMatcherRef.value.supports(it, request.kind) }.flatMap { connection ->
                     try {
-                        ServerMatcher.shared.match(connection, request, forceRefresh = false)
+                        serverMatcherRef.value.match(connection, request, forceRefresh = false)
                             .also { if (it.isEmpty()) log.i { "No ${connection.providerId} match for ${item.label()}" } }
                             .map { it to item }
                     } catch (error: CancellationException) {
@@ -152,5 +153,3 @@ class ServerWatchedWorkflow(
 
     private val WRITE_BATCH = 6
 }
-
-val ServerWatched: ServerWatchedWorkflow get() = com.nuvio.app.workflows.serverWatched

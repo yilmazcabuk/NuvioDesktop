@@ -1,8 +1,7 @@
 package com.nuvio.app.features.details
 
 import com.nuvio.app.text.MessageKey
-import com.nuvio.app.text.messageText
-
+import com.nuvio.app.text.Messages
 import kotlinx.coroutines.runBlocking
 
 private val hourTokenRegex = Regex("""(?i)(\d+)\s*h(?:ours?)?""")
@@ -10,22 +9,22 @@ private val minuteTokenRegex = Regex("""(?i)(\d+)\s*m(?:in(?:ute)?s?)?""")
 private val hourMinuteColonRegex = Regex("""^\s*(\d+)\s*:\s*(\d{1,2})\s*$""")
 private val digitsOnlyRegex = Regex("""^\s*(\d+)\s*$""")
 
-fun formatRuntimeForDisplay(rawRuntime: String?): String? {
+fun formatRuntimeForDisplay(messages: Messages, rawRuntime: String?): String? {
     val normalized = rawRuntime?.trim()?.takeIf { it.isNotBlank() } ?: return null
     val totalMinutes = parseRuntimeMinutes(normalized) ?: return normalized
-    return formatRuntimeFromMinutes(totalMinutes)
+    return formatRuntimeFromMinutes(messages, totalMinutes)
 }
 
-fun formatRuntimeFromMinutes(totalMinutes: Int): String {
+fun formatRuntimeFromMinutes(messages: Messages, totalMinutes: Int): String {
     if (totalMinutes <= 0) return ""
     val hours = totalMinutes / 60
     val minutes = totalMinutes % 60
 
     return runBlocking {
         when {
-            hours > 0 && minutes > 0 -> messageText(MessageKey.details_runtime_hours_minutes, hours, minutes)
-            hours > 0 -> messageText(MessageKey.details_runtime_hours_only, hours)
-            else -> messageText(MessageKey.details_runtime_minutes_only, minutes)
+            hours > 0 && minutes > 0 -> messages.resolve(MessageKey.details_runtime_hours_minutes, hours, minutes)
+            hours > 0 -> messages.resolve(MessageKey.details_runtime_hours_only, hours)
+            else -> messages.resolve(MessageKey.details_runtime_minutes_only, minutes)
         }
     }
 }

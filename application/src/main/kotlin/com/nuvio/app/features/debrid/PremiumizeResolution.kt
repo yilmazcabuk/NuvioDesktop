@@ -4,6 +4,7 @@ import com.nuvio.app.features.streams.StreamClientResolve
 import kotlinx.coroutines.CancellationException
 
 suspend fun resolvePremiumizeDirectDownload(
+    premiumizeApiClient: PremiumizeApiClientWorkflow,
     apiKey: String,
     source: String,
     resolve: StreamClientResolve,
@@ -15,7 +16,7 @@ suspend fun resolvePremiumizeDirectDownload(
 ): DirectDebridResolveResult {
     val normalizedSource = source.trim().takeIf { it.isNotBlank() } ?: return DirectDebridResolveResult.Stale
     return try {
-        val response = PremiumizeApiClient.directDownload(apiKey = apiKey, source = normalizedSource)
+        val response = premiumizeApiClient.directDownload(apiKey = apiKey, source = normalizedSource)
         if (!response.isSuccessful) {
             return when (response.status) {
                 401, 403 -> DirectDebridResolveResult.Error

@@ -71,5 +71,3 @@ class EpisodeShuffleRepositoryWorkflow(
         shuffle.clear()
     }
 }
-
-val EpisodeShuffleRepository: EpisodeShuffleRepositoryWorkflow get() = com.nuvio.app.workflows.episodeShuffleRepository

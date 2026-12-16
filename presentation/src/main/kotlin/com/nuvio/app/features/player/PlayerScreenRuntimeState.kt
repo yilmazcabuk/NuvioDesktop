@@ -1,12 +1,13 @@
 package com.nuvio.app.features.player
 
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import com.nuvio.app.PlayerServices
 import com.nuvio.app.features.addons.AddonPlayerAction
 import com.nuvio.app.features.addons.AddonPlayerEventTarget
 import com.nuvio.app.features.addons.AddonsUiState
@@ -20,13 +21,13 @@ import com.nuvio.app.features.player.skip.NextEpisodeInfo
 import com.nuvio.app.features.player.skip.SkipInterval
 import com.nuvio.app.features.streams.StreamsUiState
 import com.nuvio.app.features.tracking.TrackingMediaReference
-import com.nuvio.app.features.watched.WatchedUiState
-import com.nuvio.app.features.watchprogress.WatchProgressRepository
-import com.nuvio.app.features.watchprogress.WatchProgressUiState
-import kotlinx.coroutines.CoroutineScope
 import com.nuvio.app.features.usenet.UsenetFallbackSession
-import kotlinx.coroutines.Job
+import com.nuvio.app.features.watched.WatchedUiState
+import com.nuvio.app.features.watchprogress.WatchProgressRepositoryWorkflow
+import com.nuvio.app.features.watchprogress.WatchProgressUiState
 import kotlin.time.TimeMark
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 
 internal data class PlayerSurfaceSource(
     val sourceUrl: String,
@@ -71,6 +72,8 @@ internal class PlayerReleaseSurfaceRetention {
 }
 
 internal class PlayerScreenRuntime(
+    internal val services: PlayerServices,
+    private val watchProgressRepositoryRef: Lazy<WatchProgressRepositoryWorkflow>,
     args: PlayerScreenArgs,
 ) {
     var args by mutableStateOf(args)
@@ -182,7 +185,7 @@ internal class PlayerScreenRuntime(
     var activeSubtitleExtras by mutableStateOf(args.subtitleExtras)
     // A launch position made from a provider's runtime is replaced by the percentage it stands for,
     // which the first seek places on the stream's own duration.
-    private val percentOnlyResumeFraction = WatchProgressRepository.progressForVideo(
+    private val percentOnlyResumeFraction = watchProgressRepositoryRef.value.progressForVideo(
         videoId = videoId ?: parentMetaId,
         parentMetaId = parentMetaId,
         seasonNumber = seasonNumber,

@@ -1,8 +1,5 @@
 package com.nuvio.app
 
-import com.nuvio.app.features.tracking.TrackingProviders
-import com.nuvio.app.features.trakt.watchedSnapshotStore
-
 import com.nuvio.app.controller.audio.ControllerSoundSettingsWorkflow
 import com.nuvio.app.core.auth.DeviceSessionRegistrationWorkflow
 import com.nuvio.app.core.network.NetworkStatusRepositoryWorkflow
@@ -88,6 +85,7 @@ import com.nuvio.app.features.profiles.AvatarRepositoryWorkflow
 import com.nuvio.app.features.profiles.ProfileRepositoryWorkflow
 import com.nuvio.app.features.search.SearchRepositoryWorkflow
 import com.nuvio.app.features.servers.ServerCatalogWorkflow
+import com.nuvio.app.features.servers.ServerMatcher
 import com.nuvio.app.features.servers.ServerPlaybackWorkflow
 import com.nuvio.app.features.servers.ServerProvidersWorkflow
 import com.nuvio.app.features.servers.ServerRepositoryWorkflow
@@ -112,15 +110,18 @@ import com.nuvio.app.features.simkl.SimklRelatedRepositoryWorkflow
 import com.nuvio.app.features.simkl.SimklSyncRepositoryWorkflow
 import com.nuvio.app.features.simkl.SimklTrackingLibraryProviderWorkflow
 import com.nuvio.app.features.simkl.SimklTrackingProgressProviderWorkflow
+import com.nuvio.app.features.simkl.SimklWatchDiagnostics
 import com.nuvio.app.features.simkl.SimklWatchedSyncAdapterWorkflow
 import com.nuvio.app.features.streams.BingeGroupCacheRepositoryWorkflow
 import com.nuvio.app.features.streams.StreamAutoPlaySelectorWorkflow
 import com.nuvio.app.features.streams.StreamBadgeSettingsRepositoryWorkflow
 import com.nuvio.app.features.streams.StreamLinkCacheRepositoryWorkflow
+import com.nuvio.app.features.streams.StreamSearchSessions
 import com.nuvio.app.features.streams.StreamsRepositoryWorkflow
 import com.nuvio.app.features.tmdb.TmdbMetadataServiceWorkflow
 import com.nuvio.app.features.tmdb.TmdbServiceWorkflow
 import com.nuvio.app.features.tmdb.TmdbSettingsRepositoryWorkflow
+import com.nuvio.app.features.tracking.TrackingProviders
 import com.nuvio.app.features.tracking.TrackingRatingsWorkflow
 import com.nuvio.app.features.tracking.TrackingScrobbleCoordinatorWorkflow
 import com.nuvio.app.features.tracking.TrackingSettingsRepositoryWorkflow
@@ -138,6 +139,8 @@ import com.nuvio.app.features.trakt.TraktScrobbleRepositoryWorkflow
 import com.nuvio.app.features.trakt.TraktSettingsRepositoryWorkflow
 import com.nuvio.app.features.trakt.TraktTrackingLibraryProviderWorkflow
 import com.nuvio.app.features.trakt.TraktTrackingProgressProviderWorkflow
+import com.nuvio.app.features.trakt.watchedSnapshotStore
+import com.nuvio.app.features.updater.UpdatePreferences
 import com.nuvio.app.features.usenet.AppUsenetCatalogSourceWorkflow
 import com.nuvio.app.features.usenet.TmdbUsenetMetadataSourceWorkflow
 import com.nuvio.app.features.usenet.UsenetMetadataWorkflow
@@ -154,6 +157,46 @@ import com.nuvio.app.features.watchprogress.WatchProgressRepositoryWorkflow
 import com.nuvio.app.features.watchprogress.WatchProgressSourceCoordinatorWorkflow
 
 class ApplicationGraph(val ports: ApplicationAdapters) {
+    val controllerInput by lazy { com.nuvio.app.controller.ControllerInputSettings(ports.storage) }
+    val infuseCallbacks by lazy {
+        com.nuvio.app.features.player.InfusePlaybackCallbacks(
+            load = stores.playerSettingsStore::loadPendingExternalPlayback,
+            save = stores.playerSettingsStore::savePendingExternalPlayback,
+        )
+    }
+    val serverMatcher by lazy { ServerMatcher(
+            metaDetailsRepositoryRef = lazy { metaDetailsRepository },
+            serverRepositoryRef = lazy { serverRepository },
+            tmdbMetadataServiceRef = lazy { tmdbMetadataService },
+            tmdbServiceRef = lazy { tmdbService },
+        ) }
+    val updatePreferences by lazy { UpdatePreferences(updateInstaller = ports.installer) }
+    val youtubeResolver by lazy {
+        com.nuvio.app.features.streams.YouTubeStreamResolver(
+            inAppPlaybackEnabled = com.nuvio.app.core.build.AppFeaturePolicy.youTubeTrailerPlaybackEnabled,
+            extractSingleUrl = { url -> trailerPlaybackResolver.resolveSingleUrlFromYouTubeUrl(url) },
+        )
+    }
+    private val audioInitialized = java.util.concurrent.atomic.AtomicBoolean()
+    fun audioInitialize() {
+        if (audioInitialized.compareAndSet(false, true)) {
+            com.nuvio.app.features.audiosync.initializeAudio(ports.storage, ports::initializeSpeechModel)
+        }
+    }
+
+    val simklWatchDiagnostics: SimklWatchDiagnostics by lazy {
+        SimklWatchDiagnostics(trackingSettingsRepositoryRef = lazy { trackingSettingsRepository })
+    }
+
+    val streamSearchSessions: StreamSearchSessions by lazy {
+        StreamSearchSessions(
+            addonHttp = addonHttp,
+            localDebridAvailabilityServiceRef = lazy { localDebridAvailabilityService },
+            pluginRepositoryRef = lazy { pluginRepository },
+            messages = ports.messages,
+        )
+    }
+
     val profileScopedKey = ProfileKeys { profileRepository.activeProfileId }
     val stores by lazy { ports.createStores(profileScopedKey) }
     val addonHttp by lazy { AddonHttp(ports.transport) }
@@ -193,6 +236,7 @@ class ApplicationGraph(val ports: ApplicationAdapters) {
 
     val addonRepository: AddonRepositoryWorkflow by lazy {
         AddonRepositoryWorkflow(
+            syncClientIdentityRef = lazy { syncClientIdentity },
             addonManifestParserRef = lazy { addonManifestParser },
             addonStorage = stores.addonStore,
             authRepository = ports.session,
@@ -265,6 +309,8 @@ class ApplicationGraph(val ports: ApplicationAdapters) {
 
     val calendarRepository: CalendarRepositoryWorkflow by lazy {
         CalendarRepositoryWorkflow(
+            metaDetailsRepositoryRef = lazy { metaDetailsRepository },
+            simklAnimeWatchedFallbackRef = lazy { simklAnimeWatchedFallback },
             authRepository = ports.session,
             calendarStorage = stores.calendarStore,
             calendarSyncRef = lazy { calendarSync },
@@ -291,6 +337,12 @@ class ApplicationGraph(val ports: ApplicationAdapters) {
 
     val catalogRepository: CatalogRepositoryWorkflow by lazy {
         CatalogRepositoryWorkflow(
+            addonHttp = addonHttp,
+            collectionRepositoryRef = lazy { collectionRepository },
+            profileRepositoryRef = lazy { profileRepository },
+            tmdbCollectionSourceResolverRef = lazy { tmdbCollectionSourceResolver },
+            trackingProviders = trackingProviders,
+            traktPublicListSourceResolverRef = lazy { traktPublicListSourceResolver },
             customPosterUrlRepositoryRef = lazy { customPosterUrlRepository },
             homeCatalogSettingsRepositoryRef = lazy { homeCatalogSettingsRepository },
             libraryRepositoryRef = lazy { libraryRepository },
@@ -341,6 +393,7 @@ class ApplicationGraph(val ports: ApplicationAdapters) {
 
     val collectionSyncService: CollectionSyncServiceWorkflow by lazy {
         CollectionSyncServiceWorkflow(
+            syncClientIdentityRef = lazy { syncClientIdentity },
             authRepository = ports.session,
             collectionRepositoryRef = lazy { collectionRepository },
             profileRepositoryRef = lazy { profileRepository },
@@ -408,6 +461,9 @@ class ApplicationGraph(val ports: ApplicationAdapters) {
 
     val directDebridPlaybackResolver: DirectDebridPlaybackResolverWorkflow by lazy {
         DirectDebridPlaybackResolverWorkflow(
+            localDebridServiceRef = lazy { localDebridService },
+            premiumizeApiClientRef = lazy { premiumizeApiClient },
+            torboxApiClientRef = lazy { torboxApiClient },
             debridProviderApisRef = lazy { debridProviderApis },
             debridSettingsRepositoryRef = lazy { debridSettingsRepository },
         )
@@ -436,6 +492,7 @@ class ApplicationGraph(val ports: ApplicationAdapters) {
 
     val downloadSubtitles: DownloadSubtitlesWorkflow by lazy {
         DownloadSubtitlesWorkflow(
+            messages = ports.messages,
             addonHttp = addonHttp,
             downloadSubtitles = ports::downloadSubtitles,
         )
@@ -443,6 +500,7 @@ class ApplicationGraph(val ports: ApplicationAdapters) {
 
     val downloadsRepository: DownloadsRepositoryWorkflow by lazy {
         DownloadsRepositoryWorkflow(
+            addonRepositoryRef = lazy { addonRepository },
             downloadsPlatformDownloader = ports.downloads,
             downloadsStorage = stores.downloadsStore,
             p2pSettingsRepositoryRef = lazy { p2pSettingsRepository },
@@ -475,6 +533,7 @@ class ApplicationGraph(val ports: ApplicationAdapters) {
 
     val folderDetailRepository: FolderDetailRepositoryWorkflow by lazy {
         FolderDetailRepositoryWorkflow(
+            addonHttp = addonHttp,
             addonRepositoryRef = lazy { addonRepository },
             collectionRepositoryRef = lazy { collectionRepository },
             customPosterUrlRepositoryRef = lazy { customPosterUrlRepository },
@@ -487,6 +546,7 @@ class ApplicationGraph(val ports: ApplicationAdapters) {
 
     val homeCatalogSettingsRepository: HomeCatalogSettingsRepositoryWorkflow by lazy {
         HomeCatalogSettingsRepositoryWorkflow(
+            messages = ports.messages,
             addonRepositoryRef = lazy { addonRepository },
             collectionRepositoryRef = lazy { collectionRepository },
             homeCatalogSettingsStorage = stores.homeCatalogSettingsStore,
@@ -499,6 +559,7 @@ class ApplicationGraph(val ports: ApplicationAdapters) {
 
     val homeCatalogSettingsSyncService: HomeCatalogSettingsSyncServiceWorkflow by lazy {
         HomeCatalogSettingsSyncServiceWorkflow(
+            syncClientIdentityRef = lazy { syncClientIdentity },
             authRepository = ports.session,
             homeCatalogSettingsRepositoryRef = lazy { homeCatalogSettingsRepository },
             profileRepositoryRef = lazy { profileRepository },
@@ -515,6 +576,8 @@ class ApplicationGraph(val ports: ApplicationAdapters) {
 
     val homeRepository: HomeRepositoryWorkflow by lazy {
         HomeRepositoryWorkflow(
+            addonHttp = addonHttp,
+            messages = ports.messages,
             addonRepositoryRef = lazy { addonRepository },
             collectionRepositoryRef = lazy { collectionRepository },
             customPosterUrlRepositoryRef = lazy { customPosterUrlRepository },
@@ -626,6 +689,11 @@ class ApplicationGraph(val ports: ApplicationAdapters) {
 
     val mdbListTracker: MdbListTrackerWorkflow by lazy {
         MdbListTrackerWorkflow(
+            addonHttp = addonHttp,
+            messages = ports.messages,
+            tmdbMdbListEpisodesRef = lazy { tmdbMdbListEpisodes },
+            trackingSettingsRepositoryRef = lazy { trackingSettingsRepository },
+            traktEpisodeMappingServiceRef = lazy { traktEpisodeMappingService },
             trackingProviders = trackingProviders,
             platformMdbListSyncStorage = stores.platformMdbListSyncStore,
             profileRepositoryRef = lazy { profileRepository },
@@ -636,6 +704,7 @@ class ApplicationGraph(val ports: ApplicationAdapters) {
 
     val mediaServerSync: MediaServerSyncWorkflow by lazy {
         MediaServerSyncWorkflow(
+            syncClientIdentityRef = lazy { syncClientIdentity },
             authRepository = ports.session,
             profileRepositoryRef = lazy { profileRepository },
             serverRepositoryRef = lazy { serverRepository },
@@ -765,6 +834,9 @@ class ApplicationGraph(val ports: ApplicationAdapters) {
 
     val playerStreamsRepository: PlayerStreamsRepositoryWorkflow by lazy {
         PlayerStreamsRepositoryWorkflow(
+            localDebridAvailabilityServiceRef = lazy { localDebridAvailabilityService },
+            messages = ports.messages,
+            streamSearchSessionsRef = lazy { streamSearchSessions },
             addonRepositoryRef = lazy { addonRepository },
             debridSettingsRepositoryRef = lazy { debridSettingsRepository },
             directDebridStreamPreparerRef = lazy { directDebridStreamPreparer },
@@ -820,6 +892,7 @@ class ApplicationGraph(val ports: ApplicationAdapters) {
 
     val profileRepository: ProfileRepositoryWorkflow by lazy {
         ProfileRepositoryWorkflow(
+            syncClientIdentityRef = lazy { syncClientIdentity },
             trackingProviders = trackingProviders,
             registerProviders = ::registerTrackingProviders,
             addonRepositoryRef = lazy { addonRepository },
@@ -862,6 +935,7 @@ class ApplicationGraph(val ports: ApplicationAdapters) {
 
     val profileSettingsSync: ProfileSettingsSyncWorkflow by lazy {
         ProfileSettingsSyncWorkflow(
+            syncClientIdentityRef = lazy { syncClientIdentity },
             authRepository = ports.session,
             cardDepthStyleRepositoryRef = lazy { cardDepthStyleRepository },
             cardDepthStyleStorage = stores.cardDepthStyleStore,
@@ -909,6 +983,7 @@ class ApplicationGraph(val ports: ApplicationAdapters) {
 
     val providerCredentialSync: ProviderCredentialSyncWorkflow by lazy {
         ProviderCredentialSyncWorkflow(
+            syncClientIdentityRef = lazy { syncClientIdentity },
             authRepository = ports.session,
             debridSettingsRepositoryRef = lazy { debridSettingsRepository },
             mdbListSettingsRepositoryRef = lazy { mdbListSettingsRepository },
@@ -927,6 +1002,8 @@ class ApplicationGraph(val ports: ApplicationAdapters) {
 
     val resumePromptRepository: ResumePromptRepositoryWorkflow by lazy {
         ResumePromptRepositoryWorkflow(
+            messages = ports.messages,
+            watchingStateRef = lazy { watchingState },
             episodeShuffleRepositoryRef = lazy { episodeShuffleRepository },
             metaDetailsRepositoryRef = lazy { metaDetailsRepository },
             profileRepositoryRef = lazy { profileRepository },
@@ -938,6 +1015,7 @@ class ApplicationGraph(val ports: ApplicationAdapters) {
 
     val searchRepository: SearchRepositoryWorkflow by lazy {
         SearchRepositoryWorkflow(
+            addonHttp = addonHttp,
             customPosterUrlRepositoryRef = lazy { customPosterUrlRepository },
             discoverSelectionStorage = stores.discoverSelectionStore,
             homeCatalogSettingsRepositoryRef = lazy { homeCatalogSettingsRepository },
@@ -955,6 +1033,7 @@ class ApplicationGraph(val ports: ApplicationAdapters) {
 
     val serverCatalog: ServerCatalogWorkflow by lazy {
         ServerCatalogWorkflow(
+            addonRepositoryRef = lazy { addonRepository },
             serverRepositoryRef = lazy { serverRepository },
             messages = ports.messages,
         )
@@ -986,6 +1065,7 @@ class ApplicationGraph(val ports: ApplicationAdapters) {
 
     val serverRepository: ServerRepositoryWorkflow by lazy {
         ServerRepositoryWorkflow(
+            serverMatcherRef = lazy { serverMatcher },
             profileRepositoryRef = lazy { profileRepository },
             serverProvidersRef = lazy { serverProviders },
             serverStorage = stores.serverStore,
@@ -994,6 +1074,8 @@ class ApplicationGraph(val ports: ApplicationAdapters) {
 
     val serverStreams: ServerStreamsWorkflow by lazy {
         ServerStreamsWorkflow(
+            messages = ports.messages,
+            serverMatcherRef = lazy { serverMatcher },
             serverRepositoryRef = lazy { serverRepository },
         )
     }
@@ -1008,6 +1090,7 @@ class ApplicationGraph(val ports: ApplicationAdapters) {
 
     val serverWatched: ServerWatchedWorkflow by lazy {
         ServerWatchedWorkflow(
+            serverMatcherRef = lazy { serverMatcher },
             serverCatalogRef = lazy { serverCatalog },
             serverRepositoryRef = lazy { serverRepository },
             serverUserStateProjectionRef = lazy { serverUserStateProjection },
@@ -1059,6 +1142,7 @@ class ApplicationGraph(val ports: ApplicationAdapters) {
 
     val simklLibraryRepository: SimklLibraryRepositoryWorkflow by lazy {
         SimklLibraryRepositoryWorkflow(
+            trackingSettingsRepositoryRef = lazy { trackingSettingsRepository },
             profileRepositoryRef = lazy { profileRepository },
             simklAuthRepositoryRef = lazy { simklAuthRepository },
             simklMutationRepositoryRef = lazy { simklMutationRepository },
@@ -1077,6 +1161,7 @@ class ApplicationGraph(val ports: ApplicationAdapters) {
 
     val simklProgressRepository: SimklProgressRepositoryWorkflow by lazy {
         SimklProgressRepositoryWorkflow(
+            trackingSettingsRepositoryRef = lazy { trackingSettingsRepository },
             simklApiRef = lazy { simklApi },
             simklAuthRepositoryRef = lazy { simklAuthRepository },
             simklSyncRepositoryRef = lazy { simklSyncRepository },
@@ -1085,6 +1170,7 @@ class ApplicationGraph(val ports: ApplicationAdapters) {
 
     val simklRatings: SimklRatingsWorkflow by lazy {
         SimklRatingsWorkflow(
+            trackingSettingsRepositoryRef = lazy { trackingSettingsRepository },
             profileRepositoryRef = lazy { profileRepository },
             simklApiRef = lazy { simklApi },
             simklSyncRepositoryRef = lazy { simklSyncRepository },
@@ -1101,6 +1187,9 @@ class ApplicationGraph(val ports: ApplicationAdapters) {
 
     val simklSyncRepository: SimklSyncRepositoryWorkflow by lazy {
         SimklSyncRepositoryWorkflow(
+            simklApiRef = lazy { simklApi },
+            simklWatchDiagnosticsRef = lazy { simklWatchDiagnostics },
+            trackingSettingsRepositoryRef = lazy { trackingSettingsRepository },
             trackingProviders = trackingProviders,
             profileRepositoryRef = lazy { profileRepository },
             simklAuthRepositoryRef = lazy { simklAuthRepository },
@@ -1110,6 +1199,8 @@ class ApplicationGraph(val ports: ApplicationAdapters) {
 
     val simklTrackingLibraryProvider: SimklTrackingLibraryProviderWorkflow by lazy {
         SimklTrackingLibraryProviderWorkflow(
+            messages = ports.messages,
+            trackingSettingsRepositoryRef = lazy { trackingSettingsRepository },
             simklLibraryRepositoryRef = lazy { simklLibraryRepository },
             simklSyncRepositoryRef = lazy { simklSyncRepository },
         )
@@ -1117,6 +1208,7 @@ class ApplicationGraph(val ports: ApplicationAdapters) {
 
     val simklTrackingProgressProvider: SimklTrackingProgressProviderWorkflow by lazy {
         SimklTrackingProgressProviderWorkflow(
+            trackingSettingsRepositoryRef = lazy { trackingSettingsRepository },
             simklProgressRepositoryRef = lazy { simklProgressRepository },
             simklSyncRepositoryRef = lazy { simklSyncRepository },
         )
@@ -1124,6 +1216,8 @@ class ApplicationGraph(val ports: ApplicationAdapters) {
 
     val simklWatchedSyncAdapter: SimklWatchedSyncAdapterWorkflow by lazy {
         SimklWatchedSyncAdapterWorkflow(
+            simklWatchDiagnosticsRef = lazy { simklWatchDiagnostics },
+            trackingSettingsRepositoryRef = lazy { trackingSettingsRepository },
             profileRepositoryRef = lazy { profileRepository },
             simklAnimeWatchedFallbackRef = lazy { simklAnimeWatchedFallback },
             simklMutationRepositoryRef = lazy { simklMutationRepository },
@@ -1149,6 +1243,7 @@ class ApplicationGraph(val ports: ApplicationAdapters) {
 
     val streamBadgeSettingsRepository: StreamBadgeSettingsRepositoryWorkflow by lazy {
         StreamBadgeSettingsRepositoryWorkflow(
+            messages = ports.messages,
             streamBadgeSettingsStorage = stores.streamBadgeSettingsStore,
             addonHttp = addonHttp,
         )
@@ -1162,6 +1257,9 @@ class ApplicationGraph(val ports: ApplicationAdapters) {
 
     val streamsRepository: StreamsRepositoryWorkflow by lazy {
         StreamsRepositoryWorkflow(
+            localDebridAvailabilityServiceRef = lazy { localDebridAvailabilityService },
+            messages = ports.messages,
+            streamSearchSessionsRef = lazy { streamSearchSessions },
             addonRepositoryRef = lazy { addonRepository },
             bingeGroupCacheRepositoryRef = lazy { bingeGroupCacheRepository },
             debridSettingsRepositoryRef = lazy { debridSettingsRepository },
@@ -1180,6 +1278,8 @@ class ApplicationGraph(val ports: ApplicationAdapters) {
 
     val subtitleRepository: SubtitleRepositoryWorkflow by lazy {
         SubtitleRepositoryWorkflow(
+            addonHttp = addonHttp,
+            addonRepositoryRef = lazy { addonRepository },
             messages = ports.messages,
             videoHasher = ports.videoHasher,
         )
@@ -1300,12 +1400,14 @@ class ApplicationGraph(val ports: ApplicationAdapters) {
 
     val trailerPlaybackResolver: TrailerPlaybackResolverWorkflow by lazy {
         TrailerPlaybackResolverWorkflow(
+            trailerExtraction = ports.trailers,
             trailerExtractionPlatform = ports.trailers,
         )
     }
 
     val traktAuthRepository: TraktAuthRepositoryWorkflow by lazy {
         TraktAuthRepositoryWorkflow(
+            messages = ports.messages,
             trackingProviders = trackingProviders,
             watchedSnapshots = watchedSnapshots,
             profileRepositoryRef = lazy { profileRepository },
@@ -1502,15 +1604,3 @@ class ApplicationGraph(val ports: ApplicationAdapters) {
         )
     }
 }
-
-// Desktop entry points share a process lifetime. Workflows receive only their constructor inputs.
-private val desktopGraph = java.util.concurrent.atomic.AtomicReference<ApplicationGraph>()
-
-fun installDesktopGraph(graph: ApplicationGraph) {
-    check(desktopGraph.compareAndSet(null, graph)) { "The desktop graph is already installed" }
-}
-
-val workflows: ApplicationGraph
-    get() = checkNotNull(desktopGraph.get()) { "Install the desktop graph before starting the application" }
-
-internal val adapters: ApplicationAdapters get() = workflows.ports

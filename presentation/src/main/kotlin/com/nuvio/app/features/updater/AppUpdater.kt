@@ -6,6 +6,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import com.nuvio.app.core.build.AppFeaturePolicy
 import com.nuvio.app.core.i18n.localizedByteUnit
 import com.nuvio.app.core.ui.NuvioToastController
+import com.nuvio.app.text.Messages
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
@@ -22,9 +23,12 @@ import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.getString
 
 class AppUpdaterController internal constructor(
+    private val updateInstaller: UpdateInstaller,
+    private val releaseFactory: (AppUpdateReleaseSource) -> ReleaseRepository,
+    private val updatePreferences: UpdatePreferences,
     private val scope: CoroutineScope,
-    private val preferences: UpdatePreferences = UpdatePreferences.shared,
-    private val fetchUpdate: suspend (UpdateChannel) -> Result<AppUpdate> = createUpdateCheck()::invoke,
+    private val preferences: UpdatePreferences = updatePreferences,
+    private val fetchUpdate: suspend (UpdateChannel) -> Result<AppUpdate> = createUpdateCheck(updateInstaller, releaseFactory)::invoke,
 ) {
     private val _uiState = MutableStateFlow(AppUpdaterUiState(updateChannel = preferences.channel.value))
     val uiState: StateFlow<AppUpdaterUiState> = _uiState.asStateFlow()
@@ -39,9 +43,9 @@ class AppUpdaterController internal constructor(
                 if (channel != _uiState.value.updateChannel) {
                     updateCheckJob?.cancel()
                     downloadJob?.cancel()
-                    _uiState.value.downloadedUpdatePath?.let(AppUpdaterPlatform::deleteDownloadedUpdate)
+                    _uiState.value.downloadedUpdatePath?.let(updateInstaller::deleteDownloadedUpdate)
                     _uiState.value = AppUpdaterUiState(updateChannel = channel)
-                    if (!AppUpdaterPlatform.isDebugBuild) {
+                    if (!updateInstaller.isDebugBuild) {
                         checkForUpdates(force = true, showNoUpdateFeedback = false)
                     }
                 }
@@ -51,7 +55,7 @@ class AppUpdaterController internal constructor(
 
     fun ensureAutoCheckStarted() {
         if (autoCheckStarted || !AppFeaturePolicy.inAppUpdaterEnabled ||
-            !AppUpdaterPlatform.isSupported || AppUpdaterPlatform.isDebugBuild
+            !updateInstaller.isSupported || updateInstaller.isDebugBuild
         ) {
             return
         }
@@ -60,7 +64,7 @@ class AppUpdaterController internal constructor(
     }
 
     fun checkForUpdates(force: Boolean, showNoUpdateFeedback: Boolean) {
-        if (!AppFeaturePolicy.inAppUpdaterEnabled || !AppUpdaterPlatform.isSupported) {
+        if (!AppFeaturePolicy.inAppUpdaterEnabled || !updateInstaller.isSupported) {
             if (showNoUpdateFeedback) {
                 scope.launch {
                     NuvioToastController.show(getString(Res.string.updates_not_available))
@@ -82,14 +86,14 @@ class AppUpdaterController internal constructor(
                 )
             }
 
-            val ignoredTag = AppUpdaterPlatform.getIgnoredTag()
+            val ignoredTag = updateInstaller.getIgnoredTag()
             val result = fetchUpdate(channel)
             currentCoroutineContext().ensureActive()
             if (channel != preferences.channel.value) return@launch
 
             result.onSuccess { update ->
                 val checked = _uiState.updateAndGet { state ->
-                    state.checked(update, AppUpdaterPlatform.currentVersionName, ignoredTag, force)
+                    state.checked(update, updateInstaller.currentVersionName, ignoredTag, force)
                 }
                 if (showNoUpdateFeedback && !checked.isUpdateAvailable) {
                     NuvioToastController.show(noUpdateMessage(channel))
@@ -122,7 +126,7 @@ class AppUpdaterController internal constructor(
     }
 
     private suspend fun noUpdateMessage(channel: UpdateChannel): String = getString(
-        if (channel == UpdateChannel.STABLE && VersionUtils.isPrerelease(AppUpdaterPlatform.currentVersionName)) {
+        if (channel == UpdateChannel.STABLE && VersionUtils.isPrerelease(updateInstaller.currentVersionName)) {
             Res.string.updates_waiting_for_stable
         } else {
             Res.string.updates_latest_version
@@ -141,7 +145,7 @@ class AppUpdaterController internal constructor(
 
     fun ignoreThisVersion() {
         val tag = _uiState.value.update?.tag ?: return
-        AppUpdaterPlatform.setIgnoredTag(tag)
+        updateInstaller.setIgnoredTag(tag)
         dismissDialog()
     }
 
@@ -167,7 +171,7 @@ class AppUpdaterController internal constructor(
                 )
             }
 
-            val result = AppUpdaterPlatform.downloadUpdateAsset(
+            val result = updateInstaller.downloadUpdateAsset(
                 assetUrl = update.assetUrl,
                 assetName = update.assetName,
             ) { downloadedBytes, totalBytes ->
@@ -214,12 +218,12 @@ class AppUpdaterController internal constructor(
 
     fun installDownloadedUpdate() {
         val updatePath = _uiState.value.downloadedUpdatePath ?: return
-        if (!AppUpdaterPlatform.canInstallDownloadedUpdate()) {
+        if (!updateInstaller.canInstallDownloadedUpdate()) {
             _uiState.update { state -> state.copy(showInstallPermissionDialog = true, showDialog = true) }
             return
         }
 
-        AppUpdaterPlatform.installDownloadedUpdate(updatePath).onSuccess {
+        updateInstaller.installDownloadedUpdate(updatePath).onSuccess {
             _uiState.update { state -> state.copy(showInstallPermissionDialog = false) }
         }.onFailure { error ->
             scope.launch {
@@ -235,15 +239,15 @@ class AppUpdaterController internal constructor(
     }
 
     fun resumeInstallation() {
-        if (AppUpdaterPlatform.canInstallDownloadedUpdate()) {
+        if (updateInstaller.canInstallDownloadedUpdate()) {
             installDownloadedUpdate()
         } else {
-            AppUpdaterPlatform.openInstallPermissionSettings()
+            updateInstaller.openInstallPermissionSettings()
         }
     }
 
     fun showDebugTestUpdate() {
-        if (!AppUpdaterPlatform.isDebugBuild || !AppUpdaterPlatform.isSupported) return
+        if (!updateInstaller.isDebugBuild || !updateInstaller.isSupported) return
 
         updateCheckJob?.cancel()
         downloadJob?.cancel()
@@ -298,12 +302,13 @@ class AppUpdaterController internal constructor(
 
 @Composable
 fun rememberAppUpdaterController(): AppUpdaterController {
+    val screenGraph = com.nuvio.app.LocalGraph.current
     val scope = rememberCoroutineScope()
-    return remember(scope) { AppUpdaterController(scope) }
+    return remember(scope) { AppUpdaterController(screenGraph.ports.installer, screenGraph.ports::releases, screenGraph.updatePreferences, scope) }
 }
 
-internal fun formatFileSize(sizeBytes: Long): String {
-    if (sizeBytes <= 0L) return "0 ${localizedByteUnit("B")}"
+internal fun formatFileSize(messages: Messages, sizeBytes: Long): String {
+    if (sizeBytes <= 0L) return "0 ${localizedByteUnit(messages, "B")}"
     val units = listOf("B", "KB", "MB", "GB")
     var value = sizeBytes.toDouble()
     var unitIndex = 0
@@ -316,5 +321,5 @@ internal fun formatFileSize(sizeBytes: Long): String {
     } else {
         ((value * 10).toInt() / 10.0).toString()
     }
-    return "$roundedValue ${localizedByteUnit(units[unitIndex])}"
+    return "$roundedValue ${localizedByteUnit(messages, units[unitIndex])}"
 }

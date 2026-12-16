@@ -1,22 +1,25 @@
 package com.nuvio.app.features.mdblist
 
-import com.nuvio.app.workflows
-
+import com.nuvio.app.TestRemoteServices
+import com.nuvio.app.WindowsAdapters
 import com.nuvio.app.features.details.MetaDetails
 import io.ktor.utils.io.errors.IOException
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.test.runTest
 
 class MdbListRatingsClientTest {
+    private val testApp by lazy { WindowsAdapters(::TestRemoteServices) }
+
     private val harness = MdbListTestHarness()
     private val keyRequests = mutableListOf<Pair<String, String?>>()
     private val client = MdbListRatingsClient(
+        testApp.graph.addonHttp,
         harness.api,
         harness.store,
         getText = { url -> keyRequests += url to null; METADATA },
@@ -91,7 +94,7 @@ class MdbListRatingsClientTest {
     @Test
     fun failingOverrideDoesNotFallBackToOrDisconnectTheAccount() = runTest {
         harness.connected()
-        val failingClient = MdbListRatingsClient(harness.api, harness.store,
+        val failingClient = MdbListRatingsClient(testApp.graph.addonHttp, harness.api, harness.store,
             postJson = { _, _ -> throw IOException("Rejected key") })
 
         expectMdbListFailure<IOException> {
@@ -119,12 +122,12 @@ class MdbListRatingsClientTest {
     @Test
     fun ratingsEligibilityIncludesOAuthAndRespectsDisabledProviders() {
         val meta = MetaDetails(id = "tt1234567", type = "movie", name = "Movie")
-        assertFalse(workflows.mdbListMetadataService.shouldFetchForMeta(meta, meta.id, settings()))
+        assertFalse(testApp.graph.mdbListMetadataService.shouldFetchForMeta(meta, meta.id, settings()))
         harness.connected()
         val connected = settings()
-        assertTrue(workflows.mdbListMetadataService.shouldFetchForMeta(meta, meta.id, connected))
-        assertFalse(workflows.mdbListMetadataService.shouldFetchForMeta(meta, meta.id, connected.copy(enabled = false)))
-        assertFalse(workflows.mdbListMetadataService.shouldFetchForMeta(meta, meta.id, connected.copy(
+        assertTrue(testApp.graph.mdbListMetadataService.shouldFetchForMeta(meta, meta.id, connected))
+        assertFalse(testApp.graph.mdbListMetadataService.shouldFetchForMeta(meta, meta.id, connected.copy(enabled = false)))
+        assertFalse(testApp.graph.mdbListMetadataService.shouldFetchForMeta(meta, meta.id, connected.copy(
             useImdb = false, useTmdb = false, useTomatoes = false, useAudience = false,
             useMetacritic = false, useTrakt = false, useLetterboxd = false, useMal = false,
         )))

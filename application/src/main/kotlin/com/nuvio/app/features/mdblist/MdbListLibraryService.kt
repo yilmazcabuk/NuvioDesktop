@@ -1,13 +1,14 @@
 package com.nuvio.app.features.mdblist
 
-import com.nuvio.app.features.tracking.TrackingLibrarySorter
-import com.nuvio.app.features.tracking.TrackingListManager
-import com.nuvio.app.features.tracking.TrackingRefreshGate
-import com.nuvio.app.features.tracking.TrackingRefreshIntent
 import com.nuvio.app.features.library.LibraryItem
 import com.nuvio.app.features.library.LibraryMembershipLookup
 import com.nuvio.app.features.library.LibrarySection
 import com.nuvio.app.features.tracking.TrackingLibrarySnapshot
+import com.nuvio.app.features.tracking.TrackingLibrarySorter
+import com.nuvio.app.features.tracking.TrackingListManager
+import com.nuvio.app.features.tracking.TrackingRefreshGate
+import com.nuvio.app.features.tracking.TrackingRefreshIntent
+import com.nuvio.app.text.Messages
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -20,6 +21,7 @@ import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.launch
 
 class MdbListLibraryService(
+    private val messages: Messages,
     private val api: MdbListApiClient,
     private val sync: MdbListSyncRepository,
     auth: MdbListAuthStore,
@@ -65,7 +67,7 @@ class MdbListLibraryService(
             },
             hasLoaded = library != null || status?.error != null,
             isLoading = status?.refreshing == true,
-            errorMessage = status?.error?.localizedMdbListMessage(),
+            errorMessage = status?.error?.localizedMdbListMessage(messages),
         )
     }
 

@@ -4,21 +4,23 @@ import co.touchlab.kermit.Logger
 import com.dokar.quickjs.QuickJs
 import com.dokar.quickjs.binding.asyncFunction
 import com.nuvio.app.core.build.AppVersionConfig
-import com.nuvio.app.features.addons.httpRequestRaw
+import com.nuvio.app.features.addons.AddonHttp
 import com.nuvio.app.features.plugins.runtime.host.HostModule
+import kotlin.io.encoding.Base64
+import kotlin.io.encoding.ExperimentalEncodingApi
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
-import kotlin.io.encoding.Base64
-import kotlin.io.encoding.ExperimentalEncodingApi
 
 private const val MAX_FETCH_HEADER_VALUE_CHARS = 8 * 1024
 private const val FETCH_TRUNCATION_SUFFIX = "\n...[truncated]"
 
-class FetchBridge : HostModule {
+class FetchBridge(
+    private val addonHttp: AddonHttp,
+) : HostModule {
     private val log = Logger.withTag("PluginRuntime")
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -65,7 +67,7 @@ class FetchBridge : HostModule {
                 " Nuvio/${AppVersionConfig.VERSION_NAME.ifBlank { "dev" }}"
         }
 
-        val response = httpRequestRaw(
+        val response = addonHttp.httpRequestRaw(
             method = method,
             url = url,
             headers = headers,

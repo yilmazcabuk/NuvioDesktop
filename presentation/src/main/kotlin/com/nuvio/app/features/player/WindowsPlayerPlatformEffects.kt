@@ -1,11 +1,11 @@
 package com.nuvio.app.features.player
 
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.unit.IntSize
 import com.nuvio.app.features.player.desktop.DesktopPlayerPictureInPicture
 import com.nuvio.app.features.player.desktop.NativePlayerBridge
@@ -26,7 +26,8 @@ fun HidePlayerSystemBars() = Unit
 
 @Composable
 fun EnterImmersivePlayerMode(keepScreenAwake: Boolean) {
-    val keepAwakeController = remember { DesktopKeepAwakeController() }
+    val screenDesktop = com.nuvio.app.LocalDesktop.current
+    val keepAwakeController = remember { DesktopKeepAwakeController(lazy { screenDesktop.nativePlayerBridge }) }
 
     SideEffect {
         keepAwakeController.setEnabled(keepScreenAwake)
@@ -44,34 +45,38 @@ fun ManagePlayerPictureInPicture(
     isPlaying: Boolean,
     videoSize: IntSize,
 ) {
+    val screenDesktop = com.nuvio.app.LocalDesktop.current
     SideEffect {
-        DesktopPlayerPictureInPicture.update(isPlaying = isPlaying, videoSize = videoSize)
+        screenDesktop.desktopPlayerPictureInPicture.update(isPlaying = isPlaying, videoSize = videoSize)
     }
 
     DisposableEffect(Unit) {
         onDispose {
-            DesktopPlayerPictureInPicture.clear()
+            screenDesktop.desktopPlayerPictureInPicture.clear()
         }
     }
 }
 
 @Composable
 fun rememberIsInPictureInPicture(): Boolean {
-    val version by DesktopPlayerPictureInPicture.changes.collectAsState()
-    return version >= 0 && DesktopPlayerPictureInPicture.isEnabled
+    val screenDesktop = com.nuvio.app.LocalDesktop.current
+    val version by screenDesktop.desktopPlayerPictureInPicture.changes.collectAsState()
+    return version >= 0 && screenDesktop.desktopPlayerPictureInPicture.isEnabled
 }
 
 @Composable
 internal fun rememberAudioOutputKey(enabled: Boolean): String? = null
 
-fun togglePlayerPictureInPicture() {
-    DesktopPlayerPictureInPicture.toggle()
+internal fun togglePlayerPictureInPicture(desktopPlayerPictureInPicture: DesktopPlayerPictureInPicture) {
+    desktopPlayerPictureInPicture.toggle()
 }
 
 @Composable
 internal fun rememberPlatformPlayerGestureController(): PlayerGestureController? = null
 
-private class DesktopKeepAwakeController : AutoCloseable {
+private class DesktopKeepAwakeController(
+    private val nativePlayerBridgeRef: Lazy<NativePlayerBridge>,
+) : AutoCloseable {
     private var windowsDisplaySleepInhibited = false
 
     fun setEnabled(enabled: Boolean) {
@@ -82,7 +87,7 @@ private class DesktopKeepAwakeController : AutoCloseable {
         if (windowsDisplaySleepInhibited == inhibited) return
 
         val applied = runCatching {
-            NativePlayerBridge.setWindowsDisplaySleepInhibited(inhibited)
+            nativePlayerBridgeRef.value.setWindowsDisplaySleepInhibited(inhibited)
         }.getOrDefault(false)
         if (applied) {
             windowsDisplaySleepInhibited = inhibited

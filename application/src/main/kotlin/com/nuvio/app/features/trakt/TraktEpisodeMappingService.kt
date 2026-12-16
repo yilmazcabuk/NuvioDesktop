@@ -2,7 +2,6 @@ package com.nuvio.app.features.trakt
 
 import co.touchlab.kermit.Logger
 import com.nuvio.app.features.addons.AddonHttp
-import com.nuvio.app.features.addons.httpGetTextWithHeaders
 import com.nuvio.app.features.details.MetaDetailsRepositoryWorkflow
 import com.nuvio.app.features.details.MetaVideo
 import kotlin.time.TimeSource
@@ -661,5 +660,3 @@ private data class TraktSeasonEpisodeDto(
     @SerialName("season") val season: Int? = null,
     @SerialName("title") val title: String? = null,
 )
-
-val TraktEpisodeMappingService: TraktEpisodeMappingServiceWorkflow get() = com.nuvio.app.workflows.traktEpisodeMappingService

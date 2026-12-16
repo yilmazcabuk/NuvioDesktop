@@ -85,8 +85,8 @@ class WindowsThemeSettingsStore(storage: Storage, private val profileKeys: Profi
     }
 
     override fun exportToSyncPayload(): JsonObject = buildJsonObject {
-        loadSelectedTheme()?.let { put(selectedThemeKey, encodeSyncString(it)) }
-        loadCustomThemeColors()?.let { put(customThemeColorsKey, encodeSyncString(it)) }
+        store.getString(profileKeys.of(selectedThemeKey))?.let { put(selectedThemeKey, encodeSyncString(it)) }
+        store.getString(profileKeys.of(customThemeColorsKey))?.let { put(customThemeColorsKey, encodeSyncString(it)) }
         loadAmoledEnabled()?.let { put(amoledEnabledKey, encodeSyncBoolean(it)) }
         loadDesktopNavigationLayout()?.let { put(desktopNavigationLayoutKey, encodeSyncString(it)) }
         loadNavBarStyle()?.let { put(navBarStyleKey, encodeSyncString(it)) }

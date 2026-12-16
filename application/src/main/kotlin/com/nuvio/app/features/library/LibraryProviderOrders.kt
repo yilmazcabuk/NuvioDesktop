@@ -1,7 +1,7 @@
 package com.nuvio.app.features.library
 
 import com.nuvio.app.features.tracking.TrackingLibrarySorter
-import com.nuvio.app.features.tracking.TrackingProviderRegistry
+import com.nuvio.app.features.tracking.TrackingProviders
 import com.nuvio.app.features.tracking.providerId
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
@@ -16,8 +16,8 @@ data class LibraryProviderOrders(
     val failed: Boolean = false,
 )
 
-fun LibrarySourceMode.librarySorter(): TrackingLibrarySorter? =
-    providerId?.let(TrackingProviderRegistry::libraryProvider)?.listSorter
+fun LibrarySourceMode.librarySorter(trackingProviders: TrackingProviders): TrackingLibrarySorter? =
+    providerId?.let(trackingProviders::libraryProvider)?.listSorter
 
 fun observeLibraryProviderOrders(
     sorter: TrackingLibrarySorter?,

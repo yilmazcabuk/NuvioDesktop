@@ -1,5 +1,6 @@
 package com.nuvio.app.features.details.components
 
+import androidx.compose.runtime.getValue
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -8,7 +9,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -62,6 +62,8 @@ private fun WindowsMpvTrailerPlayerSession(
     onEnded: () -> Unit,
     onError: () -> Unit,
 ) {
+    val trailerApi = com.nuvio.app.LocalDesktop.current.trailerApi
+    val screenGraph = com.nuvio.app.LocalGraph.current
     val coroutineScope = rememberCoroutineScope()
     val latestOnReady = rememberUpdatedState(onReady)
     val latestOnEnded = rememberUpdatedState(onEnded)
@@ -69,6 +71,8 @@ private fun WindowsMpvTrailerPlayerSession(
 
     val player = remember(sourceUrl, sourceAudioUrl, startPositionMillis, fillFrame) {
         NativeMpvSurfacePlayer(
+            trailerApi,
+            screenGraph.ports.trailers,
             videoUrl = sourceUrl,
             audioUrl = sourceAudioUrl,
             startPositionMillis = startPositionMillis,

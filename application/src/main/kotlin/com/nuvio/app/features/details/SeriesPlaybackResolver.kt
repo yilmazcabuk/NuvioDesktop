@@ -3,8 +3,7 @@ package com.nuvio.app.features.details
 import com.nuvio.app.features.watched.WatchedItem
 import com.nuvio.app.features.watched.normalizeWatchedMarkedAtEpochMs
 import com.nuvio.app.features.watched.watchedItemKey
-import com.nuvio.app.features.watching.application.WatchingState
-import com.nuvio.app.features.watchprogress.WatchProgressEntry
+import com.nuvio.app.features.watching.application.WatchingStateWorkflow
 import com.nuvio.app.features.watching.domain.WatchingCompletedEpisode
 import com.nuvio.app.features.watching.domain.WatchingContentRef
 import com.nuvio.app.features.watching.domain.WatchingProgressRecord
@@ -19,6 +18,8 @@ import com.nuvio.app.features.watching.domain.playLabel
 import com.nuvio.app.features.watching.domain.resumeLabel
 import com.nuvio.app.features.watching.domain.shouldSurfaceNextEpisode
 import com.nuvio.app.features.watching.domain.upNextLabel
+import com.nuvio.app.features.watchprogress.WatchProgressEntry
+import com.nuvio.app.text.Messages
 
 fun MetaDetails.sortedPlayableEpisodes(): List<MetaVideo> =
     videos
@@ -141,6 +142,8 @@ data class SeriesPrimaryAction(
 )
 
 fun MetaDetails.seriesPrimaryAction(
+    messages: Messages,
+    watchingState: WatchingStateWorkflow,
     entries: List<WatchProgressEntry>,
     watchedItems: List<WatchedItem>,
     todayIsoDate: String,
@@ -159,13 +162,15 @@ fun MetaDetails.seriesPrimaryAction(
                 val episode = video.episode ?: return@forEach
                 val key = watchedItemKey(type, id, season, episode)
                 if (key in existingKeys) return@forEach
-                if (WatchingState.isEpisodeWatched(watchedKeys, type, id, video)) {
+                if (watchingState.isEpisodeWatched(watchedKeys, type, id, video)) {
                     add(WatchedItem(id = id, type = type, season = season, episode = episode, name = "", markedAtEpochMs = 0L))
                 }
             }
         }
     }
     return seriesPrimaryAction(
+        messages,
+        watchingState,
         content = content,
         entries = entries,
         watchedItems = effectiveWatchedItems,
@@ -177,6 +182,8 @@ fun MetaDetails.seriesPrimaryAction(
 }
 
 fun MetaDetails.seriesPrimaryAction(
+    messages: Messages,
+    watchingState: WatchingStateWorkflow,
     content: WatchingContentRef,
     entries: List<WatchProgressEntry>,
     watchedItems: List<WatchedItem>,
@@ -186,6 +193,7 @@ fun MetaDetails.seriesPrimaryAction(
     allowRewatch: Boolean = false,
 ): SeriesPrimaryAction? =
     decideSeriesPrimaryAction(
+        messages,
         content = content,
         episodes = videos.filterNot { video ->
             entries.any { entry -> entry.parentMetaId == content.id && entry.parentMetaType.equals(content.type, true) &&
@@ -200,14 +208,14 @@ fun MetaDetails.seriesPrimaryAction(
         allowRewatch = allowRewatch,
     )?.toLegacySeriesPrimaryAction()
 
-fun MetaVideo.playLabel(): String =
-    playLabel(seasonNumber = season, episodeNumber = episode)
+fun MetaVideo.playLabel(messages: Messages): String =
+    playLabel(messages, seasonNumber = season, episodeNumber = episode)
 
-fun MetaVideo.upNextLabel(): String =
-    upNextLabel(seasonNumber = season, episodeNumber = episode)
+fun MetaVideo.upNextLabel(messages: Messages): String =
+    upNextLabel(messages, seasonNumber = season, episodeNumber = episode)
 
-fun WatchProgressEntry.resumeLabel(): String =
-    resumeLabel(seasonNumber = seasonNumber, episodeNumber = episodeNumber)
+fun WatchProgressEntry.resumeLabel(messages: Messages): String =
+    resumeLabel(messages, seasonNumber = seasonNumber, episodeNumber = episodeNumber)
 
 fun MetaVideo.isReleasedBy(todayIsoDate: String): Boolean =
     isReleasedBy(

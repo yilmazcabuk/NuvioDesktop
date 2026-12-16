@@ -178,5 +178,3 @@ class LocalAccountDataCleanerWorkflow(
         }
     }
 }
-
-val LocalAccountDataCleaner: LocalAccountDataCleanerWorkflow get() = com.nuvio.app.workflows.localAccountDataCleaner

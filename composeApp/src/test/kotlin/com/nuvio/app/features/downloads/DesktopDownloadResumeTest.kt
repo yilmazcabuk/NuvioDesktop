@@ -1,7 +1,7 @@
 package com.nuvio.app.features.downloads
 
-import com.nuvio.app.workflows
-
+import com.nuvio.app.TestRemoteServices
+import com.nuvio.app.WindowsAdapters
 import com.nuvio.app.core.storage.DesktopStorage
 import com.sun.net.httpserver.HttpServer
 import java.io.File
@@ -18,6 +18,8 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class DesktopDownloadResumeTest {
+    private val testApp by lazy { WindowsAdapters(::TestRemoteServices) }
+
     @Test
     fun dropped_connections_resume_from_the_partial_file_instead_of_failing() {
         val payload = Random(42).nextBytes(3 * 1024 * 1024)
@@ -57,7 +59,7 @@ class DesktopDownloadResumeTest {
         var failureMessage: String? = null
 
         try {
-            workflows.ports.downloads.start(
+            testApp.graph.ports.downloads.start(
                 request = DownloadPlatformRequest(
                     testItem(
                         sourceUrl = "http://127.0.0.1:${server.address.port}/video.mkv",
@@ -109,7 +111,7 @@ class DesktopDownloadResumeTest {
 
         val fileName = "pause-test-${System.nanoTime()}.mkv"
         try {
-            val handle = workflows.ports.downloads.start(
+            val handle = testApp.graph.ports.downloads.start(
                 request = DownloadPlatformRequest(
                     testItem("http://127.0.0.1:${server.address.port}/video.mkv", fileName),
                 ),
@@ -124,7 +126,7 @@ class DesktopDownloadResumeTest {
         } finally {
             release.countDown()
             server.stop(0)
-            workflows.ports.downloads.removePartialFile(fileName)
+            testApp.graph.ports.downloads.removePartialFile(fileName)
         }
     }
 
@@ -153,7 +155,7 @@ class DesktopDownloadResumeTest {
 
         try {
             partial.writeBytes(payload.copyOfRange(0, 4))
-            workflows.ports.downloads.start(
+            testApp.graph.ports.downloads.start(
                 request = DownloadPlatformRequest(
                     testItem("http://127.0.0.1:${server.address.port}/video.mkv", fileName),
                 ),
@@ -208,7 +210,7 @@ class DesktopDownloadResumeTest {
         val completed = CountDownLatch(1)
         var failureMessage: String? = null
         try {
-            workflows.ports.downloads.start(
+            testApp.graph.ports.downloads.start(
                 request = DownloadPlatformRequest(
                     testItem("http://127.0.0.1:${server.address.port}/video.mkv", fileName),
                 ),

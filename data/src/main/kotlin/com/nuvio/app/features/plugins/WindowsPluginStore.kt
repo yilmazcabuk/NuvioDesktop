@@ -1,10 +1,12 @@
 package com.nuvio.app.features.plugins
 
-import com.nuvio.app.core.storage.appStorage
+import com.nuvio.app.core.storage.Storage
 
-object WindowsPluginStore : PluginStore {
-    private const val pluginsStateKey = "plugins_state"
-    private val store = appStorage.store("nuvio_plugins")
+class WindowsPluginStore(
+    private val storage: Storage,
+) : PluginStore {
+    private val pluginsStateKey = "plugins_state"
+    private val store = storage.store("nuvio_plugins")
 
     override fun loadState(profileId: Int): String? =
         store.getString("${pluginsStateKey}_$profileId")

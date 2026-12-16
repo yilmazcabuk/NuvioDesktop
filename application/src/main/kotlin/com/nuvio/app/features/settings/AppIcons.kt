@@ -8,5 +8,3 @@ interface AppIcons {
     fun currentIconName(): String?
     suspend fun activateIcon(name: String?): Boolean
 }
-
-val AppIconPlatform: AppIcons get() = com.nuvio.app.adapters.icons

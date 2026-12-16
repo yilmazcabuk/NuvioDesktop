@@ -1,5 +1,7 @@
 package com.nuvio.app.features.servers
 
+import com.nuvio.app.WindowsAdapters
+
 import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.details.MetaVideo
 import com.nuvio.app.features.home.MetaPreview
@@ -181,13 +183,13 @@ internal class FakeServerProvider(
     }
 }
 
-internal fun installFakeServer(
+internal fun WindowsAdapters.installFakeServer(
     provider: FakeServerProvider = FakeServerProvider(),
     connectionId: String = "cfake",
     libraries: List<ServerLibrary> = listOf(provider.movies, provider.shows),
 ): ServerConnection {
-    ServerProviders.registered.removeAll { it.id == provider.id }
-    ServerProviders.registered += provider
+    graph.serverProviders.registered.removeAll { it.id == provider.id }
+    graph.serverProviders.registered += provider
     val connection = ServerConnection(
         id = connectionId,
         providerId = provider.id,
@@ -199,11 +201,11 @@ internal fun installFakeServer(
         credentialRef = "k$connectionId",
         libraries = libraries,
     )
-    ServerRepository.store(connection, token = "token")
+    graph.serverRepository.store(connection, token = "token")
     return connection
 }
 
-internal fun removeFakeServer(connectionId: String = "cfake") {
-    ServerRepository.remove(connectionId)
-    ServerProviders.registered.removeAll { it.id == "fake" }
+internal fun WindowsAdapters.removeFakeServer(connectionId: String = "cfake") {
+    graph.serverRepository.remove(connectionId)
+    graph.serverProviders.registered.removeAll { it.id == "fake" }
 }

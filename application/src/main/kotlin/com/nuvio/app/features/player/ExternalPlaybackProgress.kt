@@ -1,16 +1,16 @@
 package com.nuvio.app.features.player
 
-import com.nuvio.app.features.addons.AddonEventDispatcher
+import com.nuvio.app.features.addons.AddonEventDispatcherWorkflow
 import com.nuvio.app.features.addons.AddonPlayerAction
 import com.nuvio.app.features.addons.AddonPlayerEventTarget
-import com.nuvio.app.features.profiles.ProfileRepository
+import com.nuvio.app.features.profiles.ProfileRepositoryWorkflow
 import com.nuvio.app.features.tracking.TrackingScrobbleAction
-import com.nuvio.app.features.tracking.TrackingScrobbleCoordinator
+import com.nuvio.app.features.tracking.TrackingScrobbleCoordinatorWorkflow
 import com.nuvio.app.features.tracking.TrackingScrobbleEvent
 import com.nuvio.app.features.tracking.buildTrackingMediaReference
 import com.nuvio.app.features.watching.domain.isShortPlaceholderDuration
 import com.nuvio.app.features.watchprogress.WatchProgressPlaybackSession
-import com.nuvio.app.features.watchprogress.WatchProgressRepository
+import com.nuvio.app.features.watchprogress.WatchProgressRepositoryWorkflow
 
 fun PlayerLaunch.externalPlaybackSession(): WatchProgressPlaybackSession = WatchProgressPlaybackSession(
     profileId = profileId,
@@ -35,6 +35,10 @@ fun PlayerLaunch.externalPlaybackSession(): WatchProgressPlaybackSession = Watch
 )
 
 suspend fun recordExternalPlaybackProgress(
+    addonEventDispatcher: AddonEventDispatcherWorkflow,
+    profileRepository: ProfileRepositoryWorkflow,
+    trackingScrobbleCoordinator: TrackingScrobbleCoordinatorWorkflow,
+    watchProgressRepository: WatchProgressRepositoryWorkflow,
     result: ExternalPlaybackResult,
     fallbackSession: WatchProgressPlaybackSession?,
 ) {
@@ -44,7 +48,7 @@ suspend fun recordExternalPlaybackProgress(
     if (result.positionMs <= 0L && result.endedByUser) return
     val durationMs = result.durationMs
     if (durationMs != null && isShortPlaceholderDuration(durationMs)) return
-    WatchProgressRepository.upsertPlaybackProgress(
+    watchProgressRepository.upsertPlaybackProgress(
         session = session,
         snapshot = PlayerPlaybackSnapshot(
             isLoading = false,
@@ -56,6 +60,9 @@ suspend fun recordExternalPlaybackProgress(
     )
     if (durationMs != null && durationMs > 0L) {
         sendExternalPlaybackEvent(
+            addonEventDispatcher,
+            profileRepository,
+            trackingScrobbleCoordinator,
             session = session,
             action = TrackingScrobbleAction.STOP,
             positionMs = if (result.endedByUser) result.positionMs else durationMs,
@@ -65,15 +72,18 @@ suspend fun recordExternalPlaybackProgress(
 }
 
 suspend fun sendExternalPlaybackEvent(
+    addonEventDispatcher: AddonEventDispatcherWorkflow,
+    profileRepository: ProfileRepositoryWorkflow,
+    trackingScrobbleCoordinator: TrackingScrobbleCoordinatorWorkflow,
     session: WatchProgressPlaybackSession,
     action: TrackingScrobbleAction,
     positionMs: Long,
     durationMs: Long,
     seek: Boolean = false,
 ) {
-    if (session.profileId != ProfileRepository.activeProfileId || durationMs <= 0L) return
+    if (session.profileId != profileRepository.activeProfileId || durationMs <= 0L) return
     if (!seek) {
-        AddonEventDispatcher.player(
+        addonEventDispatcher.player(
             target = AddonPlayerEventTarget(type = session.contentType, videoId = session.videoId),
             action = when (action) {
                 TrackingScrobbleAction.START -> AddonPlayerAction.START
@@ -99,8 +109,8 @@ suspend fun sendExternalPlaybackEvent(
         progressPercent = (positionMs.toDouble() / durationMs * 100).coerceIn(0.0, 100.0),
     )
     if (seek) {
-        TrackingScrobbleCoordinator.scrobbleSeek(session.profileId, action, event)
+        trackingScrobbleCoordinator.scrobbleSeek(session.profileId, action, event)
     } else {
-        TrackingScrobbleCoordinator.scrobble(session.profileId, action, event)
+        trackingScrobbleCoordinator.scrobble(session.profileId, action, event)
     }
 }

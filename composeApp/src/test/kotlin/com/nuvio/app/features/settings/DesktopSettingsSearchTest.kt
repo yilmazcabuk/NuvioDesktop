@@ -1,10 +1,12 @@
 package com.nuvio.app.features.settings
 
+import com.nuvio.app.setWindowContent
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertTextContains
@@ -15,29 +17,32 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.dp
-import com.nuvio.app.controller.controllerInputEnabled
+import com.nuvio.app.TestRemoteServices
+import com.nuvio.app.WindowsAdapters
 import com.nuvio.app.core.storage.DesktopStorage
 import com.nuvio.app.core.ui.DesktopEscapeShortcut
 import com.nuvio.app.core.ui.NuvioTheme
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.settings_advanced_controller_input
 import nuvio.composeapp.generated.resources.settings_playback_decoder_priority
 import org.jetbrains.compose.resources.stringResource
 import org.junit.Rule
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertNotNull
-import kotlin.test.assertNull
 
 class DesktopSettingsSearchTest {
+    private val testApp by lazy { WindowsAdapters(::TestRemoteServices) }
+
     @get:Rule
     val compose = createComposeRule()
 
     @Test
     fun searchFindsTheControllerSwitchAndSavesChanges() {
-        val original = controllerInputEnabled
+        val original = testApp.graph.controllerInput.enabled
         lateinit var title: String
-        compose.setContent {
+        compose.setWindowContent(testApp) {
             NuvioTheme {
                 title = stringResource(Res.string.settings_advanced_controller_input)
                 SettingsScreen()
@@ -49,11 +54,11 @@ class DesktopSettingsSearchTest {
             row.performClick()
             row.performScrollTo().performClick()
             compose.runOnIdle {
-                assertEquals(!original, controllerInputEnabled)
+                assertEquals(!original, testApp.graph.controllerInput.enabled)
                 assertEquals(!original, DesktopStorage.store("nuvio_controller_input").getBoolean("enabled"))
             }
         } finally {
-            controllerInputEnabled = original
+            testApp.graph.controllerInput.enabled = original
         }
     }
 
@@ -61,7 +66,7 @@ class DesktopSettingsSearchTest {
     fun searchSurvivesResizeAndBackReturnsToResultsBeforeClearingThem() {
         var width by mutableStateOf(650.dp)
         lateinit var query: String
-        compose.setContent {
+        compose.setWindowContent(testApp) {
             NuvioTheme {
                 query = stringResource(Res.string.settings_playback_decoder_priority)
                 Box(Modifier.width(width)) {

@@ -224,5 +224,3 @@ fun normalizeLanguage(value: String?): String {
     val trimmed = value?.trim()?.replace('_', '-') ?: return ""
     return trimmed.takeIf { it.isNotBlank() } ?: ""
 }
-
-val TmdbSettingsRepository: TmdbSettingsRepositoryWorkflow get() = com.nuvio.app.workflows.tmdbSettingsRepository

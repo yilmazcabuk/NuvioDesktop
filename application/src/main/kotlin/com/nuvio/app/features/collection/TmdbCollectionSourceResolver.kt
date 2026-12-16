@@ -2,7 +2,6 @@ package com.nuvio.app.features.collection
 
 import co.touchlab.kermit.Logger
 import com.nuvio.app.features.addons.AddonHttp
-import com.nuvio.app.features.addons.httpGetText
 import com.nuvio.app.features.catalog.CatalogPage
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.home.PosterShape
@@ -714,5 +713,3 @@ private data class TmdbCollectionPart(
     @SerialName("vote_count") val voteCount: Int? = null,
     val popularity: Double? = null,
 )
-
-val TmdbCollectionSourceResolver: TmdbCollectionSourceResolverWorkflow get() = com.nuvio.app.workflows.tmdbCollectionSourceResolver

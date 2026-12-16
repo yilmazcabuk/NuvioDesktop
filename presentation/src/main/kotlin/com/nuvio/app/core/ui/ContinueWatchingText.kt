@@ -9,9 +9,10 @@ import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun localizedContinueWatchingSubtitle(item: ContinueWatchingItem, compact: Boolean = false): String {
+    val screenGraph = com.nuvio.app.LocalGraph.current
     val seasonNumber = item.seasonNumber
     val episodeNumber = item.episodeNumber
-    val episodeTitle = localizedEpisodeTitle(item.episodeTitle, item.episodeNumber)
+    val episodeTitle = localizedEpisodeTitle(screenGraph.ports.messages, item.episodeTitle, item.episodeNumber)
 
     val base = when {
         seasonNumber != null && episodeNumber != null ->

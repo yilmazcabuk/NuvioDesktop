@@ -1,6 +1,5 @@
 package com.nuvio.app.core.auth
 
-import com.nuvio.app.adapters
 import kotlinx.coroutines.flow.StateFlow
 
 interface AccountSession {
@@ -17,5 +16,3 @@ interface AccountSession {
     suspend fun deleteAccount(): Result<Unit>
     fun clearError()
 }
-
-val AuthRepository: AccountSession get() = adapters.session

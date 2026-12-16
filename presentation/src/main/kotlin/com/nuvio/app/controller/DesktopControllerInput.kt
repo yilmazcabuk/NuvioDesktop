@@ -15,23 +15,27 @@ import com.sun.jna.ptr.IntByReference
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.abs
 
-internal object DesktopControllerInput {
+internal class DesktopControllerInput(
+    private val controllerInput: ControllerInputSettings,
+) {
     private val log = Logger.withTag("ControllerInput")
 
-    private const val POLL_INTERVAL_MS = 8L
-    private const val FOREGROUND_CHECK_INTERVAL_MS = 100L
-    private const val RESCAN_INTERVAL_MS = 1_000L
-    private const val REPEAT_FIRST_DELAY_MS = 320L
-    private const val REPEAT_INTERVAL_MS = 105L
+    private val POLL_INTERVAL_MS = 8L
+    private val FOREGROUND_CHECK_INTERVAL_MS = 100L
+    private val RESCAN_INTERVAL_MS = 1_000L
+    private companion object {
+        const val REPEAT_FIRST_DELAY_MS = 320L
+        const val REPEAT_INTERVAL_MS = 105L
+    }
 
     /**
      * Left stick -> focus direction. Two thresholds give the stick hysteresis: a direction starts
      * once the axis crosses [STICK_ENTER_DEADZONE] and only stops below [STICK_EXIT_DEADZONE], so a
      * stick resting near the threshold cannot chatter between two items.
      */
-    private const val STICK_ENTER_DEADZONE = 0.50f
-    private const val STICK_EXIT_DEADZONE = 0.32f
-    private const val ANALOG_SCROLL_DEADZONE = 0.28f
+    private val STICK_ENTER_DEADZONE = 0.50f
+    private val STICK_EXIT_DEADZONE = 0.32f
+    private val ANALOG_SCROLL_DEADZONE = 0.28f
 
     private val started = AtomicBoolean(false)
 
@@ -188,11 +192,11 @@ internal object DesktopControllerInput {
      * Keeps a pad from driving the app while another application is in front, where a game would
      * otherwise also pause, seek or close the player.
      */
-    internal class ForegroundGate {
+    internal class ForegroundGate(private val controllerInput: ControllerInputSettings) {
         private var inForeground = true
 
         fun pauseIfDisabled(pads: Collection<PadState>, analog: AnalogScrollState): Boolean {
-            if (controllerInputEnabled) return false
+            if (controllerInput.enabled) return false
             onBackground(pads, analog)
             if (ControllerManager.isControllerActive.value) ControllerManager.forceDeactivateController()
             return true
@@ -338,23 +342,23 @@ internal object DesktopControllerInput {
         return !runCatching { library.IsIconic(window) }.getOrDefault(false)
     }
 
-    private const val ERROR_DEVICE_NOT_CONNECTED = 1167
-    private const val USER_INDEXES = 4
+    private val ERROR_DEVICE_NOT_CONNECTED = 1167
+    private val USER_INDEXES = 4
 
-    private const val DPAD_UP = 0x0001
-    private const val DPAD_DOWN = 0x0002
-    private const val DPAD_LEFT = 0x0004
-    private const val DPAD_RIGHT = 0x0008
-    private const val BUTTON_START = 0x0010
-    private const val BUTTON_BACK = 0x0020
-    private const val BUTTON_LEFT_THUMB = 0x0040
-    private const val BUTTON_RIGHT_THUMB = 0x0080
-    private const val BUTTON_LB = 0x0100
-    private const val BUTTON_RB = 0x0200
-    private const val BUTTON_A = 0x1000
-    private const val BUTTON_B = 0x2000
-    private const val BUTTON_X = 0x4000
-    private const val BUTTON_Y = 0x8000
+    private val DPAD_UP = 0x0001
+    private val DPAD_DOWN = 0x0002
+    private val DPAD_LEFT = 0x0004
+    private val DPAD_RIGHT = 0x0008
+    private val BUTTON_START = 0x0010
+    private val BUTTON_BACK = 0x0020
+    private val BUTTON_LEFT_THUMB = 0x0040
+    private val BUTTON_RIGHT_THUMB = 0x0080
+    private val BUTTON_LB = 0x0100
+    private val BUTTON_RB = 0x0200
+    private val BUTTON_A = 0x1000
+    private val BUTTON_B = 0x2000
+    private val BUTTON_X = 0x4000
+    private val BUTTON_Y = 0x8000
 
     private fun loadXInput(): XInputLibrary? {
         for (name in listOf("xinput1_4", "xinput1_3", "xinput9_1_0")) {
@@ -374,7 +378,7 @@ internal object DesktopControllerInput {
         val input = PadState()
         val pads = listOf(input)
         val analog = AnalogScrollState()
-        val gate = ForegroundGate()
+        val gate = ForegroundGate(controllerInput)
         var connectedIndex = -1
         var rescanAt = 0L
 

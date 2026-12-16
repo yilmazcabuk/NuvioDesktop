@@ -1,5 +1,7 @@
 package com.nuvio.app.core.ui
 
+import com.nuvio.app.setWindowContent
+
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -21,7 +23,7 @@ class DesktopBackHandlerTest {
         var sheet by mutableStateOf(true)
         var page by mutableStateOf(true)
         val actions = mutableListOf<String>()
-        compose.setContent {
+        compose.setWindowContent() {
             RegisterControllerHandler(onBack = { actions.add("home") })
             PlatformEscapeShortcut { actions.add("home") }
             PlatformBackHandler(page) {

@@ -2,24 +2,12 @@ package com.nuvio.app.features.player
 
 import com.nuvio.app.core.ui.NuvioToastController
 import com.nuvio.app.features.debrid.DirectDebridPlayableResult
-import com.nuvio.app.features.debrid.DirectDebridPlaybackResolver
 import com.nuvio.app.features.debrid.toastMessage
-import com.nuvio.app.features.details.MetaDetailsRepository
 import com.nuvio.app.features.details.MetaVideo
 import com.nuvio.app.features.downloads.DownloadItem
-import com.nuvio.app.features.downloads.DownloadSubtitles
-import com.nuvio.app.features.downloads.DownloadsRepository
-import com.nuvio.app.features.p2p.P2pSettingsRepository
-import com.nuvio.app.features.p2p.P2pStreamingEngine
-import com.nuvio.app.features.servers.ServerPlayback
 import com.nuvio.app.features.servers.serverPlaybackMessage
-import com.nuvio.app.features.streams.StreamBehaviorHints
 import com.nuvio.app.features.streams.StreamItem
-import com.nuvio.app.features.streams.StreamLinkCacheRepository
-import com.nuvio.app.features.streams.YouTubeStreamResolver
-import com.nuvio.app.features.usenet.UsenetPlayback
 import com.nuvio.app.features.watchprogress.WatchProgressEntry
-import com.nuvio.app.features.watchprogress.WatchProgressRepository
 import com.nuvio.app.features.watchprogress.buildPlaybackVideoId
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -34,9 +22,9 @@ internal fun PlayerScreenRuntime.resolveDebridForPlayer(
     onResolved: (StreamItem) -> Unit,
     onStale: () -> Unit,
 ): Boolean {
-    if (!DirectDebridPlaybackResolver.shouldResolveToPlayableStream(stream)) return false
+    if (!services.directDebridPlaybackResolver.shouldResolveToPlayableStream(stream)) return false
     scope.launch {
-        val resolved = DirectDebridPlaybackResolver.resolveToPlayableStream(
+        val resolved = services.directDebridPlaybackResolver.resolveToPlayableStream(
             stream = stream,
             season = season,
             episode = episode,
@@ -44,7 +32,7 @@ internal fun PlayerScreenRuntime.resolveDebridForPlayer(
         when (resolved) {
             is DirectDebridPlayableResult.Success -> onResolved(resolved.stream)
             else -> {
-                resolved.toastMessage()?.let { NuvioToastController.show(it) }
+                resolved.toastMessage(services.messages)?.let { NuvioToastController.show(it) }
                 if (resolved == DirectDebridPlayableResult.Stale) {
                     onStale()
                 }
@@ -60,10 +48,10 @@ internal fun PlayerScreenRuntime.prepareServerForPlayer(
 ): Boolean {
     if (!stream.needsServerPreparation) return false
     scope.launch {
-        runCatching { ServerPlayback.prepare(stream) }
+        runCatching { services.serverPlayback.prepare(stream) }
             .onFailure { if (it is CancellationException) throw it }
             .onSuccess { onPrepared(it) }
-            .onFailure { NuvioToastController.show(it.serverPlaybackMessage()) }
+            .onFailure { NuvioToastController.show(it.serverPlaybackMessage(services.messages)) }
     }
     return true
 }
@@ -82,14 +70,14 @@ internal fun PlayerScreenRuntime.prepareUsenetForPlayer(
     if (!stream.needsUsenetPreparation) return false
     scope.launch {
         val prepared = try {
-            val session = UsenetPlayback.fallbackSession(stream, shown)
-            UsenetPlayback.prepareWithFallback(session, stream, season, episode) { message ->
+            val session = services.usenetPlayback.fallbackSession(stream, shown)
+            services.usenetPlayback.prepareWithFallback(session, stream, season, episode) { message ->
                 NuvioToastController.show(message)
             }.also { usenetFallbackSession = session }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
-            NuvioToastController.show(UsenetPlayback.failureMessage(error))
+            NuvioToastController.show(services.usenetPlayback.failureMessage(error))
             return@launch
         }
         onPrepared(prepared)
@@ -103,7 +91,7 @@ internal fun PlayerScreenRuntime.resolveYouTubeForPlayer(
 ): Boolean {
     if (stream.youTubeIdToResolve == null) return false
     scope.launch {
-        val resolved = YouTubeStreamResolver.Default.resolve(stream)
+        val resolved = services.youtubeResolver.resolve(stream)
         if (resolved == null) {
             NuvioToastController.show(getString(Res.string.youtube_resolution_failed))
             return@launch
@@ -128,7 +116,7 @@ internal fun PlayerScreenRuntime.openExternalSourceUrl(stream: StreamItem): Bool
     showEpisodesPanel = false
     showChaptersPanel = false
     controlsVisible = true
-    PlayerStreamsRepository.pauseSearchForPlayback()
+    services.playerStreamsRepository.pauseSearchForPlayback()
     return true
 }
 
@@ -189,7 +177,7 @@ internal fun StreamItem.playerSourceIdentityKey(): String? {
 
 internal fun PlayerScreenRuntime.stopActiveP2pStream() {
     if (activeTorrentInfoHash != null || p2pResolvedSourceUrl != null) {
-        P2pStreamingEngine.stopStream()
+        services.streamingEngine.stopStream()
     }
     activeTorrentInfoHash = null
     activeTorrentFileIdx = null
@@ -216,14 +204,14 @@ internal fun PlayerScreenRuntime.saveP2pStreamForReuse(
 ) {
     if (!playerSettingsUiState.streamReuseLastLinkEnabled || videoId == null) return
     val infoHash = stream.p2pInfoHash ?: return
-    val cacheKey = StreamLinkCacheRepository.contentKey(
+    val cacheKey = services.streamLinkCacheRepository.contentKey(
         type = contentType ?: parentMetaType,
         videoId = videoId,
         parentMetaId = parentMetaId,
         season = season,
         episode = episode,
     )
-    StreamLinkCacheRepository.save(
+    services.streamLinkCacheRepository.save(
         contentKey = cacheKey,
         url = "",
         streamName = stream.streamLabel,
@@ -245,8 +233,8 @@ internal fun PlayerScreenRuntime.saveP2pStreamForReuse(
 
 internal fun PlayerScreenRuntime.switchToP2pSourceStream(stream: StreamItem) {
     val infoHash = stream.p2pInfoHash ?: return
-    if (!P2pSettingsRepository.isVisible) return
-    if (!P2pSettingsRepository.uiState.value.p2pEnabled) {
+    if (!services.p2pSettingsRepository.isVisible) return
+    if (!services.p2pSettingsRepository.uiState.value.p2pEnabled) {
         pendingP2pSwitch = PendingPlayerP2pSwitch(stream = stream, episode = null, isAutoPlay = false)
         return
     }
@@ -254,7 +242,7 @@ internal fun PlayerScreenRuntime.switchToP2pSourceStream(stream: StreamItem) {
     flushWatchProgress()
     stopActiveP2pStream()
     // A newer engine session has already replaced it; otherwise the source it played is left.
-    UsenetPlayback.release(activeSourceUrl)
+    services.usenetPlayback.release(activeSourceUrl)
     saveP2pStreamForReuse(
         stream = stream,
         videoId = activeVideoId,
@@ -286,7 +274,7 @@ internal fun PlayerScreenRuntime.switchToP2pSourceStream(stream: StreamItem) {
     activeInitialProgressFraction = null
     showSourcesPanel = false
     controlsVisible = true
-    PlayerStreamsRepository.pauseSearchForPlayback()
+    services.playerStreamsRepository.pauseSearchForPlayback()
 }
 
 internal fun PlayerScreenRuntime.switchToP2pEpisodeStream(
@@ -295,8 +283,8 @@ internal fun PlayerScreenRuntime.switchToP2pEpisodeStream(
     isAutoPlay: Boolean = false,
 ) {
     val infoHash = stream.p2pInfoHash ?: return
-    if (!P2pSettingsRepository.isVisible) return
-    if (!P2pSettingsRepository.uiState.value.p2pEnabled) {
+    if (!services.p2pSettingsRepository.isVisible) return
+    if (!services.p2pSettingsRepository.uiState.value.p2pEnabled) {
         pendingP2pSwitch = PendingPlayerP2pSwitch(stream = stream, episode = episode, isAutoPlay = isAutoPlay)
         return
     }
@@ -305,7 +293,7 @@ internal fun PlayerScreenRuntime.switchToP2pEpisodeStream(
     flushWatchProgress()
     stopActiveP2pStream()
     // A newer engine session has already replaced it; otherwise the source it played is left.
-    UsenetPlayback.release(activeSourceUrl)
+    services.usenetPlayback.release(activeSourceUrl)
     val epVideoId = episode.id
     val resume = resolveEpisodeResume(epVideoId, episode)
     saveP2pStreamForReuse(
@@ -335,7 +323,7 @@ internal fun PlayerScreenRuntime.switchToSource(
     saveForReuse: Boolean = true,
 ) {
     // An engine link ends with its session, so it is never kept for reuse.
-    val shownSources = PlayerStreamsRepository.sourceState.value.allStreams
+    val shownSources = services.playerStreamsRepository.sourceState.value.allStreams
     if (prepareUsenetForPlayer(stream, activeSeasonNumber, activeEpisodeNumber, shownSources) { switchToSource(it, saveForReuse = false) }) return
     if (prepareServerForPlayer(stream) { switchToSource(it) }) return
     // The resolved URL expires after a few hours, so it isn't kept for reuse.
@@ -349,7 +337,7 @@ internal fun PlayerScreenRuntime.switchToSource(
             onStale = {
                 val vid = activeVideoId
                 if (vid != null) {
-                    PlayerStreamsRepository.loadSources(
+                    services.playerStreamsRepository.loadSources(
                         type = contentType ?: parentMetaType,
                         parentMetaId = parentMetaId,
                         videoId = vid,
@@ -376,7 +364,7 @@ internal fun PlayerScreenRuntime.switchToSource(
     flushWatchProgress()
     stopActiveP2pStream()
     // A newer engine session has already replaced it; otherwise the source it played is left.
-    UsenetPlayback.release(activeSourceUrl)
+    services.usenetPlayback.release(activeSourceUrl)
     val currentVideoId = activeVideoId
     if (saveForReuse && playerSettingsUiState.streamReuseLastLinkEnabled && currentVideoId != null) {
         saveDirectStreamForReuse(stream, url, currentVideoId, activeSeasonNumber, activeEpisodeNumber)
@@ -403,7 +391,7 @@ internal fun PlayerScreenRuntime.switchToSource(
     activeInitialProgressFraction = null
     showSourcesPanel = false
     controlsVisible = true
-    PlayerStreamsRepository.pauseSearchForPlayback()
+    services.playerStreamsRepository.pauseSearchForPlayback()
 }
 
 /**
@@ -419,7 +407,7 @@ internal fun PlayerScreenRuntime.switchToEpisodeStream(
     autoSelection: PlayerSourceFallbackTried? = null,
 ) {
     if (
-        prepareUsenetForPlayer(stream, episode.season, episode.episode, PlayerStreamsRepository.episodeStreamsState.value.allStreams) { prepared ->
+        prepareUsenetForPlayer(stream, episode.season, episode.episode, services.playerStreamsRepository.episodeStreamsState.value.allStreams) { prepared ->
             switchToEpisodeStream(prepared, episode, saveForReuse = false, isAutoPlay = isAutoPlay, autoSelection = autoSelection)
         }
     ) return
@@ -454,7 +442,7 @@ internal fun PlayerScreenRuntime.switchToEpisodeStream(
                 switchToEpisodeStream(resolvedStream, episode, isAutoPlay = isAutoPlay, autoSelection = autoSelection)
             },
             onStale = {
-                PlayerStreamsRepository.loadEpisodeStreams(
+                services.playerStreamsRepository.loadEpisodeStreams(
                     type = contentType ?: parentMetaType,
                     parentMetaId = parentMetaId,
                     videoId = episode.id,
@@ -476,7 +464,7 @@ internal fun PlayerScreenRuntime.switchToEpisodeStream(
     flushWatchProgress()
     stopActiveP2pStream()
     // A newer engine session has already replaced it; otherwise the source it played is left.
-    UsenetPlayback.release(activeSourceUrl)
+    services.usenetPlayback.release(activeSourceUrl)
     val epVideoId = episode.id
     val resume = serverResumeMs?.let { EpisodeResume(positionMs = it, fraction = null) } ?: resolveEpisodeResume(epVideoId, episode)
     if (saveForReuse && playerSettingsUiState.streamReuseLastLinkEnabled) {
@@ -498,13 +486,13 @@ internal fun PlayerScreenRuntime.switchToDownloadedEpisode(
     episode: MetaVideo,
     isAutoPlay: Boolean = false,
 ) {
-    val localFileUri = DownloadsRepository.playableLocalFileUri(downloadItem) ?: return
+    val localFileUri = services.downloadsRepository.playableLocalFileUri(downloadItem) ?: return
     countEpisodeSwitch(isAutoPlay)
     resetEpisodePanelAndNextEpisodeState()
     flushWatchProgress()
     stopActiveP2pStream()
     // A newer engine session has already replaced it; otherwise the source it played is left.
-    UsenetPlayback.release(activeSourceUrl)
+    services.usenetPlayback.release(activeSourceUrl)
 
     val fallbackVideoId = buildPlaybackVideoId(
         parentMetaId = parentMetaId,
@@ -513,7 +501,7 @@ internal fun PlayerScreenRuntime.switchToDownloadedEpisode(
         fallbackVideoId = episode.id,
     )
     val resolvedVideoId = episode.id.takeIf { it.isNotBlank() } ?: fallbackVideoId
-    val epEntry = WatchProgressRepository.progressForVideo(
+    val epEntry = services.watchProgressRepository.progressForVideo(
         videoId = resolvedVideoId,
         parentMetaId = parentMetaId,
         seasonNumber = episode.season,
@@ -525,7 +513,7 @@ internal fun PlayerScreenRuntime.switchToDownloadedEpisode(
         ?.let { (it / 100f).coerceIn(0f, 1f) }
     val epResumePositionMs = epEntry?.playerResumePositionMs?.takeIf { it > 0L } ?: 0L
 
-    externalSubtitles = DownloadSubtitles.localSubtitles(localFileUri)
+    externalSubtitles = services.downloadSubtitles.localSubtitles(localFileUri)
     activeSourceUrl = localFileUri
     restartSourceFallback(activeSourceUrl, autoSelection = null)
     activeSourceAudioUrl = null
@@ -572,6 +560,15 @@ internal fun PlayerScreenRuntime.playNextEpisode(automatic: Boolean = false) {
     nextEpisodeAutoPlayAutomatic = automatic
 
     scope.launchPlayerNextEpisodeAutoPlay(
+        services.addonRepository,
+        services.debridSettingsRepository,
+        services.directDebridPlaybackResolver,
+        services.downloadsRepository,
+        services.networkStatusRepository,
+        services.playerStreamsRepository,
+        services.messages,
+        services.streamAutoPlaySelector,
+        services.usenetPlayback,
         previousJob = nextEpisodeAutoPlayJob,
         nextEpisodeInfo = nextEpisodeInfo,
         allEpisodes = playerMetaVideos,
@@ -616,7 +613,7 @@ internal fun PlayerScreenRuntime.playNextEpisode(automatic: Boolean = false) {
 
 internal fun PlayerScreenRuntime.openSourcesPanel() {
     val vid = activeVideoId ?: return
-    PlayerStreamsRepository.loadSources(
+    services.playerStreamsRepository.loadSources(
         type = contentType ?: parentMetaType,
         parentMetaId = parentMetaId,
         videoId = vid,
@@ -632,7 +629,7 @@ internal fun PlayerScreenRuntime.openSourcesPanel() {
 internal fun PlayerScreenRuntime.openEpisodesPanel() {
     if (playerMetaVideos.isEmpty()) {
         scope.launch {
-            playerMetaVideos = MetaDetailsRepository.fetch(parentMetaType, parentMetaId)?.videos ?: emptyList()
+            playerMetaVideos = services.metaDetailsRepository.fetch(parentMetaType, parentMetaId)?.videos ?: emptyList()
         }
     }
     showEpisodesPanel = true
@@ -651,7 +648,7 @@ private fun PlayerScreenRuntime.resetEpisodePanelAndNextEpisodeState() {
     episodeStreamsPanelState = EpisodeStreamsPanelState()
     cancelNextEpisodeAutoPlay()
     cancelStillWatchingPrompt()
-    PlayerStreamsRepository.clearEpisodeStreams()
+    services.playerStreamsRepository.clearEpisodeStreams()
 }
 
 private fun PlayerScreenRuntime.episodeProgress(epVideoId: String, episode: MetaVideo): WatchProgressEntry? {
@@ -661,7 +658,7 @@ private fun PlayerScreenRuntime.episodeProgress(epVideoId: String, episode: Meta
         episodeNumber = episode.episode,
         fallbackVideoId = epVideoId,
     )
-    return WatchProgressRepository.progressForVideo(
+    return services.watchProgressRepository.progressForVideo(
         videoId = epVideoId.takeIf { it.isNotBlank() } ?: epResumeVideoId,
         parentMetaId = parentMetaId,
         seasonNumber = episode.season,
@@ -670,7 +667,7 @@ private fun PlayerScreenRuntime.episodeProgress(epVideoId: String, episode: Meta
 }
 
 private suspend fun PlayerScreenRuntime.newerServerResumeMs(stream: StreamItem, episode: MetaVideo): Long? =
-    ServerPlayback.newerResumePositionMs(stream.playableDirectUrl, episodeProgress(episode.id, episode)?.lastUpdatedEpochMs)
+    services.serverPlayback.newerResumePositionMs(stream.playableDirectUrl, episodeProgress(episode.id, episode)?.lastUpdatedEpochMs)
 
 private fun PlayerScreenRuntime.resolveEpisodeResume(epVideoId: String, episode: MetaVideo): EpisodeResume {
     val epEntry = episodeProgress(epVideoId, episode)?.takeIf { !it.isCompleted }
@@ -715,15 +712,15 @@ internal fun PlayerScreenRuntime.saveDirectStreamForReuse(
     season: Int?,
     episode: Int?,
 ) {
-    if (stream.serverTarget != null || UsenetPlayback.isEngineUrl(url)) return
-    val cacheKey = StreamLinkCacheRepository.contentKey(
+    if (stream.serverTarget != null || services.usenetPlayback.isEngineUrl(url)) return
+    val cacheKey = services.streamLinkCacheRepository.contentKey(
         type = contentType ?: parentMetaType,
         videoId = videoId,
         parentMetaId = parentMetaId,
         season = season,
         episode = episode,
     )
-    StreamLinkCacheRepository.save(
+    services.streamLinkCacheRepository.save(
         contentKey = cacheKey,
         url = url,
         streamName = stream.streamLabel,

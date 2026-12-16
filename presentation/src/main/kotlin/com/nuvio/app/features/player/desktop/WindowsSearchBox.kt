@@ -31,6 +31,7 @@ import org.jetbrains.compose.resources.stringResource
 
 @Composable
 internal fun WindowsSearchBox(hwnd: Long, search: TitleBarSearch) {
+    val screenDesktop = com.nuvio.app.LocalDesktop.current
     val graph = com.nuvio.app.LocalGraph.current
     BoxWithConstraints(
         Modifier.fillMaxWidth().height(WindowsTitleBarHeight),
@@ -44,7 +45,7 @@ internal fun WindowsSearchBox(hwnd: Long, search: TitleBarSearch) {
             onDispose {
                 search.attached = false
                 search.focused = false
-                if (hwnd != 0L) NativePlayerBridge.setTitleBarSearchBounds(hwnd, 0, 0, 0, 0)
+                if (hwnd != 0L) screenDesktop.nativePlayerBridge.setTitleBarSearchBounds(hwnd, 0, 0, 0, 0)
             }
         }
         val focus = LocalFocusManager.current
@@ -70,7 +71,7 @@ internal fun WindowsSearchBox(hwnd: Long, search: TitleBarSearch) {
                 modifier = Modifier.width(width)
                     .onGloballyPositioned {
                         val rect = it.boundsInWindow()
-                        if (hwnd != 0L) NativePlayerBridge.setTitleBarSearchBounds(
+                        if (hwnd != 0L) screenDesktop.nativePlayerBridge.setTitleBarSearchBounds(
                             hwnd, rect.left.roundToInt(), rect.top.roundToInt(),
                             rect.right.roundToInt(), rect.bottom.roundToInt(),
                         )

@@ -1,14 +1,16 @@
 package com.nuvio.app.features.player
 
-import com.nuvio.app.core.storage.appStorage
+import com.nuvio.app.core.storage.Storage
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
 
-object WindowsSubtitleFontFiles : SubtitleFontFiles {
+class WindowsSubtitleFontFiles(
+    private val storage: Storage,
+) : SubtitleFontFiles {
     private fun file(name: String): Path {
         require(name == "fonts.json" || name.matches(Regex("custom-[a-f0-9-]{36}")))
-        return appStorage.rootDir.resolve("subtitle-fonts").resolve(name)
+        return storage.rootDir.resolve("subtitle-fonts").resolve(name)
     }
 
     override fun read(name: String): ByteArray? = file(name).takeIf {
@@ -27,7 +29,7 @@ object WindowsSubtitleFontFiles : SubtitleFontFiles {
         Files.deleteIfExists(file(name))
     }
 
-    private val activeDir: Path by lazy { appStorage.cacheDir.resolve("subtitle-font-active") }
+    private val activeDir: Path by lazy { storage.cacheDir.resolve("subtitle-font-active") }
 
     override fun mpvFontName(id: String): String = when (id) {
         "serif" -> "serif"

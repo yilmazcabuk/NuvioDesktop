@@ -2,10 +2,8 @@ package com.nuvio.app.features.plugins
 
 import co.touchlab.kermit.Logger
 import com.nuvio.app.core.sync.AccountSync
-import com.nuvio.app.core.sync.accountSync
 import com.nuvio.app.features.addons.AddonHttp
 import com.nuvio.app.features.addons.encodeUnsafeHttpUrlCharacters
-import com.nuvio.app.features.addons.httpGetText
 import com.nuvio.app.features.plugins.runtime.PluginExecutor
 import com.nuvio.app.features.profiles.NuvioProfile
 import com.nuvio.app.features.profiles.ProfilePreload
@@ -685,5 +683,3 @@ class PluginRepositoryWorkflow(
     private fun effectiveProfileId(profile: NuvioProfile?, profileId: Int): Int =
         if (profile != null && !profile.id.isBlank() && profile.usesPrimaryPlugins) 1 else profileId
 }
-
-val PluginRepository: PluginRepositoryWorkflow get() = com.nuvio.app.workflows.pluginRepository

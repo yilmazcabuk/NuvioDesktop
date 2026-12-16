@@ -1,7 +1,7 @@
 package com.nuvio.app.features.audiosync
 
 import co.touchlab.kermit.Logger
-import com.nuvio.app.core.storage.appStorage
+import com.nuvio.app.core.storage.Storage
 import com.nuvio.app.features.audiosync.asr.AsrModelFiles
 import java.io.File
 import java.io.IOException
@@ -11,7 +11,9 @@ import java.net.URL
 import java.security.MessageDigest
 import java.util.concurrent.atomic.AtomicBoolean
 
-object DesktopAsrModel {
+class DesktopAsrModel(
+    private val storage: Storage,
+) {
     class RecognizerFiles(
         val encoder: String,
         val decoder: String,
@@ -52,7 +54,7 @@ object DesktopAsrModel {
         )
     }
 
-    private fun baseDirectory(): File = appStorage.rootDir.resolve("audiosync/asr").toFile()
+    private fun baseDirectory(): File = storage.rootDir.resolve("audiosync/asr").toFile()
 
     private fun ortDirectory(): File = File(baseDirectory(), AsrModelFiles.ORT_VERSION)
 

@@ -8,7 +8,7 @@ import com.nuvio.app.features.collection.CollectionRepositoryWorkflow
 import com.nuvio.app.features.servers.ServerCatalogWorkflow
 import com.nuvio.app.features.servers.ServerRepositoryWorkflow
 import com.nuvio.app.text.MessageKey
-import com.nuvio.app.text.messageText
+import com.nuvio.app.text.Messages
 import java.util.Locale
 import kotlinx.atomicfu.atomic
 import kotlinx.coroutines.Dispatchers
@@ -100,6 +100,7 @@ private data class StoredHomeCatalogSettingsPayload(
 )
 
 class HomeCatalogSettingsRepositoryWorkflow(
+    private val messages: Messages,
     addonRepositoryRef: Lazy<AddonRepositoryWorkflow>,
     collectionRepositoryRef: Lazy<CollectionRepositoryWorkflow>,
     private val homeCatalogSettingsStorage: HomeCatalogSettingsStore,
@@ -199,8 +200,8 @@ class HomeCatalogSettingsRepositoryWorkflow(
         val collections = collectionRepository.collections.value
         val syncInput = CatalogSyncInput(addons, collections, Locale.getDefault().toLanguageTag(), serverRepository.uiState.value.revision)
         if (lastCatalogSync == syncInput) return
-        definitions = catalogDefinitions ?: buildHomeCatalogDefinitions(addons)
-        collectionDefinitions = buildCollectionDefinitions(collections)
+        definitions = catalogDefinitions ?: buildHomeCatalogDefinitions(messages, serverCatalog, addons)
+        collectionDefinitions = buildCollectionDefinitions(messages, collections)
         lastCatalogSync = syncInput
         lastCollectionSync = lastCollectionSync?.takeIf {
             it.first == collections && it.second == syncInput.locale
@@ -231,8 +232,8 @@ class HomeCatalogSettingsRepositoryWorkflow(
         ensureLoaded()
         val syncInput = collections to Locale.getDefault().toLanguageTag()
         if (lastCollectionSync == syncInput) return
-        if (definitions.isEmpty()) definitions = buildHomeCatalogDefinitions(addons)
-        collectionDefinitions = buildCollectionDefinitions(collections)
+        if (definitions.isEmpty()) definitions = buildHomeCatalogDefinitions(messages, serverCatalog, addons)
+        collectionDefinitions = buildCollectionDefinitions(messages, collections)
         lastCatalogSync = lastCatalogSync?.takeIf {
             it.collections == collections && it.locale == syncInput.second
         }
@@ -782,13 +783,13 @@ fun visibleCollectionsWithUniqueIds(collections: List<Collection>): List<Collect
         .filter { collection -> collection.folders.isNotEmpty() }
         .distinctBy(Collection::id)
 
-fun buildCollectionDefinitions(collections: List<Collection>): List<CollectionCatalogDefinition> =
+fun buildCollectionDefinitions(messages: Messages, collections: List<Collection>): List<CollectionCatalogDefinition> =
     visibleCollectionsWithUniqueIds(collections).map { collection ->
         CollectionCatalogDefinition(
             key = "collection_${collection.id}",
             collectionId = collection.id,
             title = collection.title,
-            subtitle = runBlocking { messageText(MessageKey.collections_folder_count, collection.folders.size) },
+            subtitle = runBlocking { messages.resolve(MessageKey.collections_folder_count, collection.folders.size) },
             isPinnedToTop = collection.pinToTop,
         )
     }
@@ -799,5 +800,3 @@ private data class CatalogSyncInput(
     val locale: String,
     val serverRevision: Int,
 )
-
-val HomeCatalogSettingsRepository: HomeCatalogSettingsRepositoryWorkflow get() = com.nuvio.app.workflows.homeCatalogSettingsRepository

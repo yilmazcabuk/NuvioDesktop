@@ -1,8 +1,8 @@
 package com.nuvio.app.features.catalog
 
 import com.nuvio.app.features.addons.AddonCatalog
+import com.nuvio.app.features.addons.AddonHttp
 import com.nuvio.app.features.addons.buildAddonResourceUrl
-import com.nuvio.app.features.addons.fetchAddonResponseText
 import com.nuvio.app.features.home.HomeCatalogParser
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.home.stableKey
@@ -33,6 +33,7 @@ private val inflightRequestScope = CoroutineScope(SupervisorJob() + Dispatchers.
 private val inflightRequests = mutableMapOf<CatalogFetchKey, CompletableDeferred<String>>()
 
 private suspend fun deduplicatedHttpGetText(
+    addonHttp: AddonHttp,
     url: String,
     forceRefresh: Boolean,
 ): String {
@@ -46,7 +47,7 @@ private suspend fun deduplicatedHttpGetText(
             inflightRequestScope.launch {
                 try {
                     created.complete(
-                        fetchAddonResponseText(
+                        addonHttp.fetchAddonResponseText(
                             url = url,
                             forceRefresh = forceRefresh,
                         ),
@@ -68,6 +69,7 @@ private suspend fun deduplicatedHttpGetText(
 }
 
 suspend fun fetchCatalogPage(
+    addonHttp: AddonHttp,
     manifestUrl: String,
     type: String,
     catalogId: String,
@@ -86,6 +88,7 @@ suspend fun fetchCatalogPage(
         skip = skip,
     )
     val payload = deduplicatedHttpGetText(
+        addonHttp,
         url = url,
         forceRefresh = forceRefresh,
     )

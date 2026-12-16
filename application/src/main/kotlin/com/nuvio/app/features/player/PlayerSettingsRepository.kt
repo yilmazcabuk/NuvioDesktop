@@ -1063,5 +1063,3 @@ class PlayerSettingsRepositoryWorkflow(
         }
     }
 }
-
-val PlayerSettingsRepository: PlayerSettingsRepositoryWorkflow get() = com.nuvio.app.workflows.playerSettingsRepository

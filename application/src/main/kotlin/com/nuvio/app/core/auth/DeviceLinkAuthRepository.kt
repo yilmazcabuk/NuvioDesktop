@@ -1,6 +1,5 @@
 package com.nuvio.app.core.auth
 
-import com.nuvio.app.adapters
 import kotlinx.coroutines.flow.StateFlow
 
 sealed interface DeviceLinkAuthState {
@@ -30,5 +29,3 @@ interface DeviceLinkSession {
     fun start()
     fun cancel()
 }
-
-val DeviceLinkAuthRepository: DeviceLinkSession get() = adapters.deviceLink

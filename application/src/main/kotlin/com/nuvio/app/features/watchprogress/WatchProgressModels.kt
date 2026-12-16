@@ -1,13 +1,14 @@
 package com.nuvio.app.features.watchprogress
 
-import com.nuvio.app.core.i18n.localizedSeasonEpisodeCode
 import com.nuvio.app.core.i18n.localizedEpisodeTitle
+import com.nuvio.app.core.i18n.localizedSeasonEpisodeCode
 import com.nuvio.app.features.cloud.CloudLibraryContentType
 import com.nuvio.app.features.cloud.cloudLibraryProviderPosterUrl
 import com.nuvio.app.features.details.MetaVideo
 import com.nuvio.app.features.tracking.TrackingAttributedItem
 import com.nuvio.app.features.tracking.WatchProgressSource
 import com.nuvio.app.features.watching.domain.WatchingContentRef
+import com.nuvio.app.text.Messages
 import kotlinx.serialization.Serializable
 
 const val WatchProgressCompletionPercentThreshold = 90f
@@ -262,7 +263,7 @@ fun nextUpDismissKey(
     episodeNumber: Int?,
 ): String = contentId.trim()
 
-fun WatchProgressEntry.toContinueWatchingItem(): ContinueWatchingItem {
+fun WatchProgressEntry.toContinueWatchingItem(messages: Messages): ContinueWatchingItem {
     val normalizedEntry = normalizedCompletion()
     val cloudPosterUrl = normalizedEntry.cloudLibraryPosterFallbackUrl().nonBlankOrNull()
     val resolvedPoster = normalizedEntry.poster.nonBlankOrNull() ?: cloudPosterUrl
@@ -278,6 +279,7 @@ fun WatchProgressEntry.toContinueWatchingItem(): ContinueWatchingItem {
         videoId = normalizedEntry.videoId,
         title = normalizedEntry.title,
         subtitle = buildContinueWatchingEpisodeSubtitle(
+            messages,
             seasonNumber = normalizedEntry.seasonNumber,
             episodeNumber = normalizedEntry.episodeNumber,
             episodeTitle = normalizedEntry.episodeTitle,
@@ -315,6 +317,7 @@ private fun WatchProgressEntry.cloudLibraryPosterFallbackUrl(): String? {
 }
 
 fun WatchProgressEntry.toUpNextContinueWatchingItem(
+    messages: Messages,
     nextEpisode: MetaVideo,
 ): ContinueWatchingItem {
     val alertState = calculateReleaseAlertState(
@@ -338,6 +341,7 @@ fun WatchProgressEntry.toUpNextContinueWatchingItem(
         ),
         title = title,
         subtitle = buildContinueWatchingEpisodeSubtitle(
+            messages,
             seasonNumber = nextEpisode.season,
             episodeNumber = nextEpisode.episode,
             episodeTitle = nextEpisode.title,
@@ -370,12 +374,13 @@ fun WatchProgressEntry.toUpNextContinueWatchingItem(
 private fun String?.nonBlankOrNull(): String? = this?.takeIf { it.isNotBlank() }
 
 fun buildContinueWatchingEpisodeSubtitle(
+    messages: Messages,
     seasonNumber: Int?,
     episodeNumber: Int?,
     episodeTitle: String?,
 ): String {
-    val episodeCode = localizedSeasonEpisodeCode(seasonNumber, episodeNumber)
-    val title = localizedEpisodeTitle(episodeTitle, episodeNumber)
+    val episodeCode = localizedSeasonEpisodeCode(messages, seasonNumber, episodeNumber)
+    val title = localizedEpisodeTitle(messages, episodeTitle, episodeNumber)
     return listOfNotNull(episodeCode, title).joinToString(" • ")
 }
 

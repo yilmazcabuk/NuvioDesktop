@@ -37,7 +37,6 @@ class ThemeSettingsRepositoryWorkflow(
     private val _amoledEnabled = MutableStateFlow(false)
     val amoledEnabled: StateFlow<Boolean> = _amoledEnabled.asStateFlow()
 
-
     private val _desktopNavigationLayout = MutableStateFlow(DesktopNavigationLayout.Default)
     val desktopNavigationLayout: StateFlow<DesktopNavigationLayout> = _desktopNavigationLayout.asStateFlow()
 
@@ -175,5 +174,3 @@ class ThemeSettingsRepositoryWorkflow(
         _selectedTheme.value = effective
     }
 }
-
-val ThemeSettingsRepository: ThemeSettingsRepositoryWorkflow get() = com.nuvio.app.workflows.themeSettingsRepository

@@ -1,7 +1,7 @@
 package com.nuvio.app.features.party
 
-import com.nuvio.app.workflows
-
+import com.nuvio.app.TestRemoteServices
+import com.nuvio.app.WindowsAdapters
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -11,6 +11,8 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.TestTimeSource
 
 class PartySyncTest {
+    private val testApp by lazy { WindowsAdapters(::TestRemoteServices) }
+
     private fun playback(
         seq: Long = 1,
         paused: Boolean = false,
@@ -273,13 +275,13 @@ class PartySyncTest {
     @Test
     fun behindPresenceSurvivesTheWire() {
         val presence = PartyPresence("b", PartyMemberStatus.Behind, "movie|tt1||", behindMs = 15_000)
-        val encoded = workflows.ports.remote.party.json.encodeToString(PartyPresence.serializer(), presence)
-        assertEquals(presence, workflows.ports.remote.party.json.decodeFromString(PartyPresence.serializer(), encoded))
+        val encoded = testApp.graph.ports.remote.party.json.encodeToString(PartyPresence.serializer(), presence)
+        assertEquals(presence, testApp.graph.ports.remote.party.json.decodeFromString(PartyPresence.serializer(), encoded))
     }
 
     @Test
     fun previewsReadTheServerReply() {
-        val preview = workflows.ports.remote.party.json.decodeFromString(
+        val preview = testApp.graph.ports.remote.party.json.decodeFromString(
             PartyPreview.serializer(),
             """{"host":{"id":"h","avatar_url":null,"avatar_color":"#48B461","display_name":"Aju"},""" +
                 """"media":{"type":"series","title":"Ted Lasso","season":1,"episode":6,"description":"Richmond plays Everton.",""" +
@@ -294,7 +296,7 @@ class PartySyncTest {
         assertFalse(preview.isFull)
         assertTrue(preview.copy(members = 3).isFull)
 
-        val missing = workflows.ports.remote.party.json.decodeFromString(PartyPreview.serializer(), """{"error":"party_not_found"}""")
+        val missing = testApp.graph.ports.remote.party.json.decodeFromString(PartyPreview.serializer(), """{"error":"party_not_found"}""")
         assertEquals(PartyError.NotFound, partyErrorOf(missing.error))
         assertEquals(null, missing.media)
     }

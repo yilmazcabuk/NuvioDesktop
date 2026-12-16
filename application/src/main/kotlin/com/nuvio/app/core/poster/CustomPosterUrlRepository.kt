@@ -77,5 +77,3 @@ class CustomPosterUrlRepositoryWorkflow(
         _enabledScreens.value = CustomPosterScreen.fromKeys(customPosterUrlStorage.loadEnabledScreens())
     }
 }
-
-val CustomPosterUrlRepository: CustomPosterUrlRepositoryWorkflow get() = com.nuvio.app.workflows.customPosterUrlRepository

@@ -4,6 +4,7 @@ import co.touchlab.kermit.Logger
 import com.nuvio.app.core.i18n.localizedMediaTypeLabel
 import com.nuvio.app.core.poster.CustomPosterUrlRepositoryWorkflow
 import com.nuvio.app.core.poster.withCustomPosterUrls
+import com.nuvio.app.features.addons.AddonHttp
 import com.nuvio.app.features.addons.AddonRepositoryWorkflow
 import com.nuvio.app.features.catalog.CATALOG_PAGE_SIZE
 import com.nuvio.app.features.catalog.CatalogPage
@@ -13,7 +14,6 @@ import com.nuvio.app.features.catalog.mergeCatalogItems
 import com.nuvio.app.features.catalog.nextCatalogPaginationState
 import com.nuvio.app.features.catalog.supportsPagination
 import com.nuvio.app.features.home.HomeCatalogSection
-import com.nuvio.app.features.home.HomeCatalogSettingsRepository
 import com.nuvio.app.features.home.HomeCatalogSettingsRepositoryWorkflow
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.home.filterReleasedItems
@@ -89,6 +89,7 @@ data class FolderDetailUiState(
 }
 
 class FolderDetailRepositoryWorkflow(
+    private val addonHttp: AddonHttp,
     addonRepositoryRef: Lazy<AddonRepositoryWorkflow>,
     collectionRepositoryRef: Lazy<CollectionRepositoryWorkflow>,
     customPosterUrlRepositoryRef: Lazy<CustomPosterUrlRepositoryWorkflow>,
@@ -208,7 +209,7 @@ class FolderDetailRepositoryWorkflow(
                     val resolvedCatalog = addons.findCollectionCatalog(catalogSource)
                     val addon = resolvedCatalog?.addon
                     val catalog = resolvedCatalog?.catalog
-                    val typeLabel = localizedMediaTypeLabel(catalogSource.type)
+                    val typeLabel = localizedMediaTypeLabel(messages, catalogSource.type)
                     add(
                         FolderTab(
                             label = folderCatalogTabLabel(
@@ -359,13 +360,14 @@ class FolderDetailRepositoryWorkflow(
                     )
 
                     else -> fetchCatalogPage(
+                        addonHttp,
                         manifestUrl = requireNotNull(currentTab.manifestUrl),
                         type = currentTab.type,
                         catalogId = currentTab.catalogId,
                         genre = currentTab.genre,
                         skip = requestedSkip.takeIf { it > 0 },
                     )
-                }.withUnreleasedFilter()
+                }.withUnreleasedFilter(homeCatalogSettingsRepository)
             }.onSuccess { page ->
                 val posterPattern = customPosterUrlRepository.let { repo ->
                     repo.ensureLoaded()
@@ -494,8 +496,8 @@ class FolderDetailRepositoryWorkflow(
 
 private fun Boolean?.orFalse(): Boolean = this == true
 
-private fun CatalogPage.withUnreleasedFilter(): CatalogPage {
-    if (!HomeCatalogSettingsRepository.snapshot().hideUnreleasedContent) return this
+private fun CatalogPage.withUnreleasedFilter(homeCatalogSettingsRepository: HomeCatalogSettingsRepositoryWorkflow): CatalogPage {
+    if (!homeCatalogSettingsRepository.snapshot().hideUnreleasedContent) return this
     val filteredItems = items.filterReleasedItems(CurrentDateProvider.todayIsoDate())
     return if (filteredItems.size == items.size) this else copy(items = filteredItems)
 }
@@ -537,5 +539,3 @@ fun folderCatalogTabLabel(
     val name = if (genre != null) "$catalogName · $genre" else catalogName
     return if (showCatalogType && typeLabel.isNotBlank()) withType(name, typeLabel) else name
 }
-
-val FolderDetailRepository: FolderDetailRepositoryWorkflow get() = com.nuvio.app.workflows.folderDetailRepository

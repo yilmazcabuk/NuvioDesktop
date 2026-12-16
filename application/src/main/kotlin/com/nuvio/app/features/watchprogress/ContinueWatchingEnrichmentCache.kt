@@ -232,5 +232,3 @@ class ContinueWatchingEnrichmentCacheWorkflow(
     internal fun legacyStorageKey(profileId: Int): String =
         profileScopedKey.of(storageKey, profileId)
 }
-
-val ContinueWatchingEnrichmentCache: ContinueWatchingEnrichmentCacheWorkflow get() = com.nuvio.app.workflows.continueWatchingEnrichmentCache

@@ -2,7 +2,6 @@ package com.nuvio.app.features.simkl
 
 import com.nuvio.app.core.storage.ProfileKeys
 import com.nuvio.app.core.storage.Storage
-import com.nuvio.app.core.storage.appStorage
 import java.security.MessageDigest
 import java.security.SecureRandom
 

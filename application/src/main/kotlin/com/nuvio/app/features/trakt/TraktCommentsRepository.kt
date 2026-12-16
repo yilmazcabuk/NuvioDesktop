@@ -2,12 +2,9 @@ package com.nuvio.app.features.trakt
 
 import co.touchlab.kermit.Logger
 import com.nuvio.app.features.addons.AddonHttp
-import com.nuvio.app.features.addons.httpGetTextWithHeaders
-import com.nuvio.app.features.addons.httpRequestRaw
 import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.text.MessageKey
 import com.nuvio.app.text.Messages
-import com.nuvio.app.text.messageText
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -110,7 +107,7 @@ class TraktCommentsRepositoryWorkflow(
         val itemCount = response.headers["X-Pagination-Item-Count"]?.toIntOrNull()
             ?: response.headers["x-pagination-item-count"]?.toIntOrNull()
             ?: dtos.size
-        val selected = filterDisplayableComments(dtos).map(::toReviewModel)
+        val selected = filterDisplayableComments(dtos).map({ toReviewModel(messages, it) })
 
         cacheMutex.withLock {
             val cached = cache[cacheKey]
@@ -232,11 +229,11 @@ private fun stripInlineSpoilerMarkup(comment: String?): String {
         .trim()
 }
 
-private fun toReviewModel(dto: TraktCommentDto): TraktCommentReview {
+private fun toReviewModel(messages: Messages, dto: TraktCommentDto): TraktCommentReview {
     val authorDisplayName = dto.user?.name
         ?.takeIf { it.isNotBlank() }
         ?: dto.user?.username?.takeIf { it.isNotBlank() }
-        ?: runBlocking { messageText(MessageKey.trakt_user_fallback) }
+        ?: runBlocking { messages.resolve(MessageKey.trakt_user_fallback) }
 
     return TraktCommentReview(
         id = dto.id,

@@ -4,11 +4,14 @@ import androidx.compose.runtime.IntState
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asComposeImageBitmap
-import com.nuvio.app.features.trailer.TrailerExtractionPlatform
+import com.nuvio.app.features.trailer.TrailerExtraction
 import com.sun.jna.Memory
 import com.sun.jna.Native
 import com.sun.jna.Pointer
 import com.sun.jna.ptr.PointerByReference
+import java.nio.ByteOrder
+import kotlin.concurrent.thread
+import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import org.jetbrains.skia.Bitmap
@@ -17,9 +20,6 @@ import org.jetbrains.skia.ColorInfo
 import org.jetbrains.skia.ColorSpace
 import org.jetbrains.skia.ColorType
 import org.jetbrains.skia.ImageInfo
-import java.nio.ByteOrder
-import kotlin.concurrent.thread
-import kotlin.math.roundToInt
 
 private const val MaxFrameWidth = 1920
 private const val MaxFrameHeight = 1080
@@ -36,6 +36,8 @@ private const val OpaqueAlphaMask = 0xFF000000.toInt()
  * blocks the UI thread and a late render can never touch a destroyed handle.
  */
 internal class NativeMpvSurfacePlayer(
+    private val trailerApi: Lazy<LibMpv?>,
+    private val trailerExtraction: TrailerExtraction,
     private val videoUrl: String,
     private val audioUrl: String?,
     private val startPositionMillis: Long,
@@ -89,7 +91,7 @@ internal class NativeMpvSurfacePlayer(
     }
 
     private fun run() {
-        val api = LibMpv.instance
+        val api = trailerApi.value
         if (api == null) {
             report("libmpv unavailable", onError)
             return
@@ -102,8 +104,8 @@ internal class NativeMpvSurfacePlayer(
             check(api.mpv_initialize(mpv), api, "mpv_initialize")
             renderContext = createRenderContext(api, mpv)
             check(api.mpv_command(mpv, loadCommand()), api, "loadfile")
-            TrailerExtractionPlatform.diagnostic(
-                "mpv surface open ${TrailerExtractionPlatform.describeUrl(videoUrl)} " +
+            trailerExtraction.diagnostic(
+                "mpv surface open ${trailerExtraction.describeUrl(videoUrl)} " +
                     "separateAudio=${!audioUrl.isNullOrBlank()} startMs=$startPositionMillis",
             )
             playbackLoop(api, mpv, renderContext)
@@ -137,7 +139,7 @@ internal class NativeMpvSurfacePlayer(
         option("cache", "yes")
         option("demuxer-max-bytes", "64MiB")
         option("demuxer-readahead-secs", "2")
-        TrailerExtractionPlatform.defaultHeaders["user-agent"]?.let { option("user-agent", it) }
+        trailerExtraction.defaultHeaders["user-agent"]?.let { option("user-agent", it) }
         if (startPositionMillis > 0L) {
             option("start", "%d.%03d".format(startPositionMillis / 1_000L, startPositionMillis % 1_000L))
         }
@@ -256,7 +258,7 @@ internal class NativeMpvSurfacePlayer(
     }
 
     private fun report(message: String, callback: () -> Unit) {
-        TrailerExtractionPlatform.diagnostic(message)
+        trailerExtraction.diagnostic(message)
         if (disposed) return
         // The scope belongs to the composition: callbacks run on the UI thread and are dropped once it leaves.
         scope.launch {

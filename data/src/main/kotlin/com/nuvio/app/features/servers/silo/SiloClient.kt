@@ -2,7 +2,7 @@ package com.nuvio.app.features.servers.silo
 
 import com.nuvio.app.core.build.AppVersionConfig
 import com.nuvio.app.core.network.readBoundedResponseBody
-import com.nuvio.app.core.sync.SyncClientIdentity
+import com.nuvio.app.core.sync.SyncClientIdentityWorkflow
 import com.nuvio.app.features.servers.ServerException
 import com.nuvio.app.features.servers.ServerFailure
 import com.nuvio.app.features.servers.mediabrowser.buildUrl
@@ -21,8 +21,9 @@ import kotlinx.serialization.json.Json
 
 /** Requests to Silo's own API (`/api/v2`). Failures keep Silo's problem code, which the sign-in and playback act on. */
 class SiloClient(
+    private val syncClientIdentityRef: Lazy<SyncClientIdentityWorkflow>,
     private val http: HttpClient,
-    private val deviceIdProvider: () -> String = SyncClientIdentity::currentClientId,
+    private val deviceIdProvider: () -> String = syncClientIdentityRef.value::currentClientId,
 ) {
     val json = Json {
         ignoreUnknownKeys = true

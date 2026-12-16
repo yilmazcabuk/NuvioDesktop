@@ -1,5 +1,7 @@
 package com.nuvio.app.features.search
 
+import com.nuvio.app.setWindowContent
+
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -37,7 +39,7 @@ class TitleBarSearchTest {
         search.query.value = "Dune"
         search.openSearch = { error("Unexpected catalog navigation") }
         lateinit var label: String
-        compose.setContent {
+        compose.setWindowContent() {
             label = stringResource(Res.string.settings_playback_decoder_priority)
             CompositionLocalProvider(LocalTitleBarSearch provides search) {
                 Column {
@@ -59,7 +61,7 @@ class TitleBarSearchTest {
         var history by mutableStateOf(listOf("Dune", "Arrival"))
         var selected: String? = null
         lateinit var remove: String
-        compose.setContent {
+        compose.setWindowContent() {
             NuvioTheme {
                 remove = stringResource(Res.string.compose_search_remove_recent_search)
                 SearchRecentSection(history, { selected = it }, { history = history - it })

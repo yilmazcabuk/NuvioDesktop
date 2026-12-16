@@ -4,12 +4,13 @@ import com.nuvio.app.features.streams.AddonStreamGroup
 import com.nuvio.app.features.streams.StreamBehaviorHints
 import com.nuvio.app.features.streams.StreamItem
 import com.nuvio.app.features.streams.StreamProxyHeaders
-import com.nuvio.app.text.messageText
+import com.nuvio.app.text.Messages
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 
 class ServerStreamSource(
+    private val messages: Messages,
     val addonId: String,
     val addonName: String,
     val preferred: Boolean,
@@ -27,12 +28,14 @@ class ServerStreamSource(
             addonId = addonId,
             streams = emptyList(),
             isLoading = false,
-            error = messageText(error.serverFailure().message()),
+            error = messages.resolve(error.serverFailure().message()),
         )
     }
 }
 
 class ServerStreamsWorkflow(
+    private val messages: Messages,
+    private val serverMatcherRef: Lazy<ServerMatcher>,
     serverRepositoryRef: Lazy<ServerRepositoryWorkflow>,
 ) {
     private val serverRepository by serverRepositoryRef
@@ -42,8 +45,8 @@ class ServerStreamsWorkflow(
     fun canServe(type: String, videoId: String): Boolean {
         ServerItemRef.parse(videoId)?.let { ref -> return serverRepository.connection(ref.connectionId)?.enabled == true }
         val connections = serverRepository.enabledConnections().ifEmpty { return false }
-        val request = ServerMatcher.shared.request(type, videoId, season = null, episode = null) ?: return false
-        return connections.any { ServerMatcher.shared.supports(it, request.kind) }
+        val request = serverMatcherRef.value.request(type, videoId, season = null, episode = null) ?: return false
+        return connections.any { serverMatcherRef.value.supports(it, request.kind) }
     }
 
     fun isServerSourceId(addonId: String?): Boolean = addonId?.startsWith(GROUP_PREFIX) == true
@@ -60,12 +63,12 @@ class ServerStreamsWorkflow(
             return listOf(source(connection, preferred = true) { candidates(ref) })
         }
         val connections = serverRepository.enabledConnections().ifEmpty { return emptyList() }
-        val request = ServerMatcher.shared.request(type, videoId, season, episode) ?: return emptyList()
+        val request = serverMatcherRef.value.request(type, videoId, season, episode) ?: return emptyList()
         return connections
-            .filter { ServerMatcher.shared.supports(it, request.kind) }
+            .filter { serverMatcherRef.value.supports(it, request.kind) }
             .map { connection ->
                 source(connection, preferred = connection.useCatalogMetadata) {
-                    ServerMatcher.shared.match(connection, request, forceRefresh).flatMap { candidates(it) }
+                    serverMatcherRef.value.match(connection, request, forceRefresh).flatMap { candidates(it) }
                 }
             }
     }
@@ -76,6 +79,7 @@ class ServerStreamsWorkflow(
         loader: suspend () -> List<StreamItem>,
     ): ServerStreamSource =
         ServerStreamSource(
+            messages,
             addonId = groupId(connection.id),
             addonName = serverRepository.sourceLabel(connection),
             preferred = preferred,
@@ -118,5 +122,3 @@ class ServerStreamsWorkflow(
 
     private val GROUP_PREFIX = "server:"
 }
-
-val ServerStreams: ServerStreamsWorkflow get() = com.nuvio.app.workflows.serverStreams

@@ -1,5 +1,7 @@
 package com.nuvio.app.features.collection
 
+import androidx.compose.runtime.getValue
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -13,8 +15,8 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -40,7 +42,6 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -50,8 +51,6 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.animation.core.animateDpAsState
-import com.nuvio.app.core.ui.SolarIcons
 import com.nuvio.app.core.ui.NuvioInputField
 import com.nuvio.app.core.ui.NuvioModalBottomSheet
 import com.nuvio.app.core.ui.NuvioPrimaryButton
@@ -59,8 +58,9 @@ import com.nuvio.app.core.ui.NuvioScreen
 import com.nuvio.app.core.ui.NuvioScreenHeader
 import com.nuvio.app.core.ui.NuvioSectionLabel
 import com.nuvio.app.core.ui.NuvioSurfaceCard
-import com.nuvio.app.core.ui.nuvioSafeBottomPadding
 import com.nuvio.app.core.ui.PlatformBackHandler
+import com.nuvio.app.core.ui.SolarIcons
+import com.nuvio.app.core.ui.nuvioSafeBottomPadding
 import com.nuvio.app.features.home.PosterShape
 import com.nuvio.app.features.trakt.TraktPublicListSearchResult
 import nuvio.composeapp.generated.resources.*
@@ -77,13 +77,13 @@ enum class CollectionEditorPage {
     TraktSourcePicker,
 }
 
-fun disposeCollectionEditorPage(page: CollectionEditorPage) {
+fun disposeCollectionEditorPage(collectionEditorRepository: CollectionEditorRepositoryWorkflow, page: CollectionEditorPage) {
     when (page) {
         CollectionEditorPage.Root -> Unit
-        CollectionEditorPage.FolderEditor -> CollectionEditorRepository.cancelFolderEdit()
-        CollectionEditorPage.CatalogPicker -> CollectionEditorRepository.hideCatalogPicker()
-        CollectionEditorPage.TmdbSourcePicker -> CollectionEditorRepository.hideTmdbSourcePicker()
-        CollectionEditorPage.TraktSourcePicker -> CollectionEditorRepository.hideTraktSourcePicker()
+        CollectionEditorPage.FolderEditor -> collectionEditorRepository.cancelFolderEdit()
+        CollectionEditorPage.CatalogPicker -> collectionEditorRepository.hideCatalogPicker()
+        CollectionEditorPage.TmdbSourcePicker -> collectionEditorRepository.hideTmdbSourcePicker()
+        CollectionEditorPage.TraktSourcePicker -> collectionEditorRepository.hideTraktSourcePicker()
     }
 }
 
@@ -299,8 +299,6 @@ fun CollectionEditorScreen(
                     }
                 }
             }
-
-
 
             // View Mode
         item {
@@ -1764,14 +1762,17 @@ private fun TraktSourcePickerScreen(
             }
 
             TraktResultSection(
+                graph.collectionEditorRepository,
                 title = searchResultsTitle,
                 results = state.traktSearchResults,
             )
             TraktResultSection(
+                graph.collectionEditorRepository,
                 title = trendingTitle,
                 results = state.traktTrendingResults,
             )
             TraktResultSection(
+                graph.collectionEditorRepository,
                 title = popularTitle,
                 results = state.traktPopularResults,
             )
@@ -1820,6 +1821,7 @@ private fun TraktSourcePickerScreen(
 }
 
 private fun LazyListScope.TraktResultSection(
+    collectionEditorRepository: CollectionEditorRepositoryWorkflow,
     title: String,
     results: List<TraktPublicListSearchResult>,
 ) {
@@ -1832,7 +1834,7 @@ private fun LazyListScope.TraktResultSection(
             title = result.title,
             subtitle = result.subtitle,
             selected = false,
-            onClick = { CollectionEditorRepository.addTraktSourceFromResult(result) },
+            onClick = { collectionEditorRepository.addTraktSourceFromResult(result) },
         )
     }
 }

@@ -1,12 +1,12 @@
 package com.nuvio.app.features.plugins
 
-import com.nuvio.app.core.storage.appCache
+import com.nuvio.app.core.storage.ResourceCache
 import java.util.Locale
 
 private const val QuickJsLibraryPathProperty = "com.dokar.quickjs.library.path"
 private const val QuickJsLibraryNameProperty = "com.dokar.quickjs.library.name"
 
-fun configureDesktopQuickJsLibrary() {
+fun configureDesktopQuickJsLibrary(resourceCache: ResourceCache) {
     if (!System.getProperty(QuickJsLibraryPathProperty).isNullOrBlank()) return
     val osName = System.getProperty("os.name").orEmpty().lowercase(Locale.ROOT)
     val osPrefix = when {
@@ -26,7 +26,7 @@ fun configureDesktopQuickJsLibrary() {
     val bytes = requireNotNull(
         DesktopQuickJsLibrary::class.java.classLoader?.getResourceAsStream(resource)?.use { it.readBytes() },
     ) { "Missing QuickJS native library resource: $resource" }
-    val directory = appCache.installVersionedFiles(
+    val directory = resourceCache.installVersionedFiles(
         namespace = "quickjs/$resourceFolder",
         files = mapOf(libraryName to bytes),
     )

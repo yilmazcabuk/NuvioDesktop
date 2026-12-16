@@ -1,5 +1,7 @@
 package com.nuvio.app.features.home
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.MutatePriority
 import androidx.compose.foundation.gestures.stopScroll
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -11,35 +13,34 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.AppScreenTab
-import com.nuvio.app.isDesktop
 import com.nuvio.app.core.auth.AuthState
 import com.nuvio.app.core.network.NetworkCondition
+import com.nuvio.app.core.poster.withCustomPosterUrls
+import com.nuvio.app.core.ui.DisintegrationRequest
 import com.nuvio.app.core.ui.LocalNuvioBottomNavigationOverlayPadding
 import com.nuvio.app.core.ui.LocalNuvioNavBarScrollState
 import com.nuvio.app.core.ui.LocalVerticalBarPadding
-import com.nuvio.app.core.ui.nuvioHorizontalScrollBleed
-import com.nuvio.app.core.ui.ScreenActivityEffect
-import com.nuvio.app.core.ui.NuvioScreen
 import com.nuvio.app.core.ui.NuvioNetworkOfflineCard
-import com.nuvio.app.core.ui.nuvioSafeBottomPadding
+import com.nuvio.app.core.ui.NuvioScreen
+import com.nuvio.app.core.ui.ScreenActivityEffect
+import com.nuvio.app.core.ui.collectMappedAsState
 import com.nuvio.app.core.ui.heroStretchOverscroll
+import com.nuvio.app.core.ui.nuvioHorizontalScrollBleed
+import com.nuvio.app.core.ui.nuvioSafeBottomPadding
 import com.nuvio.app.core.ui.rememberHeroStretchState
 import com.nuvio.app.core.ui.rememberPosterCardStyleUiState
 import com.nuvio.app.core.ui.verticalBarWidth
 import com.nuvio.app.core.ui.withDuplicateSafeLazyKeys
-import com.nuvio.app.core.ui.collectMappedAsState
 import com.nuvio.app.features.addons.ManagedAddon
 import com.nuvio.app.features.addons.enabledAddons
 import com.nuvio.app.features.addons.firstEnabledManifestError
@@ -47,36 +48,50 @@ import com.nuvio.app.features.cloud.CloudLibraryContentType
 import com.nuvio.app.features.cloud.CloudLibraryUiState
 import com.nuvio.app.features.cloud.findPlaybackTargetForProgress
 import com.nuvio.app.features.details.MetaDetails
-import com.nuvio.app.features.details.MetaDetailsRepository
+import com.nuvio.app.features.details.MetaDetailsRepositoryWorkflow
 import com.nuvio.app.features.details.MetaVideo
 import com.nuvio.app.features.details.SeriesPrimaryAction
 import com.nuvio.app.features.details.seriesPrimaryAction
+import com.nuvio.app.features.home.components.ContinueWatchingLayout
+import com.nuvio.app.features.home.components.HomeBackdrop
 import com.nuvio.app.features.home.components.HomeCatalogRowSection
+import com.nuvio.app.features.home.components.HomeCollectionRowSection
 import com.nuvio.app.features.home.components.HomeContinueWatchingSection
 import com.nuvio.app.features.home.components.HomeEmptyStateCard
-import com.nuvio.app.features.home.components.HomeBackdrop
-import com.nuvio.app.features.home.components.rememberHomeBackdrop
 import com.nuvio.app.features.home.components.HomeHeroReservedSpace
 import com.nuvio.app.features.home.components.HomeHeroSection
 import com.nuvio.app.features.home.components.HomeHeroTransition
 import com.nuvio.app.features.home.components.HomeSkeletonHero
 import com.nuvio.app.features.home.components.HomeSkeletonRow
-import com.nuvio.app.features.home.components.ContinueWatchingLayout
+import com.nuvio.app.features.home.components.continueWatchingHeroViewportReserveHeight
+import com.nuvio.app.features.home.components.homeCatalogPreviewLimitForWidth
+import com.nuvio.app.features.home.components.homeSectionHorizontalPaddingForWidth
+import com.nuvio.app.features.home.components.prefetchDesktopPosterItems
+import com.nuvio.app.features.home.components.rememberContinueWatchingLayout
+import com.nuvio.app.features.home.components.rememberHomeBackdrop
 import com.nuvio.app.features.tracking.WatchProgressSource
 import com.nuvio.app.features.watched.WatchedItem
-import com.nuvio.app.features.watched.WatchedRepository
+import com.nuvio.app.features.watched.WatchedRepositoryWorkflow
 import com.nuvio.app.features.watched.WatchedUiState
 import com.nuvio.app.features.watched.episodePlaybackId
 import com.nuvio.app.features.watched.resolveWatchedBadgesBulk
 import com.nuvio.app.features.watched.watchedItemKey
+import com.nuvio.app.features.watching.application.WatchingStateWorkflow
+import com.nuvio.app.features.watching.domain.WatchingContentRef
+import com.nuvio.app.features.watching.domain.isReleasedBy
 import com.nuvio.app.features.watchprogress.CachedInProgressItem
 import com.nuvio.app.features.watchprogress.CachedNextUpItem
 import com.nuvio.app.features.watchprogress.ContinueWatchingClickAction
-import com.nuvio.app.features.watchprogress.ContinueWatchingEnrichmentCache
-import com.nuvio.app.features.watchprogress.CurrentDateProvider
-import com.nuvio.app.features.watchprogress.ContinueWatchingPreferencesUiState
+import com.nuvio.app.features.watchprogress.ContinueWatchingEnrichmentCacheWorkflow
 import com.nuvio.app.features.watchprogress.ContinueWatchingItem
+import com.nuvio.app.features.watchprogress.ContinueWatchingPreferencesUiState
 import com.nuvio.app.features.watchprogress.ContinueWatchingSortMode
+import com.nuvio.app.features.watchprogress.CurrentDateProvider
+import com.nuvio.app.features.watchprogress.WatchProgressClock
+import com.nuvio.app.features.watchprogress.WatchProgressEntry
+import com.nuvio.app.features.watchprogress.WatchProgressRepositoryWorkflow
+import com.nuvio.app.features.watchprogress.buildContinueWatchingEpisodeSubtitle
+import com.nuvio.app.features.watchprogress.continueWatchingEntries
 import com.nuvio.app.features.watchprogress.isMalformedNextUpSeedContentId
 import com.nuvio.app.features.watchprogress.isSeriesTypeForContinueWatching
 import com.nuvio.app.features.watchprogress.nextUpDismissKey
@@ -84,20 +99,13 @@ import com.nuvio.app.features.watchprogress.parseReleaseDateToEpochMs
 import com.nuvio.app.features.watchprogress.resolvedProgressKey
 import com.nuvio.app.features.watchprogress.shouldTreatAsInProgressForContinueWatching
 import com.nuvio.app.features.watchprogress.shouldUseAsCompletedSeedForContinueWatching
-import com.nuvio.app.features.watchprogress.WatchProgressClock
-import com.nuvio.app.features.watchprogress.WatchProgressEntry
-import com.nuvio.app.features.watchprogress.WatchProgressRepository
-import com.nuvio.app.features.watchprogress.buildContinueWatchingEpisodeSubtitle
-import com.nuvio.app.features.watchprogress.continueWatchingEntries
 import com.nuvio.app.features.watchprogress.toContinueWatchingItem
 import com.nuvio.app.features.watchprogress.toUpNextContinueWatchingItem
-import com.nuvio.app.core.ui.DisintegrationRequest
-import com.nuvio.app.core.poster.withCustomPosterUrls
-import com.nuvio.app.features.watching.application.WatchingState
-import com.nuvio.app.features.watching.domain.WatchingContentRef
-import com.nuvio.app.features.watching.domain.isReleasedBy
-import com.nuvio.app.features.home.components.HomeCollectionRowSection
-import com.nuvio.app.features.home.components.prefetchDesktopPosterItems
+import com.nuvio.app.isDesktop
+import com.nuvio.app.text.Messages
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.TimeSource
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
@@ -111,13 +119,6 @@ import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.yield
-import kotlin.time.Duration.Companion.milliseconds
-import kotlin.time.TimeSource
-import com.nuvio.app.features.home.components.continueWatchingHeroViewportReserveHeight
-import com.nuvio.app.features.home.components.homeCatalogPreviewLimitForWidth
-import com.nuvio.app.features.home.components.homeSectionHorizontalPaddingForWidth
-import com.nuvio.app.features.home.components.rememberContinueWatchingLayout
-import kotlinx.coroutines.CancellationException
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
 
@@ -280,6 +281,7 @@ fun HomeScreen(
         continueWatchingPreferences.upNextFromFurthestEpisode,
     ) {
         buildHomeNextUpSeedCandidates(
+            graph.watchingState,
             progressEntries = watchProgressUiState.entries,
             watchedItems = nextUpWatchedItems,
             providerOwnsCompletedHistory = progressProviderOwnsCompletedHistory,
@@ -469,7 +471,7 @@ fun HomeScreen(
             ) {
                 return@mapNotNull null
             }
-            val item = cached.toContinueWatchingItem(releaseEpochMs, nowEpochMs)
+            val item = cached.toContinueWatchingItem(graph.ports.messages, releaseEpochMs, nowEpochMs)
             val sortTimestamp = if (item.isReleaseAlert) {
                 releaseEpochMs ?: cached.lastWatched
             } else {
@@ -490,7 +492,7 @@ fun HomeScreen(
             ) {
                 return@mapNotNull null
             }
-            cached.resolvedProgressKey() to cached.toContinueWatchingItem()
+            cached.resolvedProgressKey() to cached.toContinueWatchingItem(graph.ports.messages)
         }.toMap()
     }
 
@@ -541,6 +543,7 @@ fun HomeScreen(
     ) {
         if (!continueWatchingPreferences.showPremieresInCw) return@remember emptyMap()
         libraryPremiereItems(
+            graph.ports.messages,
             series = libraryPremiereSeries,
             nowMs = libraryPremiereClockMs,
             dismissedNextUpKeys = continueWatchingPreferences.dismissedNextUpKeys,
@@ -572,6 +575,7 @@ fun HomeScreen(
         cwPosterPattern,
     ) {
         buildHomeContinueWatchingItems(
+            graph.ports.messages,
             visibleEntries = visibleContinueWatchingEntries,
             cachedInProgressByProgressKey = cachedInProgressItems,
             nextUpItemsBySeries = effectivNextUpItems.withLibraryPremieres(libraryPremiereItems),
@@ -671,6 +675,8 @@ fun HomeScreen(
             processedNextUpContentIds = emptySet()
             withContext(Dispatchers.Default) {
                 saveContinueWatchingSnapshots(
+                    graph.continueWatchingEnrichmentCache,
+                    graph.ports.messages,
                     profileId = activeProfileId,
                     source = effectiveWatchProgressSource,
                     cacheGeneration = cwCacheGeneration,
@@ -716,6 +722,8 @@ fun HomeScreen(
                     processedNextUpContentIds = cachedResolvedNextUpItems.keys
                 }
                 saveContinueWatchingSnapshots(
+                    graph.continueWatchingEnrichmentCache,
+                    graph.ports.messages,
                     profileId = activeProfileId,
                     source = effectiveWatchProgressSource,
                     cacheGeneration = cwCacheGeneration,
@@ -743,6 +751,11 @@ fun HomeScreen(
                         val attempt = try {
                             semaphore.withPermit {
                                 resolveHomeNextUpCandidate(
+                                    graph.metaDetailsRepository,
+                                    graph.ports.messages,
+                                    graph.watchProgressRepository,
+                                    graph.watchedRepository,
+                                    graph.watchingState,
                                     completedEntry = completedEntry,
                                     watchProgressEntries = watchProgressUiState.entries,
                                     watchedItems = nextUpWatchedItems,
@@ -808,6 +821,8 @@ fun HomeScreen(
                             processedNextUpContentIds = conclusiveContentIds
                         }
                         saveContinueWatchingSnapshots(
+                            graph.continueWatchingEnrichmentCache,
+                            graph.ports.messages,
                             profileId = activeProfileId,
                             source = effectiveWatchProgressSource,
                             cacheGeneration = cwCacheGeneration,
@@ -837,6 +852,8 @@ fun HomeScreen(
             }
 
             saveContinueWatchingSnapshots(
+                graph.continueWatchingEnrichmentCache,
+                graph.ports.messages,
                 profileId = activeProfileId,
                 source = effectiveWatchProgressSource,
                 cacheGeneration = cwCacheGeneration,
@@ -863,6 +880,8 @@ fun HomeScreen(
                     processedNextUpContentIds = deferredConclusiveContentIds
                 }
                 saveContinueWatchingSnapshots(
+                    graph.continueWatchingEnrichmentCache,
+                    graph.ports.messages,
                     profileId = activeProfileId,
                     source = effectiveWatchProgressSource,
                     cacheGeneration = cwCacheGeneration,
@@ -932,6 +951,11 @@ fun HomeScreen(
         if (resolvedBadgeInputs.value == inputs) return@ScreenActivityEffect
         if (
             resolveWatchedBadgesBulk(
+                graph.metaDetailsRepository,
+                graph.simklAnimeWatchedFallback,
+                graph.trackingProviders,
+                graph.trackingSettingsRepository,
+                graph.watchedRepository,
                 watchedItems = watchedUiState.items,
                 progressEntries = watchProgressUiState.entries,
                 todayIsoDate = inputs.third,
@@ -1439,6 +1463,7 @@ internal fun filterHomeNextUpCandidatesForContinueWatchingWindow(
     ?: candidates
 
 internal fun buildHomeNextUpSeedCandidates(
+    watchingState: WatchingStateWorkflow,
     progressEntries: List<WatchProgressEntry>,
     watchedItems: List<WatchedItem>,
     providerOwnsCompletedHistory: Boolean,
@@ -1472,7 +1497,7 @@ internal fun buildHomeNextUpSeedCandidates(
         }
     }
 
-    return WatchingState.latestCompletedBySeries(
+    return watchingState.latestCompletedBySeries(
         progressEntries = progressSeeds,
         watchedItems = watchedSeeds,
         preferFurthestEpisode = preferFurthestEpisode,
@@ -1596,6 +1621,11 @@ internal fun classifyHomeNextUpCandidateMetadata(
 }
 
 private suspend fun resolveHomeNextUpCandidate(
+    metaDetailsRepository: MetaDetailsRepositoryWorkflow,
+    messages: Messages,
+    watchProgressRepository: WatchProgressRepositoryWorkflow,
+    watchedRepository: WatchedRepositoryWorkflow,
+    watchingState: WatchingStateWorkflow,
     completedEntry: CompletedSeriesCandidate,
     watchProgressEntries: List<WatchProgressEntry>,
     watchedItems: List<WatchedItem>,
@@ -1608,7 +1638,7 @@ private suspend fun resolveHomeNextUpCandidate(
 ): HomeNextUpResolutionAttempt {
     val contentId = completedEntry.content.id
     val meta = try {
-        MetaDetailsRepository.fetch(
+        metaDetailsRepository.fetch(
             type = completedEntry.content.type,
             id = contentId,
         )
@@ -1620,7 +1650,7 @@ private suspend fun resolveHomeNextUpCandidate(
         return HomeNextUpResolutionAttempt.transientFailure()
     }
 
-    val resolvedProgressEntries = WatchProgressRepository.prepareNextUpProgressEntries(
+    val resolvedProgressEntries = watchProgressRepository.prepareNextUpProgressEntries(
         entries = watchProgressEntries,
         contentId = contentId,
     )
@@ -1630,7 +1660,7 @@ private suspend fun resolveHomeNextUpCandidate(
     }
 
     if (!providerOwnsCompletedHistory) {
-        WatchedRepository.reconcileFullyWatchedSeriesState(
+        watchedRepository.reconcileFullyWatchedSeriesState(
             meta = meta,
             todayIsoDate = todayIsoDate,
             isEpisodeWatched = { episode ->
@@ -1646,6 +1676,8 @@ private suspend fun resolveHomeNextUpCandidate(
     }
 
     val action = meta.seriesPrimaryAction(
+        messages,
+        watchingState,
         content = completedEntry.content,
         entries = resolvedProgressEntries,
         watchedItems = resolvedWatchedItems,
@@ -1666,7 +1698,7 @@ private suspend fun resolveHomeNextUpCandidate(
     }
     val metadataDecision = classifyHomeNextUpCandidateMetadata(
         freshItem = completedEntry.toContinueWatchingSeed(meta)
-            .toUpNextContinueWatchingItem(nextEpisode),
+            .toUpNextContinueWatchingItem(messages, nextEpisode),
         cachedFallbackItem = cachedFallbackItem,
         dismissedNextUpKeys = dismissedNextUpKeys,
     )
@@ -1715,6 +1747,7 @@ private fun shouldTreatAsActiveInProgressForNextUpSuppression(
 }
 
 internal fun buildHomeContinueWatchingItems(
+    messages: Messages,
     visibleEntries: List<WatchProgressEntry>,
     cachedInProgressByProgressKey: Map<String, ContinueWatchingItem> = emptyMap(),
     nextUpItemsBySeries: Map<String, Pair<Long, ContinueWatchingItem>>,
@@ -1734,7 +1767,7 @@ internal fun buildHomeContinueWatchingItems(
     val candidates = buildList {
         addAll(
             visibleEntries.map { entry ->
-                val liveItem = entry.toContinueWatchingItem()
+                val liveItem = entry.toContinueWatchingItem(messages)
                 HomeContinueWatchingCandidate(
                     lastUpdatedEpochMs = entry.lastUpdatedEpochMs,
                     item = liveItem
@@ -1905,6 +1938,8 @@ private data class HomeNextUpResolutionAttempt(
 }
 
 private fun saveContinueWatchingSnapshots(
+    continueWatchingEnrichmentCache: ContinueWatchingEnrichmentCacheWorkflow,
+    messages: Messages,
     profileId: Int,
     source: WatchProgressSource,
     cacheGeneration: Int,
@@ -1941,13 +1976,14 @@ private fun saveContinueWatchingSnapshots(
         )
     }
     val inProgressCache = buildHomeInProgressCacheSnapshot(
+        messages,
         visibleEntries = visibleContinueWatchingEntries,
-        cachedEntries = ContinueWatchingEnrichmentCache.getInProgressSnapshot(
+        cachedEntries = continueWatchingEnrichmentCache.getInProgressSnapshot(
             profileId = profileId,
             source = source,
         ),
     )
-    ContinueWatchingEnrichmentCache.saveSnapshots(
+    continueWatchingEnrichmentCache.saveSnapshots(
         profileId = profileId,
         source = source,
         generation = cacheGeneration,
@@ -1957,15 +1993,16 @@ private fun saveContinueWatchingSnapshots(
 }
 
 internal fun buildHomeInProgressCacheSnapshot(
+    messages: Messages,
     visibleEntries: List<WatchProgressEntry>,
     cachedEntries: List<CachedInProgressItem>,
 ): List<CachedInProgressItem> {
     val cachedByProgressKey = cachedEntries.associateBy(CachedInProgressItem::resolvedProgressKey)
     return visibleEntries.map { entry ->
         val item = entry
-            .toContinueWatchingItem()
+            .toContinueWatchingItem(messages)
             .withFallbackMetadata(
-                fallback = cachedByProgressKey[entry.resolvedProgressKey()]?.toContinueWatchingItem(),
+                fallback = cachedByProgressKey[entry.resolvedProgressKey()]?.toContinueWatchingItem(messages),
                 preserveFallbackPlaybackIdentity = true,
             )
         CachedInProgressItem(
@@ -2012,6 +2049,7 @@ private fun ContinueWatchingItem.shouldDisplayInContinueWatching(): Boolean =
     isNextUp || progressFraction < 0.995f
 
 private fun CachedNextUpItem.toContinueWatchingItem(
+    messages: Messages,
     releaseEpochMs: Long?,
     nowEpochMs: Long,
 ): ContinueWatchingItem {
@@ -2032,6 +2070,7 @@ private fun CachedNextUpItem.toContinueWatchingItem(
         videoId = videoId,
         title = name,
         subtitle = buildContinueWatchingEpisodeSubtitle(
+            messages,
             seasonNumber = season,
             episodeNumber = episode,
             episodeTitle = episodeTitle,
@@ -2058,7 +2097,7 @@ private fun CachedNextUpItem.toContinueWatchingItem(
     )
 }
 
-private fun CachedInProgressItem.toContinueWatchingItem(): ContinueWatchingItem {
+private fun CachedInProgressItem.toContinueWatchingItem(messages: Messages): ContinueWatchingItem {
     val explicitResumeProgressFraction = progressPercent
         ?.takeIf { duration <= 0L && it > 0f }
         ?.let { (it / 100f).coerceIn(0f, 1f) }
@@ -2079,6 +2118,7 @@ private fun CachedInProgressItem.toContinueWatchingItem(): ContinueWatchingItem 
         videoId = videoId,
         title = name,
         subtitle = buildContinueWatchingEpisodeSubtitle(
+            messages,
             seasonNumber = season,
             episodeNumber = episode,
             episodeTitle = episodeTitle,

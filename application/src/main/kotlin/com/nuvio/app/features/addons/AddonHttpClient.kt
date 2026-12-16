@@ -1,10 +1,5 @@
 package com.nuvio.app.features.addons
 
-suspend fun fetchAddonResponseText(
-    url: String,
-    forceRefresh: Boolean = false,
-): String = com.nuvio.app.workflows.addonHttp.fetchAddonResponseText(url, forceRefresh)
-
 class AddonHttp(private val transport: AddonTransport) {
     suspend fun fetchAddonResponseText(
         url: String,

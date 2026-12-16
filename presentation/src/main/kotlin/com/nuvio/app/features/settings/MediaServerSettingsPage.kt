@@ -1,7 +1,7 @@
 package com.nuvio.app.features.settings
 
-import com.nuvio.app.text.resource
-
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -15,30 +15,29 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.nuvio.app.core.ui.SolarIcons
 import com.nuvio.app.core.ui.NuvioLoadingIndicator
 import com.nuvio.app.core.ui.NuvioStatusModal
 import com.nuvio.app.core.ui.NuvioToastController
 import com.nuvio.app.core.ui.NuvioTokens
+import com.nuvio.app.core.ui.SolarIcons
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.features.servers.ServerCapability
 import com.nuvio.app.features.servers.ServerConnection
 import com.nuvio.app.features.servers.ServerFailure
-import com.nuvio.app.features.servers.ServerRepository
+import com.nuvio.app.features.servers.ServerRepositoryWorkflow
 import com.nuvio.app.features.servers.message
 import com.nuvio.app.features.servers.serverFailure
 import com.nuvio.app.features.servers.supports
+import com.nuvio.app.text.resource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.Res
@@ -69,13 +68,14 @@ internal object MediaServerSelection {
 }
 
 internal fun LazyListScope.mediaServerSettingsContent(
+    serverRepository: ServerRepositoryWorkflow,
     isTablet: Boolean,
     onBack: () -> Unit,
 ) {
     item {
         val uiState by remember {
-            ServerRepository.ensureLoaded()
-            ServerRepository.uiState
+            serverRepository.ensureLoaded()
+            serverRepository.uiState
         }.collectAsStateWithLifecycle()
         val connection = uiState.connections.firstOrNull { it.id == MediaServerSelection.connectionId }
         if (connection == null) {
@@ -288,7 +288,7 @@ private fun MediaServerSettingsBody(
 @Composable
 internal fun ServerConnection.identity(): String = stringResource(
     Res.string.servers_signed_in_as,
-    ServerRepository.provider(this)?.displayName ?: providerId,
+    com.nuvio.app.LocalGraph.current.serverRepository.provider(this)?.displayName ?: providerId,
     userName,
 )
 

@@ -34,6 +34,7 @@ data class SupabaseMediaServers(
 )
 
 class MediaServerSyncWorkflow(
+    private val syncClientIdentityRef: Lazy<SyncClientIdentityWorkflow>,
     private val authRepository: AccountSession,
     profileRepositoryRef: Lazy<ProfileRepositoryWorkflow>,
     serverRepositoryRef: Lazy<ServerRepositoryWorkflow>,
@@ -121,7 +122,7 @@ class MediaServerSyncWorkflow(
                 buildJsonObject {
                     put("p_profile_id", allowed.profileId)
                     put("p_servers", allowed.servers.toSyncPayload())
-                    putSyncOriginClientId()
+                    putSyncOriginClientId(syncClientIdentityRef.value)
                 },
             )
         }
@@ -137,5 +138,3 @@ class MediaServerSyncWorkflow(
         return !state.isAnonymous && profileRepository.activeProfileId == profileId
     }
 }
-
-val MediaServerSync: MediaServerSyncWorkflow get() = com.nuvio.app.workflows.mediaServerSync

@@ -32,5 +32,3 @@ class SentrySettingsRepositoryWorkflow(
         sentrySettingsStorage.saveEnabled(enabled)
     }
 }
-
-val SentrySettingsRepository: SentrySettingsRepositoryWorkflow get() = com.nuvio.app.workflows.sentrySettingsRepository

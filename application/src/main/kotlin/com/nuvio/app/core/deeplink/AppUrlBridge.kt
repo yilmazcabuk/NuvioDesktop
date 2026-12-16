@@ -1,10 +1,9 @@
 package com.nuvio.app.core.deeplink
 
-import com.nuvio.app.core.tracking.ensureTrackingProvidersRegistered
 import com.nuvio.app.features.party.PARTY_CODE_LENGTH
 import com.nuvio.app.features.party.normalizePartyCode
-import com.nuvio.app.features.player.infusePlaybackCallbacks
-import com.nuvio.app.features.tracking.TrackingProviderRegistry
+import com.nuvio.app.features.player.InfusePlaybackCallbacks
+import com.nuvio.app.features.tracking.TrackingProviders
 import io.ktor.http.Url
 import io.ktor.http.encodeURLParameter
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -45,13 +44,13 @@ object AppDeepLinkRepository {
     }
 }
 
-fun handleAppUrl(url: String) {
+fun handleAppUrl(infuseCallbacks: InfusePlaybackCallbacks, registerProviders: () -> Unit, trackingProviders: TrackingProviders, url: String) {
     val normalizedUrl = url.trim()
     if (normalizedUrl.isBlank()) return
-    if (infusePlaybackCallbacks.handleUrl(normalizedUrl)) return
+    if (infuseCallbacks.handleUrl(normalizedUrl)) return
 
-    ensureTrackingProvidersRegistered()
-    TrackingProviderRegistry.handleAuthCallback(normalizedUrl)
+    registerProviders()
+    trackingProviders.handleAuthCallback(normalizedUrl)
     AppDeepLinkRepository.handleUrl(normalizedUrl)
 }
 

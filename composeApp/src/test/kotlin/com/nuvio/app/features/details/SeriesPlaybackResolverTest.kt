@@ -1,17 +1,21 @@
 package com.nuvio.app.features.details
 
+import com.nuvio.app.TestRemoteServices
+import com.nuvio.app.WindowsAdapters
 import com.nuvio.app.features.watched.WatchedItem
 import com.nuvio.app.features.watched.releasedMainSeasonEpisodes
 import com.nuvio.app.features.watched.toEpisodeWatchedItem
 import com.nuvio.app.features.watched.toSeriesWatchedItem
-import com.nuvio.app.features.watchprogress.WatchProgressEntry
 import com.nuvio.app.features.watching.domain.WatchingContentRef
+import com.nuvio.app.features.watchprogress.WatchProgressEntry
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
 class SeriesPlaybackResolverTest {
+    private val testApp by lazy { WindowsAdapters(::TestRemoteServices) }
+
     @Test
     fun seriesPrimaryAction_restarts_at_first_episode_when_series_is_marked_watched() {
         val meta = MetaDetails(
@@ -31,6 +35,8 @@ class SeriesPlaybackResolverTest {
             }
 
         val action = meta.seriesPrimaryAction(
+            testApp.graph.ports.messages,
+            testApp.graph.watchingState,
             entries = emptyList(),
             watchedItems = watchedItems,
             todayIsoDate = todayIsoDate,
@@ -60,6 +66,8 @@ class SeriesPlaybackResolverTest {
         )
 
         val action = meta.seriesPrimaryAction(
+            testApp.graph.ports.messages,
+            testApp.graph.watchingState,
             entries = emptyList(),
             watchedItems = listOf(
                 WatchedItem(
@@ -95,6 +103,8 @@ class SeriesPlaybackResolverTest {
         )
 
         val action = meta.seriesPrimaryAction(
+            testApp.graph.ports.messages,
+            testApp.graph.watchingState,
             entries = listOf(
                 WatchProgressEntry(
                     contentType = "series",
@@ -141,6 +151,8 @@ class SeriesPlaybackResolverTest {
         )
 
         val action = meta.seriesPrimaryAction(
+            testApp.graph.ports.messages,
+            testApp.graph.watchingState,
             content = WatchingContentRef(type = "series", id = "tmdb:98765"),
             entries = listOf(
                 WatchProgressEntry(
@@ -183,6 +195,8 @@ class SeriesPlaybackResolverTest {
         )
 
         val action = meta.seriesPrimaryAction(
+            testApp.graph.ports.messages,
+            testApp.graph.watchingState,
             entries = emptyList(),
             watchedItems = emptyList(),
             todayIsoDate = "2026-03-30",
@@ -211,6 +225,8 @@ class SeriesPlaybackResolverTest {
         )
 
         val action = meta.seriesPrimaryAction(
+            testApp.graph.ports.messages,
+            testApp.graph.watchingState,
             entries = listOf(
                 WatchProgressEntry(
                     contentType = "series",

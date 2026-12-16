@@ -2,7 +2,6 @@ package com.nuvio.app.features.autosync
 
 import com.nuvio.app.core.storage.ProfileKeys
 import com.nuvio.app.core.storage.Storage
-import com.nuvio.app.core.storage.appStorage
 
 class AutoSyncPreferencesDesktopWorkflow(
     autoSyncPreferencesRepositoryRef: Lazy<AutoSyncPreferencesRepositoryWorkflow>,

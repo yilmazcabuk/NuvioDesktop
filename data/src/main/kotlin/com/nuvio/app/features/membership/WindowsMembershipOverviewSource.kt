@@ -5,9 +5,11 @@ import io.github.jan.supabase.postgrest.postgrest
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
-object WindowsMembershipOverviewSource : MembershipOverviewSource {
+class WindowsMembershipOverviewSource(
+    private val supabaseProviderRef: Lazy<SupabaseProvider>,
+) : MembershipOverviewSource {
     override suspend fun getMembershipOverview(): MembershipOverview {
-        val response = SupabaseProvider.client.postgrest
+        val response = supabaseProviderRef.value.client.postgrest
             .rpc("get_my_membership_overview")
             .decodeList<MembershipOverviewResponse>()
             .firstOrNull()

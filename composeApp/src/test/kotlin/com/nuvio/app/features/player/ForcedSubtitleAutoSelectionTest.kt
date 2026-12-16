@@ -1,10 +1,14 @@
 package com.nuvio.app.features.player
 
 import androidx.compose.ui.Modifier
+import com.nuvio.app.TestRemoteServices
+import com.nuvio.app.WindowsAdapters
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class ForcedSubtitleAutoSelectionTest {
+    private val testApp by lazy { WindowsAdapters(::TestRemoteServices) }
+
     @Test
     fun wrongLanguageForcedTrackIsTurnedOffWhileAddonSubtitlesLoad() {
         // The player auto-selected a Russian forced track (container default flag).
@@ -41,6 +45,8 @@ class ForcedSubtitleAutoSelectionTest {
 
     private fun runtime(controller: RecordingController) =
         PlayerScreenRuntime(
+            testApp.desktopServices.player,
+            lazy { testApp.graph.watchProgressRepository },
             PlayerScreenArgs(
                 profileId = 1,
                 title = "Test movie",

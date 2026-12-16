@@ -3,7 +3,6 @@ package com.nuvio.app.features.trakt
 import co.touchlab.kermit.Logger
 import com.nuvio.app.features.addons.AddonHttp
 import com.nuvio.app.features.addons.RawHttpResponse
-import com.nuvio.app.features.addons.httpRequestRaw
 import com.nuvio.app.features.library.LibraryItem
 import com.nuvio.app.text.MessageKey
 import com.nuvio.app.text.Messages

@@ -1,15 +1,15 @@
 package com.nuvio.app.features.details
 
-import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.fadeIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.Orientation
-import com.nuvio.app.core.ui.SolarIcons
-import com.nuvio.app.core.ui.nuvioDesktopDragScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -39,10 +39,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -59,28 +57,31 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.nuvio.app.isDesktop
-import com.nuvio.app.core.ui.NuvioAsyncImage as AsyncImage
 import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import com.nuvio.app.core.i18n.localizedShortMonthName
+import com.nuvio.app.core.poster.withCustomPosterUrls
+import com.nuvio.app.core.ui.NuvioAsyncImage as AsyncImage
 import com.nuvio.app.core.ui.NuvioBackButton
 import com.nuvio.app.core.ui.NuvioDesktopVerticalScrollbar
-import com.nuvio.app.core.ui.desktopPageHorizontalPaddingForWidth
 import com.nuvio.app.core.ui.SkeletonPosterRow
+import com.nuvio.app.core.ui.SolarIcons
+import com.nuvio.app.core.ui.desktopPageHorizontalPaddingForWidth
 import com.nuvio.app.core.ui.landscapePosterHeightForWidth
 import com.nuvio.app.core.ui.landscapePosterWidth
+import com.nuvio.app.core.ui.nuvioDesktopDragScroll
 import com.nuvio.app.core.ui.rememberPosterCardStyleUiState
 import com.nuvio.app.core.ui.skeleton
 import com.nuvio.app.features.details.components.DetailPosterRailSection
 import com.nuvio.app.features.details.components.ExpandableDescription
 import com.nuvio.app.features.home.MetaPreview
-import com.nuvio.app.core.poster.withCustomPosterUrls
 import com.nuvio.app.features.watchprogress.CurrentDateProvider
+import com.nuvio.app.isDesktop
+import com.nuvio.app.navigation.LocalUseNativeNavigation
+import com.nuvio.app.text.Messages
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
-import com.nuvio.app.navigation.LocalUseNativeNavigation
 
 private sealed interface PersonDetailUiState {
     data object Loading : PersonDetailUiState
@@ -500,6 +501,7 @@ private fun PersonIdentitySidebar(
     animatedVisibilityScope: AnimatedVisibilityScope?,
     modifier: Modifier = Modifier,
 ) {
+    val screenGraph = com.nuvio.app.LocalGraph.current
     val accentColor = MaterialTheme.colorScheme.primary
     val avatarUrl = person.profilePhoto?.takeIf { it.isNotBlank() } ?: fallbackProfilePhoto
     val platformContext = LocalPlatformContext.current
@@ -601,7 +603,7 @@ private fun PersonIdentitySidebar(
                 person.birthday?.let { birthday ->
                     PersonSidebarFact(
                         label = stringResource(Res.string.person_detail_born),
-                        value = personBirthLine(birthday = birthday, deathday = person.deathday),
+                        value = personBirthLine(screenGraph.ports.messages, birthday = birthday, deathday = person.deathday),
                     )
                 }
                 person.placeOfBirth?.takeIf { it.isNotBlank() }?.let { place ->
@@ -681,6 +683,7 @@ private fun HeroSection(
     sharedTransitionScope: SharedTransitionScope? = null,
     animatedVisibilityScope: AnimatedVisibilityScope? = null,
 ) {
+    val screenGraph = com.nuvio.app.LocalGraph.current
     val avatarSize = lerp(140.dp, 72.dp, collapseProgress)
     val heroScale = 1f - (collapseProgress * 0.12f)
     val heroAlpha = 1f - (collapseProgress * 0.35f)
@@ -770,8 +773,8 @@ private fun HeroSection(
             person.birthday?.let { bday ->
                 val age = calculateAge(bday, person.deathday)
                 val ageStr = if (age != null) stringResource(Res.string.person_age, age) else ""
-                val bdayDisplay = formatDateForDisplay(bday) ?: bday
-                val deathDisplay = person.deathday?.let { formatDateForDisplay(it) ?: it }
+                val bdayDisplay = formatDateForDisplay(screenGraph.ports.messages, bday) ?: bday
+                val deathDisplay = person.deathday?.let { formatDateForDisplay(screenGraph.ports.messages, it) ?: it }
                 val line = if (deathDisplay != null) {
                     buildString {
                         append(stringResource(Res.string.person_born, bdayDisplay, ""))
@@ -1238,9 +1241,9 @@ private fun buildCreditSummary(credits: List<MetaPreview>): String {
     }
 }
 
-private fun personBirthLine(birthday: String, deathday: String?): String {
-    val birthdayDisplay = formatDateForDisplay(birthday) ?: birthday
-    val deathDisplay = deathday?.let { formatDateForDisplay(it) ?: it }
+private fun personBirthLine(messages: Messages, birthday: String, deathday: String?): String {
+    val birthdayDisplay = formatDateForDisplay(messages, birthday) ?: birthday
+    val deathDisplay = deathday?.let { formatDateForDisplay(messages, it) ?: it }
     val age = calculateAge(birthday, deathday)
     return buildString {
         append(birthdayDisplay)
@@ -1286,14 +1289,14 @@ private fun calculateAge(birthday: String, deathday: String?): Int? {
     return age.takeIf { it >= 0 }
 }
 
-private fun formatDateForDisplay(date: String): String? {
+private fun formatDateForDisplay(messages: Messages, date: String): String? {
     val parts = date.split("-").mapNotNull { it.toIntOrNull() }
     if (parts.size < 3) return null
     val month = parts[1]
     val day = parts[2]
     val year = parts[0]
     return if (month in 1..12) {
-        "${localizedShortMonthName(month)} $day, $year"
+        "${localizedShortMonthName(messages, month)} $day, $year"
     } else {
         null
     }

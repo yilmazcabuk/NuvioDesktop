@@ -1,7 +1,5 @@
 package com.nuvio.app.features.library
 
-import com.nuvio.app.features.tracking.TrackingProviders
-
 import co.touchlab.kermit.Logger
 import com.nuvio.app.core.auth.AccountSession
 import com.nuvio.app.core.auth.AuthState
@@ -21,6 +19,7 @@ import com.nuvio.app.features.tracking.TrackingLibraryTabKind
 import com.nuvio.app.features.tracking.TrackingMembershipApplyResult
 import com.nuvio.app.features.tracking.TrackingMembershipResolution
 import com.nuvio.app.features.tracking.TrackingProviderId
+import com.nuvio.app.features.tracking.TrackingProviders
 import com.nuvio.app.features.tracking.TrackingRefreshIntent
 import com.nuvio.app.features.tracking.TrackingSettingsRepositoryWorkflow
 import com.nuvio.app.features.tracking.effectiveLibrarySourceMode as resolveEffectiveLibrarySourceMode
@@ -28,7 +27,6 @@ import com.nuvio.app.features.tracking.providerId
 import com.nuvio.app.features.tracking.supportsContentType
 import com.nuvio.app.text.MessageKey
 import com.nuvio.app.text.Messages
-import com.nuvio.app.text.messageText
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.CancellationException
@@ -441,6 +439,7 @@ class LibraryRepositoryWorkflow(
 
     fun libraryListTabs(item: LibraryItem? = null): List<TrackingLibraryTab> =
         libraryTabsWithLocal(
+            messages,
             trackingProviders.connectedLibraryProviders()
                 .flatMap { provider -> provider.snapshot().tabs },
         ).filter { tab ->
@@ -694,7 +693,7 @@ class LibraryRepositoryWorkflow(
             .map { (type, typeItems) ->
                 LibrarySection(
                     type = type,
-                    displayTitle = type.toLibraryDisplayTitle(),
+                    displayTitle = type.toLibraryDisplayTitle(messages),
                     items = typeItems.sortedByDescending { it.savedAtEpochMs },
                 )
             }
@@ -784,10 +783,11 @@ private val LibraryItem.isServerItem: Boolean
 private const val DEFAULT_LOCAL_LIBRARY_TAB_TITLE = "Nuvio Library"
 private const val DEFAULT_LIBRARY_OTHER_TITLE = "Other"
 
-fun localLibraryListTab(): TrackingLibraryTab =
+fun localLibraryListTab(messages: Messages): TrackingLibraryTab =
     TrackingLibraryTab(
         key = LOCAL_LIBRARY_LIST_KEY,
         title = localizedStringOrDefault(
+            messages,
             resource = MessageKey.library_local_tab_title,
             fallback = DEFAULT_LOCAL_LIBRARY_TAB_TITLE,
         ),
@@ -795,8 +795,8 @@ fun localLibraryListTab(): TrackingLibraryTab =
         kind = TrackingLibraryTabKind.WATCHLIST,
     )
 
-fun libraryTabsWithLocal(providerTabs: List<TrackingLibraryTab>): List<TrackingLibraryTab> =
-    listOf(localLibraryListTab()) + providerTabs
+fun libraryTabsWithLocal(messages: Messages, providerTabs: List<TrackingLibraryTab>): List<TrackingLibraryTab> =
+    listOf(localLibraryListTab(messages)) + providerTabs
 
 fun libraryMembershipWithLocal(
     inLocal: Boolean,
@@ -814,9 +814,9 @@ fun libraryMembershipWithRemovedList(
         this[listKey] = false
     }
 
-fun String.toLibraryDisplayTitle(): String {
+fun String.toLibraryDisplayTitle(messages: Messages): String {
     val normalized = trim()
-    if (normalized.isBlank()) return localizedLibraryOtherTitle()
+    if (normalized.isBlank()) return localizedLibraryOtherTitle(messages)
 
     return normalized
         .split('-', '_', ' ')
@@ -824,17 +824,16 @@ fun String.toLibraryDisplayTitle(): String {
         .joinToString(" ") { token ->
             token.lowercase().replaceFirstChar { char -> char.uppercase() }
         }
-        .ifBlank { localizedLibraryOtherTitle() }
+        .ifBlank { localizedLibraryOtherTitle(messages) }
 }
 
-private fun localizedLibraryOtherTitle(): String =
+private fun localizedLibraryOtherTitle(messages: Messages): String =
     localizedStringOrDefault(
+        messages,
         resource = MessageKey.library_other,
         fallback = DEFAULT_LIBRARY_OTHER_TITLE,
     )
 
-private fun localizedStringOrDefault(resource: MessageKey, fallback: String): String =
-    runCatching { runBlocking { messageText(resource) } }
+private fun localizedStringOrDefault(messages: Messages, resource: MessageKey, fallback: String): String =
+    runCatching { runBlocking { messages.resolve(resource) } }
         .getOrDefault(fallback)
-
-val LibraryRepository: LibraryRepositoryWorkflow get() = com.nuvio.app.workflows.libraryRepository

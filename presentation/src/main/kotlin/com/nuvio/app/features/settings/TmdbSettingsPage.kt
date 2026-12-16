@@ -1,10 +1,12 @@
 package com.nuvio.app.features.settings
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
@@ -12,15 +14,13 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.features.tmdb.TmdbSettings
-import com.nuvio.app.features.tmdb.TmdbSettingsRepository
+import com.nuvio.app.features.tmdb.TmdbSettingsRepositoryWorkflow
 import com.nuvio.app.features.tmdb.normalizeLanguage
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.action_save
@@ -60,6 +60,7 @@ import nuvio.composeapp.generated.resources.settings_tmdb_section_title
 import org.jetbrains.compose.resources.stringResource
 
 internal fun LazyListScope.tmdbSettingsContent(
+    tmdbSettingsRepository: TmdbSettingsRepositoryWorkflow,
     isTablet: Boolean,
     settings: TmdbSettings,
 ) {
@@ -76,13 +77,13 @@ internal fun LazyListScope.tmdbSettingsContent(
                     description = stringResource(Res.string.settings_tmdb_enable_enrichment_description),
                     checked = settings.enabled,
                     isTablet = isTablet,
-                    onCheckedChange = TmdbSettingsRepository::setEnabled,
+                    onCheckedChange = tmdbSettingsRepository::setEnabled,
                 )
                 SettingsGroupDivider(isTablet = isTablet)
                 TmdbApiKeyRow(
                     isTablet = isTablet,
                     value = settings.apiKey,
-                    onApiKeyCommitted = TmdbSettingsRepository::setApiKey,
+                    onApiKeyCommitted = tmdbSettingsRepository::setApiKey,
                 )
             }
         }
@@ -98,7 +99,7 @@ internal fun LazyListScope.tmdbSettingsContent(
                     isTablet = isTablet,
                     value = settings.language,
                     enabled = true,
-                    onLanguageCommitted = TmdbSettingsRepository::setLanguage,
+                    onLanguageCommitted = tmdbSettingsRepository::setLanguage,
                 )
             }
         }
@@ -116,7 +117,7 @@ internal fun LazyListScope.tmdbSettingsContent(
                     description = stringResource(Res.string.settings_tmdb_module_trailers_description),
                     checked = settings.useTrailers,
                     enabled = enrichmentControlsEnabled,
-                    onCheckedChange = TmdbSettingsRepository::setUseTrailers,
+                    onCheckedChange = tmdbSettingsRepository::setUseTrailers,
                 )
                 SettingsGroupDivider(isTablet = isTablet)
                 TmdbToggleRow(
@@ -125,7 +126,7 @@ internal fun LazyListScope.tmdbSettingsContent(
                     description = stringResource(Res.string.settings_tmdb_module_artwork_description),
                     checked = settings.useArtwork,
                     enabled = enrichmentControlsEnabled,
-                    onCheckedChange = TmdbSettingsRepository::setUseArtwork,
+                    onCheckedChange = tmdbSettingsRepository::setUseArtwork,
                 )
                 SettingsGroupDivider(isTablet = isTablet)
                 TmdbToggleRow(
@@ -134,7 +135,7 @@ internal fun LazyListScope.tmdbSettingsContent(
                     description = stringResource(Res.string.settings_tmdb_module_basic_info_description),
                     checked = settings.useBasicInfo,
                     enabled = enrichmentControlsEnabled,
-                    onCheckedChange = TmdbSettingsRepository::setUseBasicInfo,
+                    onCheckedChange = tmdbSettingsRepository::setUseBasicInfo,
                 )
                 SettingsGroupDivider(isTablet = isTablet)
                 TmdbToggleRow(
@@ -143,7 +144,7 @@ internal fun LazyListScope.tmdbSettingsContent(
                     description = stringResource(Res.string.settings_tmdb_module_details_description),
                     checked = settings.useDetails,
                     enabled = enrichmentControlsEnabled,
-                    onCheckedChange = TmdbSettingsRepository::setUseDetails,
+                    onCheckedChange = tmdbSettingsRepository::setUseDetails,
                 )
                 SettingsGroupDivider(isTablet = isTablet)
                 TmdbToggleRow(
@@ -152,7 +153,7 @@ internal fun LazyListScope.tmdbSettingsContent(
                     description = stringResource(Res.string.settings_tmdb_module_credits_description),
                     checked = settings.useCredits,
                     enabled = enrichmentControlsEnabled,
-                    onCheckedChange = TmdbSettingsRepository::setUseCredits,
+                    onCheckedChange = tmdbSettingsRepository::setUseCredits,
                 )
                 SettingsGroupDivider(isTablet = isTablet)
                 TmdbToggleRow(
@@ -161,7 +162,7 @@ internal fun LazyListScope.tmdbSettingsContent(
                     description = stringResource(Res.string.settings_tmdb_module_production_companies_description),
                     checked = settings.useProductions,
                     enabled = enrichmentControlsEnabled,
-                    onCheckedChange = TmdbSettingsRepository::setUseProductions,
+                    onCheckedChange = tmdbSettingsRepository::setUseProductions,
                 )
                 SettingsGroupDivider(isTablet = isTablet)
                 TmdbToggleRow(
@@ -170,7 +171,7 @@ internal fun LazyListScope.tmdbSettingsContent(
                     description = stringResource(Res.string.settings_tmdb_module_networks_description),
                     checked = settings.useNetworks,
                     enabled = enrichmentControlsEnabled,
-                    onCheckedChange = TmdbSettingsRepository::setUseNetworks,
+                    onCheckedChange = tmdbSettingsRepository::setUseNetworks,
                 )
                 SettingsGroupDivider(isTablet = isTablet)
                 TmdbToggleRow(
@@ -179,7 +180,7 @@ internal fun LazyListScope.tmdbSettingsContent(
                     description = stringResource(Res.string.settings_tmdb_module_episodes_description),
                     checked = settings.useEpisodes,
                     enabled = enrichmentControlsEnabled,
-                    onCheckedChange = TmdbSettingsRepository::setUseEpisodes,
+                    onCheckedChange = tmdbSettingsRepository::setUseEpisodes,
                 )
                 SettingsGroupDivider(isTablet = isTablet)
                 TmdbToggleRow(
@@ -188,7 +189,7 @@ internal fun LazyListScope.tmdbSettingsContent(
                     description = stringResource(Res.string.settings_tmdb_module_season_posters_description),
                     checked = settings.useSeasonPosters,
                     enabled = enrichmentControlsEnabled,
-                    onCheckedChange = TmdbSettingsRepository::setUseSeasonPosters,
+                    onCheckedChange = tmdbSettingsRepository::setUseSeasonPosters,
                 )
                 SettingsGroupDivider(isTablet = isTablet)
                 TmdbToggleRow(
@@ -197,7 +198,7 @@ internal fun LazyListScope.tmdbSettingsContent(
                     description = stringResource(Res.string.settings_tmdb_module_more_like_this_description),
                     checked = settings.useMoreLikeThis,
                     enabled = enrichmentControlsEnabled,
-                    onCheckedChange = TmdbSettingsRepository::setUseMoreLikeThis,
+                    onCheckedChange = tmdbSettingsRepository::setUseMoreLikeThis,
                 )
                 SettingsGroupDivider(isTablet = isTablet)
                 TmdbToggleRow(
@@ -206,7 +207,7 @@ internal fun LazyListScope.tmdbSettingsContent(
                     description = stringResource(Res.string.settings_tmdb_module_collections_description),
                     checked = settings.useCollections,
                     enabled = enrichmentControlsEnabled,
-                    onCheckedChange = TmdbSettingsRepository::setUseCollections,
+                    onCheckedChange = tmdbSettingsRepository::setUseCollections,
                 )
             }
         }

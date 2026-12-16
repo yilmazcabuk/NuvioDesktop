@@ -10,18 +10,20 @@ import kotlin.test.assertIs
 import kotlin.test.assertSame
 
 class WindowsAdaptersTest {
+    private val testApp by lazy { WindowsAdapters(::TestRemoteServices) }
+
     @Test
     fun customInstallationHasItsOwnProfileAndCache() {
-        val storage = workflows.ports.storage
+        val storage = testApp.graph.ports.storage
         assertEquals("Nuvio Custom", storage.rootDir.fileName.toString())
         assertEquals("Nuvio Custom", storage.cacheDir.parent.fileName.toString())
-        assertFalse(workflows.ports.installer.isSupported)
+        assertFalse(testApp.graph.ports.installer.isSupported)
     }
 
     @Test
     fun graphsDoNotShareMutableWorkflowsOrTrackingRegistrations() {
-        val first = ApplicationGraph(WindowsAdapters())
-        val second = ApplicationGraph(WindowsAdapters())
+        val first = WindowsAdapters().graph
+        val second = WindowsAdapters().graph
         assertSame(first.libraryDisplaySettingsRepository, first.libraryDisplaySettingsRepository)
         assertNotSame(first.libraryDisplaySettingsRepository, second.libraryDisplaySettingsRepository)
         assertNotSame(first.trackingProviders, second.trackingProviders)
@@ -31,8 +33,8 @@ class WindowsAdaptersTest {
 
     @Test
     fun executableSuppliesTheSameStoresToEveryCaller() {
-        assertIs<WindowsAdapters>(adapters)
-        assertIs<com.nuvio.app.features.library.WindowsLibraryStore>(workflows.stores.libraryStore)
-        assertIs<com.nuvio.app.features.watched.WindowsWatchedStore>(workflows.stores.watchedStore)
+        assertIs<WindowsAdapters>(testApp.graph.ports)
+        assertIs<com.nuvio.app.features.library.WindowsLibraryStore>(testApp.graph.stores.libraryStore)
+        assertIs<com.nuvio.app.features.watched.WindowsWatchedStore>(testApp.graph.stores.watchedStore)
     }
 }

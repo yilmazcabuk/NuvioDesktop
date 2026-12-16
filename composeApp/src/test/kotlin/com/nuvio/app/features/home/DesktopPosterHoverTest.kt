@@ -1,5 +1,7 @@
 package com.nuvio.app.features.home
 
+import com.nuvio.app.setWindowContent
+
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
@@ -28,7 +30,7 @@ class DesktopPosterHoverTest {
     @Test
     fun controllerNavigationDismissesAndBlocksPreviewsUntilMouseUse() {
         var navigating by mutableStateOf(false)
-        compose.setContent {
+        compose.setWindowContent() {
             NuvioTheme {
                 CompositionLocalProvider(
                     LocalIsControllerNavigationActive provides navigating,

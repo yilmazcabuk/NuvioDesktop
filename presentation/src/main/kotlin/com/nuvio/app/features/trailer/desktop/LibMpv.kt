@@ -1,7 +1,7 @@
 package com.nuvio.app.features.trailer.desktop
 
 import com.nuvio.app.features.player.desktop.NativePlayerBridge
-import com.nuvio.app.features.trailer.TrailerExtractionPlatform
+import com.nuvio.app.features.trailer.TrailerExtraction
 import com.sun.jna.Library
 import com.sun.jna.Native
 import com.sun.jna.Pointer
@@ -47,10 +47,8 @@ interface LibMpv : Library {
         const val RENDER_UPDATE_FRAME = 1L
 
         /** Null when libmpv cannot be loaded; trailers then report an error and stay hidden. */
-        val instance: LibMpv? by lazy(::load)
-
-        private fun load(): LibMpv? {
-            val bundled = runCatching { NativePlayerBridge.nativeLibraryDirectory }
+        internal fun load(nativePlayerBridge: NativePlayerBridge, trailerExtraction: TrailerExtraction): LibMpv? {
+            val bundled = runCatching { nativePlayerBridge.nativeLibraryDirectory }
                 .getOrNull()
                 ?.resolve("libmpv-2.dll")
                 ?.takeIf(File::isFile)
@@ -64,7 +62,7 @@ interface LibMpv : Library {
             for (candidate in candidates) {
                 val loaded = runCatching { Native.load(candidate, LibMpv::class.java, options) }
                     .onFailure { error ->
-                        TrailerExtractionPlatform.diagnostic("libmpv load failed candidate=$candidate detail=${error.message}")
+                        trailerExtraction.diagnostic("libmpv load failed candidate=$candidate detail=${error.message}")
                     }
                     .getOrNull()
                 if (loaded != null) return loaded

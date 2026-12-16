@@ -595,5 +595,3 @@ class SyncManagerWorkflow(
     }
 
 }
-
-val SyncManager: SyncManagerWorkflow get() = com.nuvio.app.workflows.syncManager

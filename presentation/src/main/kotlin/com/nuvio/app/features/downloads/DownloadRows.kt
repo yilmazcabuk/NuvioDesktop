@@ -1,5 +1,6 @@
 package com.nuvio.app.features.downloads
 
+import androidx.compose.runtime.getValue
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -17,15 +18,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.style.TextOverflow
-import com.nuvio.app.core.ui.SolarIcons
 import com.nuvio.app.core.ui.NuvioTokens
+import com.nuvio.app.core.ui.SolarIcons
 import com.nuvio.app.core.ui.accentBrush
 import com.nuvio.app.core.ui.gradientMask
 import com.nuvio.app.core.ui.nuvio
@@ -61,6 +61,7 @@ internal fun ActiveDownloadRow(
     onToggle: () -> Unit,
     onOpenActions: () -> Unit,
 ) {
+    val screenGraph = com.nuvio.app.LocalGraph.current
     val tokens = MaterialTheme.nuvio
     val progress by animateFloatAsState(targetValue = item.progressFraction, label = "downloadProgress")
     val torrentStats by DownloadTorrentStatsStore.stats.collectAsState()
@@ -69,8 +70,8 @@ internal fun ActiveDownloadRow(
         artwork = {
             DownloadThumbnail(imageUrl = item.landscapeArtwork())
         },
-        title = if (inShowPage) item.episodeDisplayTitle() else item.title,
-        subtitle = if (inShowPage) null else item.episodeLabel(),
+        title = if (inShowPage) item.episodeDisplayTitle(screenGraph.ports.messages) else item.title,
+        subtitle = if (inShowPage) null else item.episodeLabel(screenGraph.ports.messages),
         onClick = onOpenActions,
         onLongClick = onOpenActions,
         footer = {
@@ -105,6 +106,7 @@ internal fun DownloadedMovieRow(
     onPlay: () -> Unit,
     onOpenActions: () -> Unit,
 ) {
+    val screenGraph = com.nuvio.app.LocalGraph.current
     DownloadRow(
         artwork = {
             DownloadPoster(item = item)
@@ -112,7 +114,7 @@ internal fun DownloadedMovieRow(
         title = item.title,
         subtitle = listOf(
             stringResource(Res.string.media_movie),
-            formatBytes(item.sizeOnDiskBytes),
+            formatBytes(screenGraph.ports.messages, item.sizeOnDiskBytes),
         ).joinToString(DownloadTextSeparator),
         onClick = onPlay,
         onLongClick = onOpenActions,
@@ -133,6 +135,7 @@ internal fun DownloadedShowRow(
     downloadingCount: Int,
     onOpen: () -> Unit,
 ) {
+    val screenGraph = com.nuvio.app.LocalGraph.current
     val tokens = MaterialTheme.nuvio
     DownloadRow(
         artwork = {
@@ -142,7 +145,7 @@ internal fun DownloadedShowRow(
         subtitle = listOf(
             stringResource(Res.string.media_series),
             pluralStringResource(Res.plurals.downloads_episodes, episodeCount, episodeCount),
-            formatBytes(sizeBytes),
+            formatBytes(screenGraph.ports.messages, sizeBytes),
         ).joinToString(DownloadTextSeparator),
         onClick = onOpen,
         onLongClick = null,
@@ -169,6 +172,7 @@ internal fun DownloadedEpisodeRow(
     onPlay: () -> Unit,
     onOpenActions: () -> Unit,
 ) {
+    val screenGraph = com.nuvio.app.LocalGraph.current
     DownloadRow(
         artwork = {
             DownloadThumbnail(
@@ -176,9 +180,9 @@ internal fun DownloadedEpisodeRow(
                 watchProgress = watchStatus.progress,
             )
         },
-        title = item.episodeDisplayTitle(),
+        title = item.episodeDisplayTitle(screenGraph.ports.messages),
         subtitle = listOfNotNull(
-            formatBytes(item.sizeOnDiskBytes),
+            formatBytes(screenGraph.ports.messages, item.sizeOnDiskBytes),
             watchStatusText(watchStatus),
         ).joinToString(DownloadTextSeparator),
         onClick = onPlay,
@@ -340,11 +344,12 @@ private fun torrentStatusText(stats: P2pDownloadStreamStats?): String =
 
 @Composable
 private fun activeStatusText(item: DownloadItem, speedBytesPerSecond: Long?): String {
+    val screenGraph = com.nuvio.app.LocalGraph.current
     val total = item.totalBytes?.takeIf { it > 0L }
     val transferred = if (total != null) {
-        "${formatBytes(item.downloadedBytes)} / ${formatBytes(total)}"
+        "${formatBytes(screenGraph.ports.messages, item.downloadedBytes)} / ${formatBytes(screenGraph.ports.messages, total)}"
     } else {
-        formatBytes(item.downloadedBytes)
+        formatBytes(screenGraph.ports.messages, item.downloadedBytes)
     }
     if (item.status == DownloadStatus.Paused) {
         return stringResource(Res.string.downloads_status_paused, transferred)
@@ -358,7 +363,7 @@ private fun activeStatusText(item: DownloadItem, speedBytesPerSecond: Long?): St
             stringResource(Res.string.downloads_status_downloading, transferred)
         }
     }
-    val speedText = stringResource(Res.string.downloads_speed, formatBytes(speed))
+    val speedText = stringResource(Res.string.downloads_speed, formatBytes(screenGraph.ports.messages, speed))
     if (total == null) {
         return listOf(transferred, speedText).joinToString(DownloadTextSeparator)
     }

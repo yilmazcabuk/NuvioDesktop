@@ -1,5 +1,7 @@
 package com.nuvio.app.features.settings
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -16,44 +18,42 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.nuvio.app.core.ui.SolarIcons
 import com.nuvio.app.core.ui.LocalNuvioReorderSession
-import com.nuvio.app.core.ui.NuvioReorderableItem
 import com.nuvio.app.core.ui.NuvioActionLabel
 import com.nuvio.app.core.ui.NuvioLoadingIndicator
+import com.nuvio.app.core.ui.NuvioReorderableItem
 import com.nuvio.app.core.ui.NuvioToastController
-import com.nuvio.app.core.ui.PosterCardStyleRepository
+import com.nuvio.app.core.ui.PosterCardStyleRepositoryWorkflow
+import com.nuvio.app.core.ui.SolarIcons
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.core.ui.rememberPosterCardStyleUiState
-import com.nuvio.app.features.addons.AddonRepository
+import com.nuvio.app.features.addons.AddonRepositoryWorkflow
 import com.nuvio.app.features.home.HomeCatalogSettingsItem
-import com.nuvio.app.features.home.HomeCatalogSettingsRepository
+import com.nuvio.app.features.home.HomeCatalogSettingsRepositoryWorkflow
 import com.nuvio.app.features.home.components.HomeEmptyStateCard
 import com.nuvio.app.isDesktop
 import nuvio.composeapp.generated.resources.Res
-import nuvio.composeapp.generated.resources.action_retry
 import nuvio.composeapp.generated.resources.action_reset
-import nuvio.composeapp.generated.resources.layout_hide_unreleased
-import nuvio.composeapp.generated.resources.layout_hide_unreleased_sub
+import nuvio.composeapp.generated.resources.action_retry
 import nuvio.composeapp.generated.resources.layout_catalog_type
 import nuvio.composeapp.generated.resources.layout_catalog_type_sub
-import nuvio.composeapp.generated.resources.settings_homescreen_empty_message
-import nuvio.composeapp.generated.resources.settings_homescreen_empty_title
+import nuvio.composeapp.generated.resources.layout_hide_unreleased
+import nuvio.composeapp.generated.resources.layout_hide_unreleased_sub
 import nuvio.composeapp.generated.resources.settings_homescreen_addon_catalog_count
 import nuvio.composeapp.generated.resources.settings_homescreen_background_mode_description
+import nuvio.composeapp.generated.resources.settings_homescreen_empty_message
+import nuvio.composeapp.generated.resources.settings_homescreen_empty_title
 import nuvio.composeapp.generated.resources.settings_homescreen_follow_addons_order
 import nuvio.composeapp.generated.resources.settings_homescreen_follow_addons_order_description
 import nuvio.composeapp.generated.resources.settings_homescreen_keep_home_focused
@@ -76,6 +76,8 @@ import org.jetbrains.compose.resources.stringResource
 import sh.calvin.reorderable.ReorderableCollectionItemScope
 
 internal fun LazyListScope.homescreenSettingsContent(
+    homeCatalogSettingsRepository: HomeCatalogSettingsRepositoryWorkflow,
+    posterCardStyleRepository: PosterCardStyleRepositoryWorkflow,
     isTablet: Boolean,
     heroEnabled: Boolean,
     showCatalogType: Boolean,
@@ -94,7 +96,7 @@ internal fun LazyListScope.homescreenSettingsContent(
                     description = stringResource(Res.string.settings_homescreen_show_hero_description),
                     checked = heroEnabled,
                     isTablet = isTablet,
-                    onCheckedChange = HomeCatalogSettingsRepository::setHeroEnabled,
+                    onCheckedChange = homeCatalogSettingsRepository::setHeroEnabled,
                 )
                 if (isDesktop && heroEnabled) {
                     SettingsGroupDivider(isTablet = isTablet)
@@ -102,7 +104,7 @@ internal fun LazyListScope.homescreenSettingsContent(
                         isTablet = isTablet,
                         description = stringResource(Res.string.settings_homescreen_background_mode_description),
                         selectedMode = rememberPosterCardStyleUiState().homeBackgroundMode,
-                        onModeSelected = PosterCardStyleRepository::setHomeBackgroundMode,
+                        onModeSelected = posterCardStyleRepository::setHomeBackgroundMode,
                     )
                 }
                 SettingsGroupDivider(isTablet = isTablet)
@@ -111,7 +113,7 @@ internal fun LazyListScope.homescreenSettingsContent(
                     description = stringResource(Res.string.layout_catalog_type_sub),
                     checked = showCatalogType,
                     isTablet = isTablet,
-                    onCheckedChange = HomeCatalogSettingsRepository::setShowCatalogType,
+                    onCheckedChange = homeCatalogSettingsRepository::setShowCatalogType,
                 )
                 SettingsGroupDivider(isTablet = isTablet)
                 SettingsSwitchRow(
@@ -119,7 +121,7 @@ internal fun LazyListScope.homescreenSettingsContent(
                     description = stringResource(Res.string.layout_hide_unreleased_sub),
                     checked = hideUnreleasedContent,
                     isTablet = isTablet,
-                    onCheckedChange = HomeCatalogSettingsRepository::setHideUnreleasedContent,
+                    onCheckedChange = homeCatalogSettingsRepository::setHideUnreleasedContent,
                 )
             }
         }
@@ -145,6 +147,8 @@ internal fun LazyListScope.homescreenSettingsContent(
 }
 
 internal fun LazyListScope.catalogsSettingsContent(
+    addonRepository: AddonRepositoryWorkflow,
+    homeCatalogSettingsRepository: HomeCatalogSettingsRepositoryWorkflow,
     isTablet: Boolean,
     followAddonsOrder: Boolean,
     items: List<HomeCatalogSettingsItem>,
@@ -177,7 +181,7 @@ internal fun LazyListScope.catalogsSettingsContent(
                 title = stringResource(Res.string.settings_homescreen_load_failed_title),
                 message = catalogErrorMessage,
                 actionLabel = stringResource(Res.string.action_retry),
-                onActionClick = AddonRepository::refreshAll,
+                onActionClick = addonRepository::refreshAll,
             )
         }
     } else if (items.isEmpty()) {
@@ -203,7 +207,7 @@ internal fun LazyListScope.catalogsSettingsContent(
                 actions = {
                     NuvioActionLabel(
                         text = stringResource(Res.string.action_reset),
-                        onClick = HomeCatalogSettingsRepository::resetToDefaults,
+                        onClick = homeCatalogSettingsRepository::resetToDefaults,
                     )
                 },
             ) {
@@ -213,7 +217,7 @@ internal fun LazyListScope.catalogsSettingsContent(
                         description = stringResource(Res.string.settings_homescreen_follow_addons_order_description),
                         checked = followAddonsOrder,
                         isTablet = isTablet,
-                        onCheckedChange = HomeCatalogSettingsRepository::setFollowAddonsOrder,
+                        onCheckedChange = homeCatalogSettingsRepository::setFollowAddonsOrder,
                     )
                 }
             }

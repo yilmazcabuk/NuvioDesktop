@@ -3,7 +3,6 @@ package com.nuvio.app.features.debrid
 import com.nuvio.app.features.addons.AddonHttp
 import com.nuvio.app.features.addons.DefaultRawHttpResponseMaxBytes
 import com.nuvio.app.features.addons.RawHttpResponse
-import com.nuvio.app.features.addons.httpRequestRaw
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.decodeFromString
@@ -606,10 +605,3 @@ private fun multipartFormBody(boundary: String, vararg fields: Pair<String, Stri
         }
         append("--").append(boundary).append("--\r\n")
     }
-
-
-val PremiumizeApiClient: PremiumizeApiClientWorkflow get() = com.nuvio.app.workflows.premiumizeApiClient
-
-val RealDebridApiClient: RealDebridApiClientWorkflow get() = com.nuvio.app.workflows.realDebridApiClient
-
-val TorboxApiClient: TorboxApiClientWorkflow get() = com.nuvio.app.workflows.torboxApiClient

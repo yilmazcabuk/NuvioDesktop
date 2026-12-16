@@ -1,16 +1,15 @@
 package com.nuvio.app.features.streams
 
-import com.nuvio.app.text.MessageKey
-import com.nuvio.app.text.messageText
-
 import co.touchlab.kermit.Logger
+import com.nuvio.app.features.addons.AddonHttp
 import com.nuvio.app.features.addons.buildAddonResourceUrl
-import com.nuvio.app.features.addons.fetchAddonResponseText
-import com.nuvio.app.features.debrid.LocalDebridAvailabilityService
-import com.nuvio.app.features.plugins.PluginRepository
+import com.nuvio.app.features.debrid.LocalDebridAvailabilityServiceWorkflow
+import com.nuvio.app.features.plugins.PluginRepositoryWorkflow
 import com.nuvio.app.features.plugins.pluginContentId
 import com.nuvio.app.features.servers.ServerStreamSource
 import com.nuvio.app.features.usenet.UsenetStreamSource
+import com.nuvio.app.text.MessageKey
+import com.nuvio.app.text.Messages
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -21,8 +20,8 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emitAll
-import kotlinx.coroutines.flow.transformWhile
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.transformWhile
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -41,6 +40,7 @@ data class StreamSearchKey(
 
 /** The addons, servers and plugin scrapers one search queries. */
 class StreamSearchTargets(
+    private val localDebridAvailabilityServiceRef: Lazy<LocalDebridAvailabilityServiceWorkflow>,
     val type: String,
     val videoId: String,
     val season: Int?,
@@ -51,7 +51,7 @@ class StreamSearchTargets(
     /** The built-in Usenet search, when it is set up and can search this title. */
     val usenetSource: UsenetStreamSource? = null,
     /** The debrid account streams are checked with, as the checked streams are kept with the search. */
-    val debridConfiguration: String = LocalDebridAvailabilityService.cacheCheckConfiguration(),
+    val debridConfiguration: String = localDebridAvailabilityServiceRef.value.cacheCheckConfiguration(),
 ) {
     val totalTasks: Int
         get() = streamAddons.size + serverSources.size + pluginProviderGroups.sumOf { it.scrapers.size } +
@@ -76,9 +76,14 @@ class StreamSearchTargets(
  * A search in progress is joined, and a finished one is reused for a short time. Results are
  * memory-only because addon links may expire.
  */
-object StreamSearchSessions {
-    private const val COMPLETED_TTL_MS = 15 * 60 * 1_000L
-    private const val MAX_SESSIONS = 12
+class StreamSearchSessions(
+    private val addonHttp: AddonHttp,
+    private val localDebridAvailabilityServiceRef: Lazy<LocalDebridAvailabilityServiceWorkflow>,
+    private val pluginRepositoryRef: Lazy<PluginRepositoryWorkflow>,
+    private val messages: Messages,
+) {
+    private val COMPLETED_TTL_MS = 15 * 60 * 1_000L
+    private val MAX_SESSIONS = 12
 
     private val log = Logger.withTag("StreamSearchSessions")
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -151,7 +156,7 @@ object StreamSearchSessions {
                 session.job = scope.launch(start = CoroutineStart.LAZY) {
                     try {
                         coroutineScope {
-                            launchStreamSearchTasks(targets, forceRefresh) { completion ->
+                            launchStreamSearchTasks(addonHttp, localDebridAvailabilityServiceRef.value, pluginRepositoryRef.value, messages, targets, forceRefresh) { completion ->
                                 session.progress.update { it.copy(completions = it.completions + completion) }
                             }
                         }
@@ -232,6 +237,10 @@ object StreamSearchSessions {
 
 /** Queries every addon, server and plugin scraper of [targets] in parallel and reports each result. */
 private fun CoroutineScope.launchStreamSearchTasks(
+    addonHttp: AddonHttp,
+    localDebridAvailabilityService: LocalDebridAvailabilityServiceWorkflow,
+    pluginRepository: PluginRepositoryWorkflow,
+    messages: Messages,
     targets: StreamSearchTargets,
     forceRefresh: Boolean,
     onCompletion: (StreamLoadCompletion) -> Unit,
@@ -247,7 +256,7 @@ private fun CoroutineScope.launchStreamSearchTasks(
             )
             log.d { "Fetching streams from: $url" }
             val group = runCatchingUnlessCancelled {
-                val payload = fetchAddonResponseText(url = url, forceRefresh = forceRefresh)
+                val payload = addonHttp.fetchAddonResponseText(url = url, forceRefresh = forceRefresh)
                 StreamParser.parse(
                     payload = payload,
                     addonName = addon.addonName,
@@ -264,7 +273,7 @@ private fun CoroutineScope.launchStreamSearchTasks(
                     AddonStreamGroup(addon.addonName, addon.addonId, emptyList(), isLoading = false, error = error.message)
                 },
             )
-            onCompletion(StreamLoadCompletion.Addon(group.withDebridAvailability()))
+            onCompletion(StreamLoadCompletion.Addon(group.withDebridAvailability(localDebridAvailabilityService)))
         }
     }
 
@@ -280,7 +289,7 @@ private fun CoroutineScope.launchStreamSearchTasks(
     targets.pluginProviderGroups.forEach { providerGroup ->
         providerGroup.scrapers.forEach { scraper ->
             launch {
-                val completion = PluginRepository.executeScraper(
+                val completion = pluginRepository.executeScraper(
                     scraper = scraper,
                     tmdbId = pluginContentId(
                         videoId = targets.videoId,
@@ -310,7 +319,7 @@ private fun CoroutineScope.launchStreamSearchTasks(
                         StreamLoadCompletion.PluginScraper(
                             addonId = providerGroup.addonId,
                             streams = emptyList(),
-                            error = error.message ?: messageText(MessageKey.streams_failed_to_load_scraper, scraper.name),
+                            error = error.message ?: messages.resolve(MessageKey.streams_failed_to_load_scraper, scraper.name),
                         )
                     },
                 )
@@ -325,13 +334,13 @@ private fun CoroutineScope.launchStreamSearchTasks(
  * as on TV, so every screen joining the search gets the checked streams instead of asking again.
  * A failed check leaves the streams unchecked rather than ending the whole search.
  */
-private suspend fun AddonStreamGroup.withDebridAvailability(): AddonStreamGroup {
+private suspend fun AddonStreamGroup.withDebridAvailability(localDebridAvailabilityService: LocalDebridAvailabilityServiceWorkflow): AddonStreamGroup {
     if (streams.isEmpty()) return this
     val eligibleGroupIds = setOf(addonId)
-    if (!LocalDebridAvailabilityService.hasPendingCacheCheck(listOf(this), eligibleGroupIds)) return this
-    val checking = LocalDebridAvailabilityService.markChecking(listOf(this), eligibleGroupIds).firstOrNull() ?: this
+    if (!localDebridAvailabilityService.hasPendingCacheCheck(listOf(this), eligibleGroupIds)) return this
+    val checking = localDebridAvailabilityService.markChecking(listOf(this), eligibleGroupIds).firstOrNull() ?: this
     return runCatchingUnlessCancelled {
-        LocalDebridAvailabilityService.annotateCachedAvailability(listOf(checking), eligibleGroupIds).firstOrNull()
+        localDebridAvailabilityService.annotateCachedAvailability(listOf(checking), eligibleGroupIds).firstOrNull()
     }.getOrNull() ?: this
 }
 

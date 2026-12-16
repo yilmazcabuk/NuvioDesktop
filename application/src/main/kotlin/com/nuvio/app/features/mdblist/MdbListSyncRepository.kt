@@ -3,7 +3,7 @@ package com.nuvio.app.features.mdblist
 import com.nuvio.app.features.tracking.TrackingProviderId
 import com.nuvio.app.features.tracking.TrackingRefreshGate
 import com.nuvio.app.features.tracking.TrackingRefreshIntent
-import com.nuvio.app.features.tracking.TrackingSettingsRepository
+import com.nuvio.app.features.tracking.TrackingSettingsRepositoryWorkflow
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -22,6 +22,7 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
 class MdbListSyncRepository(
+    private val trackingSettingsRepositoryRef: Lazy<TrackingSettingsRepositoryWorkflow>,
     private val storage: MdbListSyncStorage,
     private val auth: MdbListAuthStore,
     private val api: MdbListApiClient,
@@ -30,7 +31,7 @@ class MdbListSyncRepository(
     private val now: () -> Long = { kotlin.time.Clock.System.now().toEpochMilliseconds() },
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
     private val ratingsEnabled: () -> Boolean = {
-        TrackingSettingsRepository.uiState.value.ratingSource == TrackingProviderId.MDBLIST
+        trackingSettingsRepositoryRef.value.uiState.value.ratingSource == TrackingProviderId.MDBLIST
     },
     private val remote: (MdbListAuthScope) -> MdbListSyncRemote = { MdbListHttpSyncRemote(api, it) }
 ) {

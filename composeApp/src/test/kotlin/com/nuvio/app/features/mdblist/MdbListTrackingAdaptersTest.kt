@@ -1,5 +1,7 @@
 package com.nuvio.app.features.mdblist
 
+import com.nuvio.app.TestRemoteServices
+import com.nuvio.app.WindowsAdapters
 import com.nuvio.app.features.tracking.TrackingExternalIds
 import com.nuvio.app.features.tracking.TrackingMediaKind
 import com.nuvio.app.features.tracking.TrackingMediaReference
@@ -7,13 +9,15 @@ import com.nuvio.app.features.tracking.TrackingScrobbleAction
 import com.nuvio.app.features.tracking.TrackingScrobbleEvent
 import com.nuvio.app.features.tracking.TrackingSeekScrobblePolicy
 import com.nuvio.app.features.watched.watchedItemKey
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.test.runTest
 
 class MdbListTrackingAdaptersTest {
+    private val testApp by lazy { WindowsAdapters(::TestRemoteServices) }
+
     @Test
     fun progressAndWatchedPortsExposeCachedEpisodesAndClearOnProfileChange() = runTest {
         val h = MdbListSyncTestHarness(backgroundScope)
@@ -21,7 +25,7 @@ class MdbListTrackingAdaptersTest {
         h.repository.ensureLoaded()
         val scrobble = MdbListScrobbleService(h.http.api, h.repository)
         val mappings = mdbListTestEpisodeMappings(backgroundScope)
-        val progress = MdbListTrackingProgressProvider(h.repository, scrobble, mappings, h.http.store, h.activeProfile, {})
+        val progress = MdbListTrackingProgressProvider(testApp.graph.ports.messages, h.repository, scrobble, mappings, h.http.store, h.activeProfile, {})
         val watched = MdbListWatchedSyncAdapter(h.repository, MdbListHistoryService(h.http.api, h.repository), mappings, h.http.store, h.activeProfile)
         assertTrue(progress.snapshot().entries.single().isCompleted)
         assertTrue(progress.ownsCompletedHistoryProjection)

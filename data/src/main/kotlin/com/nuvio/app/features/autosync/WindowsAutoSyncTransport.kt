@@ -1,6 +1,6 @@
 package com.nuvio.app.features.autosync
 
-import com.nuvio.app.features.addons.desktopHttpClient
+import com.nuvio.app.features.addons.WindowsAddonTransport
 import java.io.IOException
 import java.io.InputStream
 import java.util.concurrent.TimeUnit
@@ -27,7 +27,9 @@ private val containerIndexHttpClient: OkHttpClient by lazy {
         .build()
 }
 
-object WindowsAutoSyncTransport : AutoSyncTransport {
+class WindowsAutoSyncTransport(
+    private val windowsAddonTransportRef: Lazy<WindowsAddonTransport>,
+) : AutoSyncTransport {
     override suspend fun <T> autoSyncHttpGet(
         url: String,
         headers: Map<String, String>,
@@ -40,7 +42,7 @@ object WindowsAutoSyncTransport : AutoSyncTransport {
 
         val client = when (kind) {
             AutoSyncHttpClientKind.CONTAINER_INDEX -> containerIndexHttpClient
-            AutoSyncHttpClientKind.SUBTITLE -> desktopHttpClient
+            AutoSyncHttpClientKind.SUBTITLE -> windowsAddonTransportRef.value.client
         }
         val call = client.newCall(requestBuilder.build())
         if (timeoutMs != null) call.timeout().timeout(timeoutMs, TimeUnit.MILLISECONDS)

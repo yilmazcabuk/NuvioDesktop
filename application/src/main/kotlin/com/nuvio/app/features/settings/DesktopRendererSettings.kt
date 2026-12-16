@@ -1,7 +1,6 @@
 package com.nuvio.app.features.settings
 
 import com.nuvio.app.core.storage.Storage
-import com.nuvio.app.core.storage.appStorage
 import java.util.Locale
 
 private const val OpenGlRenderer = "OPENGL"
@@ -65,8 +64,8 @@ class DesktopRendererSettingsWorkflow(
         System.getenv(RenderApiEnvironmentVariable) ?: System.getProperty(RenderApiSystemProperty)
 }
 
-fun applyDesktopRendererPreference() {
-    DesktopRendererSettings.applyBeforeCompose()
+fun applyDesktopRendererPreference(desktopRendererSettings: DesktopRendererSettingsWorkflow) {
+    desktopRendererSettings.applyBeforeCompose()
 }
 
 fun supportsWindowsOpenGlRenderer(
@@ -91,5 +90,3 @@ fun shouldApplyStoredOpenGlRenderer(
         environmentRenderer == null &&
         systemPropertyRenderer == null &&
         supportsWindowsOpenGlRenderer(osName, osArchitecture)
-
-val DesktopRendererSettings: DesktopRendererSettingsWorkflow get() = com.nuvio.app.workflows.desktopRendererSettings

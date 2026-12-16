@@ -1,11 +1,8 @@
 package com.nuvio.app.features.watching.sync
 
-import com.nuvio.app.features.trakt.TraktWatchedShowSnapshotStore
-
 import co.touchlab.kermit.Logger
 import com.nuvio.app.features.addons.AddonHttp
 import com.nuvio.app.features.addons.RawHttpResponse
-import com.nuvio.app.features.addons.httpRequestRaw
 import com.nuvio.app.features.tmdb.TmdbServiceWorkflow
 import com.nuvio.app.features.tracking.TrackingProviderId
 import com.nuvio.app.features.tracking.TrackingWatchedProvider
@@ -14,6 +11,7 @@ import com.nuvio.app.features.trakt.TraktEpisodeMappingServiceWorkflow
 import com.nuvio.app.features.trakt.TraktPlatformClock
 import com.nuvio.app.features.trakt.TraktWatchedHttpEngine
 import com.nuvio.app.features.trakt.TraktWatchedPageClient
+import com.nuvio.app.features.trakt.TraktWatchedShowSnapshotStore
 import com.nuvio.app.features.trakt.TraktWatchedSnapshotIds
 import com.nuvio.app.features.watched.WatchedItem
 import com.nuvio.app.features.watched.normalizeWatchedMarkedAtEpochMs
@@ -31,17 +29,6 @@ import kotlinx.serialization.json.Json
 private const val BASE_URL = "https://api.trakt.tv"
 private const val WATCHED_PAGE_LIMIT = 250
 private const val WATCHED_MAX_PAGES = 1_000
-
-private val platformTraktWatchedHttpEngine = TraktWatchedHttpEngine { url, headers, maxResponseBodyBytes ->
-    httpRequestRaw(
-        method = "GET",
-        url = url,
-        headers = headers,
-        body = "",
-        maxResponseBodyBytes = maxResponseBodyBytes,
-    )
-}
-
 
 class TraktWatchedSyncAdapterWorkflow(
     private val watchedSnapshots: TraktWatchedShowSnapshotStore,
@@ -61,6 +48,16 @@ class TraktWatchedSyncAdapterWorkflow(
         encodeDefaults = false
         explicitNulls = false
     }
+    private val platformTraktWatchedHttpEngine = TraktWatchedHttpEngine { url, headers, maxResponseBodyBytes ->
+        addonHttp.httpRequestRaw(
+            method = "GET",
+            url = url,
+            headers = headers,
+            body = "",
+            maxResponseBodyBytes = maxResponseBodyBytes,
+        )
+    }
+
     private val pageClient = TraktWatchedPageClient(platformTraktWatchedHttpEngine)
     private val extraWatchedKeysLock = SynchronizedObject()
     private val extraWatchedKeysByProfile = mutableMapOf<Int, Set<String>>()

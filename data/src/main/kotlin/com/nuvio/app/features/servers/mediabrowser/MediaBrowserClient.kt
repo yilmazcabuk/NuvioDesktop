@@ -2,11 +2,11 @@ package com.nuvio.app.features.servers.mediabrowser
 
 import com.nuvio.app.core.build.AppVersionConfig
 import com.nuvio.app.core.network.readBoundedResponseBody
-import com.nuvio.app.core.sync.SyncClientIdentity
+import com.nuvio.app.core.sync.SyncClientIdentityWorkflow
+import com.nuvio.app.desktopPlatformName
 import com.nuvio.app.features.servers.ServerException
 import com.nuvio.app.features.servers.ServerFailure
-import com.nuvio.app.features.servers.ServerRepository
-import com.nuvio.app.desktopPlatformName
+import com.nuvio.app.features.servers.ServerRepositoryWorkflow
 import io.ktor.client.HttpClient
 import io.ktor.client.request.header
 import io.ktor.client.request.prepareRequest
@@ -24,6 +24,8 @@ import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.json.Json
 
 class MediaBrowserClient(
+    private val serverRepositoryRef: Lazy<ServerRepositoryWorkflow>,
+    private val syncClientIdentityRef: Lazy<SyncClientIdentityWorkflow>,
     private val authorizationHeader: String,
     private val http: HttpClient,
 ) {
@@ -34,7 +36,7 @@ class MediaBrowserClient(
     }
 
     val deviceId: String
-        get() = ServerRepository.profileDeviceId(SyncClientIdentity.currentClientId())
+        get() = serverRepositoryRef.value.profileDeviceId(syncClientIdentityRef.value.currentClientId())
 
     suspend fun <T> get(
         baseUrl: String,

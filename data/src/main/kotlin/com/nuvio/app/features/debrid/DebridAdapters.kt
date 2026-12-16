@@ -3,24 +3,24 @@ package com.nuvio.app.features.debrid
 import com.nuvio.app.features.streams.StreamClientResolve
 import com.nuvio.app.features.streams.StreamItem
 import kotlinx.coroutines.CancellationException
-import kotlinx.serialization.Serializable
 
-fun debridAdapters(): List<DebridProviderApi> = listOf(
-    TorboxDebridProviderApi(),
-    PremiumizeDebridProviderApi(),
-    RealDebridProviderApi(),
+fun debridAdapters(premiumizeApiClient: PremiumizeApiClientWorkflow, realDebridApiClient: RealDebridApiClientWorkflow, torboxApiClient: TorboxApiClientWorkflow): List<DebridProviderApi> = listOf(
+    TorboxDebridProviderApi(lazy { torboxApiClient }),
+    PremiumizeDebridProviderApi(lazy { premiumizeApiClient }),
+    RealDebridProviderApi(lazy { realDebridApiClient }),
 )
 
 private class TorboxDebridProviderApi(
+    private val torboxApiClientRef: Lazy<TorboxApiClientWorkflow>,
     private val fileSelector: TorboxFileSelector = TorboxFileSelector(),
 ) : DebridProviderApi {
     override val provider: DebridProvider = DebridProviders.Torbox
 
     override suspend fun validateApiKey(apiKey: String): Boolean =
-        TorboxApiClient.validateApiKey(apiKey)
+        torboxApiClientRef.value.validateApiKey(apiKey)
 
     override suspend fun startDeviceAuthorization(appName: String): DebridDeviceAuthorization? {
-        val response = TorboxApiClient.startDeviceAuthorization(appName = appName)
+        val response = torboxApiClientRef.value.startDeviceAuthorization(appName = appName)
         val data = response.body?.takeIf { response.isSuccessful && it.success != false }?.data
             ?: return null
         val deviceCode = data.deviceCode?.takeIf { it.isNotBlank() } ?: return null
@@ -41,7 +41,7 @@ private class TorboxDebridProviderApi(
     override suspend fun redeemDeviceAuthorization(deviceCode: String): DebridDeviceAuthorizationTokenResult {
         val normalized = deviceCode.trim()
         if (normalized.isBlank()) return DebridDeviceAuthorizationTokenResult.Failed(null)
-        val response = TorboxApiClient.redeemDeviceAuthorization(deviceCode = normalized)
+        val response = torboxApiClientRef.value.redeemDeviceAuthorization(deviceCode = normalized)
         return torboxDeviceAuthorizationTokenResult(response)
     }
 
@@ -57,11 +57,11 @@ private class TorboxDebridProviderApi(
             ?: return DirectDebridResolveResult.Stale
 
         return try {
-            val create = TorboxApiClient.createTorrent(apiKey = apiKey, magnet = magnet)
+            val create = torboxApiClientRef.value.createTorrent(apiKey = apiKey, magnet = magnet)
             val torrentId = create.body?.takeIf { it.success != false }?.data?.resolvedTorrentId()
                 ?: return create.toFailureForCreate()
 
-            val torrent = TorboxApiClient.getTorrent(apiKey = apiKey, id = torrentId)
+            val torrent = torboxApiClientRef.value.getTorrent(apiKey = apiKey, id = torrentId)
             if (!torrent.isSuccessful) {
                 return DirectDebridResolveResult.Stale
             }
@@ -70,7 +70,7 @@ private class TorboxDebridProviderApi(
                 ?: return DirectDebridResolveResult.Stale
             val fileId = file.id ?: return DirectDebridResolveResult.Stale
 
-            val link = TorboxApiClient.requestDownloadLink(
+            val link = torboxApiClientRef.value.requestDownloadLink(
                 apiKey = apiKey,
                 torrentId = torrentId,
                 fileId = fileId,
@@ -94,17 +94,18 @@ private class TorboxDebridProviderApi(
 }
 
 class PremiumizeDebridProviderApi(
+    private val premiumizeApiClientRef: Lazy<PremiumizeApiClientWorkflow>,
     private val fileSelector: PremiumizeDirectDownloadFileSelector = PremiumizeDirectDownloadFileSelector(),
     private val clientIdProvider: () -> String = { PremiumizeConfig.CLIENT_ID },
 ) : DebridProviderApi {
     override val provider: DebridProvider = DebridProviders.Premiumize
 
     override suspend fun validateApiKey(apiKey: String): Boolean =
-        PremiumizeApiClient.validateApiKey(apiKey)
+        premiumizeApiClientRef.value.validateApiKey(apiKey)
 
     override suspend fun startDeviceAuthorization(appName: String): DebridDeviceAuthorization? {
         val clientId = premiumizeClientIdOrThrow()
-        val response = PremiumizeApiClient.startDeviceAuthorization(clientId = clientId)
+        val response = premiumizeApiClientRef.value.startDeviceAuthorization(clientId = clientId)
         return premiumizeDeviceAuthorizationFromResponse(response, provider.id)
     }
 
@@ -112,7 +113,7 @@ class PremiumizeDebridProviderApi(
         val clientId = premiumizeClientIdOrThrow()
         val normalized = deviceCode.trim()
         if (normalized.isBlank()) return DebridDeviceAuthorizationTokenResult.Failed(null)
-        val response = PremiumizeApiClient.redeemDeviceAuthorization(
+        val response = premiumizeApiClientRef.value.redeemDeviceAuthorization(
             clientId = clientId,
             deviceCode = normalized,
         )
@@ -131,6 +132,7 @@ class PremiumizeDebridProviderApi(
             ?: stream.playableDirectUrl?.takeIf { it.isNotBlank() }
             ?: return DirectDebridResolveResult.Stale
         return resolvePremiumizeDirectDownload(
+            premiumizeApiClientRef.value,
             apiKey = apiKey,
             source = source,
             resolve = resolve,
@@ -148,12 +150,13 @@ class PremiumizeDebridProviderApi(
 }
 
 private class RealDebridProviderApi(
+    private val realDebridApiClientRef: Lazy<RealDebridApiClientWorkflow>,
     private val fileSelector: RealDebridFileSelector = RealDebridFileSelector(),
 ) : DebridProviderApi {
     override val provider: DebridProvider = DebridProviders.RealDebrid
 
     override suspend fun validateApiKey(apiKey: String): Boolean =
-        RealDebridApiClient.validateApiKey(apiKey)
+        realDebridApiClientRef.value.validateApiKey(apiKey)
 
     override suspend fun resolveClientStream(
         stream: StreamItem,
@@ -167,12 +170,12 @@ private class RealDebridProviderApi(
             ?: return DirectDebridResolveResult.Stale
 
         return try {
-            val add = RealDebridApiClient.addMagnet(apiKey, magnet)
+            val add = realDebridApiClientRef.value.addMagnet(apiKey, magnet)
             val torrentId = add.body?.id?.takeIf { add.isSuccessful && it.isNotBlank() }
                 ?: return add.toFailureForAdd()
             var resolved = false
             try {
-                val infoBefore = RealDebridApiClient.getTorrentInfo(apiKey, torrentId)
+                val infoBefore = realDebridApiClientRef.value.getTorrentInfo(apiKey, torrentId)
                 if (!infoBefore.isSuccessful) {
                     return DirectDebridResolveResult.Stale
                 }
@@ -184,18 +187,18 @@ private class RealDebridProviderApi(
                     episode = episode,
                 ) ?: return DirectDebridResolveResult.Stale
                 val fileId = file.id ?: return DirectDebridResolveResult.Stale
-                val select = RealDebridApiClient.selectFiles(apiKey, torrentId, fileId.toString())
+                val select = realDebridApiClientRef.value.selectFiles(apiKey, torrentId, fileId.toString())
                 if (!select.isSuccessful && select.status != 202) {
                     return DirectDebridResolveResult.Stale
                 }
 
-                val infoAfter = RealDebridApiClient.getTorrentInfo(apiKey, torrentId)
+                val infoAfter = realDebridApiClientRef.value.getTorrentInfo(apiKey, torrentId)
                 if (!infoAfter.isSuccessful) {
                     return DirectDebridResolveResult.Stale
                 }
                 val link = infoAfter.body?.firstDownloadLink()
                     ?: return DirectDebridResolveResult.Stale
-                val unrestrict = RealDebridApiClient.unrestrictLink(apiKey, link)
+                val unrestrict = realDebridApiClientRef.value.unrestrictLink(apiKey, link)
                 if (!unrestrict.isSuccessful) {
                     return DirectDebridResolveResult.Stale
                 }
@@ -211,7 +214,7 @@ private class RealDebridProviderApi(
                 )
             } finally {
                 if (!resolved) {
-                    runCatching { RealDebridApiClient.deleteTorrent(apiKey, torrentId) }
+                    runCatching { realDebridApiClientRef.value.deleteTorrent(apiKey, torrentId) }
                 }
             }
         } catch (error: Exception) {

@@ -114,6 +114,7 @@ private fun DownloadSheetHeader(
     item: DownloadItem,
     watchStatus: DownloadWatchStatus,
 ) {
+    val screenGraph = com.nuvio.app.LocalGraph.current
     val tokens = MaterialTheme.nuvio
     Row(
         modifier = Modifier
@@ -134,7 +135,7 @@ private fun DownloadSheetHeader(
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
-            item.episodeLabel()?.let { label ->
+            item.episodeLabel(screenGraph.ports.messages)?.let { label ->
                 Text(
                     text = label,
                     style = MaterialTheme.typography.bodyMedium,
@@ -145,7 +146,7 @@ private fun DownloadSheetHeader(
             }
             Text(
                 text = listOfNotNull(
-                    formatBytes(item.sizeOnDiskBytes).takeIf { item.sizeOnDiskBytes > 0L },
+                    formatBytes(screenGraph.ports.messages, item.sizeOnDiskBytes).takeIf { item.sizeOnDiskBytes > 0L },
                     item.providerName.takeIf { it.isNotBlank() },
                 ).joinToString(DownloadTextSeparator),
                 style = MaterialTheme.nuvioTypeScale.bodySm,

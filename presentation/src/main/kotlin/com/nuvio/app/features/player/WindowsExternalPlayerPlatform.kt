@@ -1,14 +1,24 @@
 package com.nuvio.app.features.player
 
+import com.nuvio.app.features.addons.AddonEventDispatcherWorkflow
 import com.nuvio.app.features.player.desktop.DesktopHostOs
 import com.nuvio.app.features.player.desktop.DesktopPlaybackUserAgent
+import com.nuvio.app.features.profiles.ProfileRepositoryWorkflow
+import com.nuvio.app.features.tracking.TrackingScrobbleCoordinatorWorkflow
+import com.nuvio.app.features.watchprogress.WatchProgressRepositoryWorkflow
 import java.awt.FileDialog
 import java.awt.Frame
 import java.awt.KeyboardFocusManager
 import java.io.File
 import java.net.URI
 
-object ExternalPlayerPlatform {
+class ExternalPlayerPlatform(
+    private val addonEventDispatcherRef: Lazy<AddonEventDispatcherWorkflow>,
+    private val profileRepositoryRef: Lazy<ProfileRepositoryWorkflow>,
+    private val playerSettingsStore: PlayerSettingsStore,
+    private val trackingScrobbleCoordinatorRef: Lazy<TrackingScrobbleCoordinatorWorkflow>,
+    private val watchProgressRepositoryRef: Lazy<WatchProgressRepositoryWorkflow>,
+) {
     fun defaultPlayerId(): String? = null
 
     @Volatile
@@ -18,7 +28,7 @@ object ExternalPlayerPlatform {
         val registered = if (refresh) null else handlers
         val current = registered ?: registeredVideoPlayers().also { handlers = it }
         val installed = installedPlayers(DesktopHostOs.current, handlers = current)
-        val custom = PlayerSettingsStorage.loadCustomPlayerPath()?.let { customPlayer(File(it)) } ?: return installed
+        val custom = playerSettingsStore.loadCustomPlayerPath()?.let { customPlayer(File(it)) } ?: return installed
         return installed.filterNot { it.executable == custom.executable } + custom
     }
 
@@ -30,7 +40,7 @@ object ExternalPlayerPlatform {
     internal fun selectCustomPlayer(file: File): ExternalPlayerApp? {
         val player = customPlayer(file) ?: return null
         players().firstOrNull { it.executable == player.executable }?.let { return it.app }
-        PlayerSettingsStorage.saveCustomPlayerPath(file.absolutePath)
+        playerSettingsStore.saveCustomPlayerPath(file.absolutePath)
         return player.app
     }
 
@@ -57,8 +67,8 @@ object ExternalPlayerPlatform {
         ExternalPlayerIntentResult.NotConfigured -> ExternalPlayerOpenResult.NotConfigured
         ExternalPlayerIntentResult.Failed -> ExternalPlayerOpenResult.Failed
         is ExternalPlayerIntentResult.Success -> {
-            val process = launchExternalPlayer(intent.intent) { result ->
-                result?.let { recordExternalPlaybackProgress(it, null) }
+            val process = launchExternalPlayer(addonEventDispatcherRef.value, profileRepositoryRef.value, trackingScrobbleCoordinatorRef.value, watchProgressRepositoryRef.value, intent.intent) { result ->
+                result?.let { recordExternalPlaybackProgress(addonEventDispatcherRef.value, profileRepositoryRef.value, trackingScrobbleCoordinatorRef.value, watchProgressRepositoryRef.value, it, null) }
             }
             if (process != null) ExternalPlayerOpenResult.Opened else ExternalPlayerOpenResult.Failed
         }

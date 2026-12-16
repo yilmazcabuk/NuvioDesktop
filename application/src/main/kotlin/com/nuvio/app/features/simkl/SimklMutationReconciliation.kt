@@ -2,8 +2,10 @@ package com.nuvio.app.features.simkl
 
 import com.nuvio.app.features.tracking.TrackingMediaKind
 import com.nuvio.app.features.tracking.TrackingMediaReference
+import com.nuvio.app.features.tracking.TrackingSettingsRepositoryWorkflow
 
 fun SimklSyncSnapshot.applyMutationReceipt(
+    trackingSettingsRepository: TrackingSettingsRepositoryWorkflow,
     receipt: SimklMutationReceipt,
     committedAtEpochMs: Long,
 ): SimklSyncSnapshot {
@@ -11,11 +13,12 @@ fun SimklSyncSnapshot.applyMutationReceipt(
     return when (val mutation = receipt.mutation) {
         is SimklCommittedMutation.MoveToList -> withListMutations(mutation.items, committedAt)
         is SimklCommittedMutation.AddToHistory -> withHistoryMutations(
+            trackingSettingsRepository,
             mutation.items,
             committedAtEpochMs,
         )
         is SimklCommittedMutation.RemoveFromHistory -> withoutHistory(mutation.items)
-    }.reconcileWatchedPlayback()
+    }.reconcileWatchedPlayback(trackingSettingsRepository)
 }
 
 private fun SimklSyncSnapshot.withListMutations(
@@ -53,6 +56,7 @@ private fun SimklSyncSnapshot.withListMutations(
 }
 
 private fun SimklSyncSnapshot.withHistoryMutations(
+    trackingSettingsRepository: TrackingSettingsRepositoryWorkflow,
     mutations: List<SimklResolvedHistoryMutation>,
     committedAtEpochMs: Long,
 ): SimklSyncSnapshot {
@@ -61,6 +65,7 @@ private fun SimklSyncSnapshot.withHistoryMutations(
         val request = mutation.request
         val mediaType = mutation.mediaType ?: request.media.kind.toSimklMediaType()
         updated = updated.applyScrobbleResult(
+            trackingSettingsRepository,
             result = SimklScrobbleResult(
                 outcome = SimklScrobbleOutcome.SCROBBLE,
                 playbackId = null,

@@ -1,5 +1,7 @@
 package com.nuvio.app.features.trakt
 
+import com.nuvio.app.TestRemoteServices
+import com.nuvio.app.WindowsAdapters
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -7,6 +9,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class TraktEpisodeMappingServiceTest {
+    private val testApp by lazy { WindowsAdapters(::TestRemoteServices) }
 
     @Test
     fun `same structure compares per-season episode counts`() {
@@ -26,8 +29,8 @@ class TraktEpisodeMappingServiceTest {
             episode(2, 1),
         )
 
-        assertFalse(TraktEpisodeMappingService.hasSameSeasonStructure(addon, sameSeasonsDifferentCounts))
-        assertTrue(TraktEpisodeMappingService.hasSameSeasonStructure(addon, sameCounts))
+        assertFalse(testApp.graph.traktEpisodeMappingService.hasSameSeasonStructure(addon, sameSeasonsDifferentCounts))
+        assertTrue(testApp.graph.traktEpisodeMappingService.hasSameSeasonStructure(addon, sameCounts))
     }
 
     @Test
@@ -45,7 +48,7 @@ class TraktEpisodeMappingServiceTest {
             episode(1, 4),
         )
 
-        val mapped = TraktEpisodeMappingService.remapEpisodeByTitleOrIndex(
+        val mapped = testApp.graph.traktEpisodeMappingService.remapEpisodeByTitleOrIndex(
             requestedSeason = 2,
             requestedEpisode = 1,
             requestedVideoId = null,
@@ -73,7 +76,7 @@ class TraktEpisodeMappingServiceTest {
             episode(1, 4),
         )
 
-        val mapped = TraktEpisodeMappingService.reverseRemapEpisodeByTitleOrIndex(
+        val mapped = testApp.graph.traktEpisodeMappingService.reverseRemapEpisodeByTitleOrIndex(
             requestedSeason = 1,
             requestedEpisode = 3,
             requestedTitle = null,
@@ -96,7 +99,7 @@ class TraktEpisodeMappingServiceTest {
             episode(1, 2, title = "The Storm!"),
         )
 
-        val mapped = TraktEpisodeMappingService.remapEpisodeByTitleOrIndex(
+        val mapped = testApp.graph.traktEpisodeMappingService.remapEpisodeByTitleOrIndex(
             requestedSeason = 1,
             requestedEpisode = 1,
             requestedVideoId = null,
@@ -120,7 +123,7 @@ class TraktEpisodeMappingServiceTest {
             episode(1, 2, title = "Episode 1"),
         )
 
-        val mapped = TraktEpisodeMappingService.remapEpisodeByTitleOrIndex(
+        val mapped = testApp.graph.traktEpisodeMappingService.remapEpisodeByTitleOrIndex(
             requestedSeason = 1,
             requestedEpisode = 1,
             requestedVideoId = null,
@@ -144,7 +147,7 @@ class TraktEpisodeMappingServiceTest {
             episode(1, 2, title = "Pilot"),
         )
 
-        val mapped = TraktEpisodeMappingService.remapEpisodeByTitleOrIndex(
+        val mapped = testApp.graph.traktEpisodeMappingService.remapEpisodeByTitleOrIndex(
             requestedSeason = 1,
             requestedEpisode = 1,
             requestedVideoId = null,
@@ -168,7 +171,7 @@ class TraktEpisodeMappingServiceTest {
             episode(1, 2),
         )
 
-        val mapped = TraktEpisodeMappingService.remapEpisodeByTitleOrIndex(
+        val mapped = testApp.graph.traktEpisodeMappingService.remapEpisodeByTitleOrIndex(
             requestedSeason = 1,
             requestedEpisode = 1,
             requestedVideoId = "show:2:1",
@@ -189,7 +192,7 @@ class TraktEpisodeMappingServiceTest {
         )
         val trakt = listOf(episode(1, 1))
 
-        val mapped = TraktEpisodeMappingService.remapEpisodeByTitleOrIndex(
+        val mapped = testApp.graph.traktEpisodeMappingService.remapEpisodeByTitleOrIndex(
             requestedSeason = 1,
             requestedEpisode = 2,
             requestedVideoId = null,

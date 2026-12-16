@@ -1,17 +1,19 @@
 package com.nuvio.app.features.trakt
 
-import com.nuvio.app.workflows
-
+import com.nuvio.app.TestRemoteServices
+import com.nuvio.app.WindowsAdapters
 import com.nuvio.app.features.tracking.TrackingRefreshIntent
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class TraktTrackingLibraryProviderTest {
+    private val testApp by lazy { WindowsAdapters(::TestRemoteServices) }
+
     @Test
     fun `connection events preserve forced Trakt refreshes`() {
         assertEquals(
             TrackingRefreshIntent.INVALIDATED,
-            workflows.traktTrackingLibraryProvider.connectionRefreshIntent,
+            testApp.graph.traktTrackingLibraryProvider.connectionRefreshIntent,
         )
     }
 

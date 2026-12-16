@@ -1,13 +1,16 @@
 package com.nuvio.app.features.details
 
 import co.touchlab.kermit.Logger
-import com.nuvio.app.features.addons.httpRequestRaw
+import com.nuvio.app.features.addons.AddonHttp
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
 
-object WindowsEpisodeRatingsSource : EpisodeRatingsSource {
+class WindowsEpisodeRatingsSource(
+    private val addonHttp: AddonHttp,
+) : EpisodeRatingsSource {
     override suspend fun getSeasonRatings(tmdbId: Int): List<SeriesGraphSeasonRatingsDto> =
         requestSeasonRatings(
+            addonHttp,
             baseUrl = ImdbEpisodeRatingsConfig.IMDB_RATINGS_API_BASE_URL,
             showId = tmdbId.toString(),
         )
@@ -17,6 +20,7 @@ private val seriesGraphLog = Logger.withTag("SeriesGraphApi")
 private val seriesGraphJson = Json { ignoreUnknownKeys = true }
 
 private suspend fun requestSeasonRatings(
+    addonHttp: AddonHttp,
     baseUrl: String,
     showId: String,
 ): List<SeriesGraphSeasonRatingsDto> {
@@ -24,7 +28,7 @@ private suspend fun requestSeasonRatings(
     if (resolvedBaseUrl.isBlank()) return emptyList()
 
     return runCatching {
-        val response = httpRequestRaw(
+        val response = addonHttp.httpRequestRaw(
             method = "GET",
             url = "$resolvedBaseUrl/api/shows/$showId/season-ratings",
             headers = mapOf("Accept" to "application/json"),

@@ -1,6 +1,7 @@
 package com.nuvio.app.features.library.sync
 
 import com.nuvio.app.core.network.SupabaseProvider
+import com.nuvio.app.core.sync.SyncClientIdentityWorkflow
 import com.nuvio.app.core.sync.putSyncOriginClientId
 import com.nuvio.app.features.library.LibraryItem
 import io.github.jan.supabase.postgrest.postgrest
@@ -10,7 +11,10 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.put
 
-object SupabaseLibrarySyncAdapter : LibrarySyncAdapter {
+class SupabaseLibrarySyncAdapter(
+    private val supabaseProviderRef: Lazy<SupabaseProvider>,
+    private val syncClientIdentityRef: Lazy<SyncClientIdentityWorkflow>,
+) : LibrarySyncAdapter {
     private val json = Json {
         ignoreUnknownKeys = true
         encodeDefaults = true
@@ -26,7 +30,7 @@ object SupabaseLibrarySyncAdapter : LibrarySyncAdapter {
                 put("p_limit", limit)
                 put("p_offset", offset)
             }
-            SupabaseProvider.client.postgrest
+            supabaseProviderRef.value.client.postgrest
                 .rpc("sync_pull_library", params)
                 .decodeList<LibrarySyncItem>()
                 .map(LibrarySyncItem::toLibraryItem)
@@ -36,7 +40,7 @@ object SupabaseLibrarySyncAdapter : LibrarySyncAdapter {
         val params = buildJsonObject {
             put("p_profile_id", profileId)
         }
-        return SupabaseProvider.client.postgrest
+        return supabaseProviderRef.value.client.postgrest
             .rpc("sync_get_library_delta_cursor", params)
             .decodeAs<Long>()
     }
@@ -51,7 +55,7 @@ object SupabaseLibrarySyncAdapter : LibrarySyncAdapter {
             put("p_since_event_id", sinceEventId)
             put("p_limit", limit)
         }
-        return SupabaseProvider.client.postgrest
+        return supabaseProviderRef.value.client.postgrest
             .rpc("sync_pull_library_delta", params)
             .decodeList<LibraryDeltaSyncItem>()
             .map { event ->
@@ -71,9 +75,9 @@ object SupabaseLibrarySyncAdapter : LibrarySyncAdapter {
             val params = buildJsonObject {
                 put("p_profile_id", profileId)
                 put("p_items", json.encodeToJsonElement(batch.map(LibraryItem::toSyncItem)))
-                putSyncOriginClientId()
+                putSyncOriginClientId(syncClientIdentityRef.value)
             }
-            SupabaseProvider.client.postgrest.rpc("sync_push_library_items", params)
+            supabaseProviderRef.value.client.postgrest.rpc("sync_push_library_items", params)
         }
     }
 
@@ -85,9 +89,9 @@ object SupabaseLibrarySyncAdapter : LibrarySyncAdapter {
             val params = buildJsonObject {
                 put("p_profile_id", profileId)
                 put("p_keys", json.encodeToJsonElement(batch))
-                putSyncOriginClientId()
+                putSyncOriginClientId(syncClientIdentityRef.value)
             }
-            SupabaseProvider.client.postgrest.rpc("sync_delete_library_items", params)
+            supabaseProviderRef.value.client.postgrest.rpc("sync_delete_library_items", params)
         }
     }
 }

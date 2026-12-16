@@ -1,17 +1,20 @@
 package com.nuvio.app.features.player
 
-import com.nuvio.app.core.storage.appStorage
-import com.nuvio.app.features.addons.desktopHttpClient
+import com.nuvio.app.core.storage.Storage
+import com.nuvio.app.features.addons.WindowsAddonTransport
+import java.nio.file.Files
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.withContext
 import okhttp3.Request
-import java.nio.file.Files
-import java.util.concurrent.TimeUnit
 
-object WindowsSubtitleCache : ExternalSubtitleCache {
-    private val client by lazy { desktopHttpClient.newBuilder().callTimeout(5, TimeUnit.SECONDS).build() }
+class WindowsSubtitleCache(
+    private val windowsAddonTransportRef: Lazy<WindowsAddonTransport>,
+    private val storage: Storage,
+) : ExternalSubtitleCache {
+    private val client by lazy { windowsAddonTransportRef.value.client.newBuilder().callTimeout(5, TimeUnit.SECONDS).build() }
 
     override suspend fun cacheForExternalPlayer(subtitles: List<SubtitleInput>): List<SubtitleInput>? =
         withContext(Dispatchers.IO) {
@@ -31,7 +34,7 @@ object WindowsSubtitleCache : ExternalSubtitleCache {
             }
             if (PlayerSubtitleCueParser.parse(text, subtitle.url).isEmpty()) return null
             val extension = PlayerSubtitleCueParser.fileExtension(text, subtitle.url)
-            val directory = Files.createDirectories(appStorage.cacheDir.resolve("external-subtitles"))
+            val directory = Files.createDirectories(storage.cacheDir.resolve("external-subtitles"))
             val file = Files.createTempFile(directory, "track-", ".$extension")
             file.toFile().deleteOnExit()
             Files.writeString(file, text)

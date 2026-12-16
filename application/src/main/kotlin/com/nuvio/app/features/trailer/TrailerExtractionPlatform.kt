@@ -1,7 +1,5 @@
 package com.nuvio.app.features.trailer
 
-import com.nuvio.app.adapters
-
 interface TrailerExtraction {
     val diagnosticsEnabled: Boolean
     val defaultHeaders: Map<String, String>
@@ -23,5 +21,3 @@ interface TrailerExtraction {
         bestAudio: StreamCandidate?,
     ): TrailerPlaybackSource?
 }
-
-val TrailerExtractionPlatform: TrailerExtraction get() = adapters.trailers

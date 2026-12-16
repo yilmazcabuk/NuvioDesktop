@@ -1,8 +1,8 @@
 package com.nuvio.app.features.player.desktop
 
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.WindowState
 import co.touchlab.kermit.Logger
@@ -76,7 +76,9 @@ internal fun isDesktopAppFullscreen(window: Window? = null): Boolean =
 internal val desktopFullscreenChanges: StateFlow<Int>
     get() = DesktopAppFullscreen.changes
 
-internal class DesktopAppFullscreenController {
+internal class DesktopAppFullscreenController(
+    private val nativePlayerBridgeRef: Lazy<NativePlayerBridge>,
+) {
     private val log = Logger.withTag("DesktopAppFullscreen")
     private var windowsFullscreenState by mutableStateOf<WindowsFullscreenState?>(null)
 
@@ -123,7 +125,7 @@ internal class DesktopAppFullscreenController {
 
         val hwnd = AwtNativeViewResolver.resolveNativeViewPointer(window)
         runCatching {
-            NativePlayerBridge.setWindowBorderlessFullscreen(
+            nativePlayerBridgeRef.value.setWindowBorderlessFullscreen(
                 windowHwnd = hwnd,
                 fullscreen = true,
                 x = (screenBounds.x * scaleX).toInt(),
@@ -146,7 +148,7 @@ internal class DesktopAppFullscreenController {
 
     private fun exitWindowsFullscreen(window: Window, windowState: WindowState? = null) {
         val fullscreenState = windowsFullscreenState?.takeIf { it.window === window } ?: return
-        NativePlayerBridge.setWindowBorderlessFullscreen(
+        nativePlayerBridgeRef.value.setWindowBorderlessFullscreen(
             windowHwnd = fullscreenState.windowHwnd,
             fullscreen = false,
             x = 0,

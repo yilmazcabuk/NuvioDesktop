@@ -1,23 +1,22 @@
 package com.nuvio.app.features.player
 
-import com.nuvio.app.core.i18n.localizedSeasonEpisodeCode
-import com.nuvio.app.core.network.NetworkCondition
-import com.nuvio.app.core.network.NetworkStatusRepository
-import com.nuvio.app.core.ui.LocalFold
-import com.nuvio.app.core.ui.NuvioToastController
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.nuvio.app.features.shuffle.ShuffleSurface
-import com.nuvio.app.features.shuffle.watchedShuffleEpisodes
-import com.nuvio.app.features.shuffle.shuffleEpisodeProgress
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nuvio.app.core.i18n.localizedSeasonEpisodeCode
+import com.nuvio.app.core.network.NetworkCondition
+import com.nuvio.app.core.network.NetworkStatusRepositoryWorkflow
+import com.nuvio.app.core.ui.LocalFold
+import com.nuvio.app.core.ui.NuvioToastController
 import com.nuvio.app.features.addons.AddonPlayerAction
+import com.nuvio.app.features.debrid.DirectDebridPlayableResult
+import com.nuvio.app.features.debrid.DirectDebridPlaybackResolverWorkflow
 import com.nuvio.app.features.p2p.P2pStreamRequest
 import com.nuvio.app.features.p2p.P2pStreamingState
 import com.nuvio.app.features.player.skip.AutoSkipSegmentType
@@ -26,21 +25,20 @@ import com.nuvio.app.features.player.skip.PlayerNextEpisodeRules
 import com.nuvio.app.features.player.skip.SkipIntervalLookup
 import com.nuvio.app.features.player.skip.autoSkipKey
 import com.nuvio.app.features.player.skip.autoSkipKeysCompletedBy
+import com.nuvio.app.features.player.skip.internalSkipAction
+import com.nuvio.app.features.player.skip.intervalsAtSeekPositions
 import com.nuvio.app.features.player.skip.resolveSkipIntervalLookup
 import com.nuvio.app.features.player.skip.segmentCategory
 import com.nuvio.app.features.player.skip.shouldAutoSkip
-import com.nuvio.app.features.player.skip.internalSkipAction
-import com.nuvio.app.features.player.skip.intervalsAtSeekPositions
-import com.nuvio.app.features.servers.ServerPlayback
-import com.nuvio.app.features.servers.ServerStreams
-import com.nuvio.app.features.streams.StreamLinkCacheRepository
-import com.nuvio.app.features.debrid.DirectDebridPlayableResult
-import com.nuvio.app.features.debrid.DirectDebridPlaybackResolver
+import com.nuvio.app.features.shuffle.ShuffleSurface
+import com.nuvio.app.features.shuffle.shuffleEpisodeProgress
+import com.nuvio.app.features.shuffle.watchedShuffleEpisodes
 import com.nuvio.app.features.streams.StreamItem
 import com.nuvio.app.features.streams.hasLikelyExpiringPlaybackCredentials
 import com.nuvio.app.features.tracking.TrackingScrobbleAction
-import com.nuvio.app.isDesktop
 import com.nuvio.app.features.watchprogress.buildPlaybackVideoId
+import com.nuvio.app.isDesktop
+import com.nuvio.app.text.Messages
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -66,8 +64,8 @@ private data class PlayerSnapshotSignals(
  * True when the app already knows it has no usable connection. Unknown/Checking states are
  * treated as "not offline" so we never suppress work we are not sure about.
  */
-internal fun isNetworkOffline(): Boolean =
-    NetworkStatusRepository.uiState.value.condition == NetworkCondition.NoInternet
+internal fun isNetworkOffline(networkStatusRepository: NetworkStatusRepositoryWorkflow): Boolean =
+    networkStatusRepository.uiState.value.condition == NetworkCondition.NoInternet
 
 @Composable
 private fun rememberNetworkCondition(): NetworkCondition {
@@ -336,7 +334,7 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
         val effectiveFetchKey = if (p2pResolvedSourceUrl != null) "$fetchKey|p2p" else fetchKey
         if (autoFetchedAddonSubtitlesForKey == effectiveFetchKey) return@LaunchedEffect
         // Offline: leave the key unset so the fetch can run once connectivity returns.
-        if (isNetworkOffline()) return@LaunchedEffect
+        if (isNetworkOffline(services.networkStatusRepository)) return@LaunchedEffect
         autoFetchedAddonSubtitlesForKey = effectiveFetchKey
         fetchAddonSubtitlesForActiveItem()
     }
@@ -683,7 +681,7 @@ private fun PlayerScreenRuntime.BindPlayerMetadataAndSkipEffects() {
             season = activeSeasonNumber,
             episode = activeEpisodeNumber,
         ) ?: return@LaunchedEffect
-        if (isNetworkOffline()) return@LaunchedEffect
+        if (isNetworkOffline(services.networkStatusRepository)) return@LaunchedEffect
 
         launch {
             val intervals = withTimeoutOrNull(SKIP_INTERVAL_RESOLVE_TIMEOUT_MS) {
@@ -843,7 +841,7 @@ private fun PlayerScreenRuntime.BindPlayerMetadataAndSkipEffects() {
         val nextVideo = if (shuffleSettings.enabled) {
             graph.episodeShuffleRepository.shuffle.select(
                 profileId, parentMetaId, playerMetaVideos, shuffleSettings.includeWatched,
-                watchedShuffleEpisodes(parentMetaId, parentMetaType, playerMetaVideos, watchedUiState.watchedKeys),
+                watchedShuffleEpisodes(services.watchingState, parentMetaId, parentMetaType, playerMetaVideos, watchedUiState.watchedKeys),
                 shuffleEpisodeProgress(parentMetaId, watchProgressUiState.entries),
                 ShuffleSurface.PLAYBACK, current = curSeason to curEpisode,
             )
@@ -954,6 +952,7 @@ private fun PlayerScreenRuntime.buildNowPlayingInfo(): PlayerNowPlayingInfo {
     return PlayerNowPlayingInfo(
         title = title.ifBlank { activeStreamTitle },
         subtitle = buildNowPlayingSubtitle(
+            services.messages,
             isEpisode = isEpisode,
             seasonNumber = activeSeasonNumber,
             episodeNumber = activeEpisodeNumber,
@@ -964,6 +963,7 @@ private fun PlayerScreenRuntime.buildNowPlayingInfo(): PlayerNowPlayingInfo {
 }
 
 private fun buildNowPlayingSubtitle(
+    messages: Messages,
     isEpisode: Boolean,
     seasonNumber: Int?,
     episodeNumber: Int?,
@@ -972,7 +972,7 @@ private fun buildNowPlayingSubtitle(
     if (!isEpisode) return null
 
     val episodeParts = buildList {
-        localizedSeasonEpisodeCode(seasonNumber, episodeNumber)?.let { add(it) }
+        localizedSeasonEpisodeCode(messages, seasonNumber, episodeNumber)?.let { add(it) }
         episodeTitle?.takeIf { it.isNotBlank() }?.let { add(it) }
     }
 
@@ -988,14 +988,14 @@ private fun firstNonBlankUrl(vararg values: String?): String? =
 
 internal fun PlayerScreenRuntime.removeFailedStreamFromCache() {
     val currentVideoId = activeVideoId ?: return
-    val cacheKey = StreamLinkCacheRepository.contentKey(
+    val cacheKey = services.streamLinkCacheRepository.contentKey(
         type = contentType ?: parentMetaType,
         videoId = currentVideoId,
         parentMetaId = parentMetaId,
         season = activeSeasonNumber,
         episode = activeEpisodeNumber,
     )
-    StreamLinkCacheRepository.remove(cacheKey)
+    services.streamLinkCacheRepository.remove(cacheKey)
 }
 
 /**
@@ -1008,7 +1008,7 @@ internal fun PlayerScreenRuntime.removeFailedStreamFromCache() {
  */
 internal fun PlayerScreenRuntime.tryRefreshExpiredLinkAfterError(message: String?): Boolean {
     if (sourceReplacementInProgress) return true
-    if (ServerStreams.isServerSourceId(activeProviderAddonId)) return retryServerSourceAfterError(message)
+    if (services.serverStreams.isServerSourceId(activeProviderAddonId)) return retryServerSourceAfterError(message)
     val failedUrl = activeSourceUrl
     if (failedUrl.isBlank()) return false
     val fromLinkCache = failedUrl == linkCacheSourceUrl
@@ -1035,7 +1035,7 @@ internal fun PlayerScreenRuntime.tryRefreshExpiredLinkAfterError(message: String
 
     credentialRefreshJob = scope.launch {
         val stream = try {
-            PlayerStreamsRepository.loadSources(
+            services.playerStreamsRepository.loadSources(
                 type = type,
                 parentMetaId = parentMetaId,
                 videoId = currentVideoId,
@@ -1047,8 +1047,9 @@ internal fun PlayerScreenRuntime.tryRefreshExpiredLinkAfterError(message: String
             var refreshedStream: StreamItem? = null
             var pollCount = 0
             while (pollCount < CREDENTIAL_REFRESH_POLL_COUNT && refreshedStream == null) {
-                val state = PlayerStreamsRepository.sourceState.value
+                val state = services.playerStreamsRepository.sourceState.value
                 refreshedStream = findCredentialRefreshCandidate(
+                    services.directDebridPlaybackResolver,
                     streams = state.groups.flatMap { it.streams },
                     failedUrl = failedUrl,
                     expectedProviderAddonId = expectedProviderAddonId,
@@ -1071,7 +1072,7 @@ internal fun PlayerScreenRuntime.tryRefreshExpiredLinkAfterError(message: String
 
             refreshedStream?.let { candidate ->
                 val unresolved = if (candidate.debridResolved) candidate.copy(url = null, debridResolved = false) else candidate
-                val resolved = DirectDebridPlaybackResolver.resolveToPlayableStream(
+                val resolved = services.directDebridPlaybackResolver.resolveToPlayableStream(
                     stream = unresolved,
                     season = season,
                     episode = episode,
@@ -1080,7 +1081,7 @@ internal fun PlayerScreenRuntime.tryRefreshExpiredLinkAfterError(message: String
                 (resolved as? DirectDebridPlayableResult.Success)?.stream
             }
         } finally {
-            PlayerStreamsRepository.stopSourcesLoading()
+            services.playerStreamsRepository.stopSourcesLoading()
         }
         if (activeSourceUrl != failedUrl) return@launch
         val refreshedUrl = stream?.playableDirectUrl
@@ -1101,7 +1102,7 @@ private fun PlayerScreenRuntime.retryServerSourceAfterError(message: String?): B
     val savedPositionMs = playbackSnapshot.positionMs.coerceAtLeast(0L)
     errorMessage = null
     credentialRefreshJob = scope.launch {
-        val playback = ServerPlayback.fallback(failedUrl)
+        val playback = services.serverPlayback.fallback(failedUrl)
         if (playback == null) {
             errorMessage = message
             controlsVisible = !playerControlsLocked
@@ -1117,6 +1118,7 @@ private fun PlayerScreenRuntime.retryServerSourceAfterError(message: String?): B
 }
 
 internal fun findCredentialRefreshCandidate(
+    directDebridPlaybackResolver: DirectDebridPlaybackResolverWorkflow,
     streams: List<StreamItem>,
     failedUrl: String,
     expectedProviderAddonId: String?,
@@ -1125,7 +1127,7 @@ internal fun findCredentialRefreshCandidate(
     expectedBingeGroup: String?,
     expectedInfoHash: String? = null,
     expectedFilename: String? = null,
-    canResolveDebrid: (StreamItem) -> Boolean = DirectDebridPlaybackResolver::shouldResolveToPlayableStream,
+    canResolveDebrid: (StreamItem) -> Boolean = directDebridPlaybackResolver::shouldResolveToPlayableStream,
 ): StreamItem? =
     streams
         .asSequence()

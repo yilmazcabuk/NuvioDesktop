@@ -1,7 +1,5 @@
 package com.nuvio.app.features.profiles
 
-import com.nuvio.app.features.tracking.TrackingProviders
-
 import co.touchlab.kermit.Logger
 import com.nuvio.app.core.auth.AccountSession
 import com.nuvio.app.core.auth.AuthState
@@ -9,7 +7,7 @@ import com.nuvio.app.core.auth.isAnonymous
 import com.nuvio.app.core.poster.CustomPosterUrlRepositoryWorkflow
 import com.nuvio.app.core.sync.AccountSync
 import com.nuvio.app.core.sync.ProfileSettingsSyncWorkflow
-import com.nuvio.app.core.sync.accountSync
+import com.nuvio.app.core.sync.SyncClientIdentityWorkflow
 import com.nuvio.app.core.sync.putSyncOriginClientId
 import com.nuvio.app.core.ui.CardDepthStyleRepositoryWorkflow
 import com.nuvio.app.core.ui.PosterCardStyleRepositoryWorkflow
@@ -33,6 +31,7 @@ import com.nuvio.app.features.settings.ThemeSettingsRepositoryWorkflow
 import com.nuvio.app.features.shuffle.EpisodeShuffleRepositoryWorkflow
 import com.nuvio.app.features.streams.StreamBadgeSettingsRepositoryWorkflow
 import com.nuvio.app.features.tmdb.TmdbSettingsRepositoryWorkflow
+import com.nuvio.app.features.tracking.TrackingProviders
 import com.nuvio.app.features.tracking.TrackingSettingsRepositoryWorkflow
 import com.nuvio.app.features.usenet.UsenetRepositoryWorkflow
 import com.nuvio.app.features.watched.WatchedRepositoryWorkflow
@@ -72,6 +71,7 @@ private data class StoredProfilePayload(
 )
 
 class ProfileRepositoryWorkflow(
+    private val syncClientIdentityRef: Lazy<SyncClientIdentityWorkflow>,
     private val trackingProviders: TrackingProviders,
     private val registerProviders: () -> Unit,
     addonRepositoryRef: Lazy<AddonRepositoryWorkflow>,
@@ -304,7 +304,7 @@ class ProfileRepositoryWorkflow(
             val params = buildJsonObject {
                 put("p_client_max_profiles", MAX_PROFILES)
                 put("p_profiles", json.encodeToJsonElement(profiles))
-                putSyncOriginClientId()
+                putSyncOriginClientId(syncClientIdentityRef.value)
             }
             accountSync.pushProfiles(params)
         } catch (e: CancellationException) {
@@ -426,7 +426,7 @@ class ProfileRepositoryWorkflow(
         try {
             val params = buildJsonObject {
                 put("p_profile_id", profileIndex)
-                putSyncOriginClientId()
+                putSyncOriginClientId(syncClientIdentityRef.value)
             }
             accountSync.deleteProfileData(params)
             serverRepository.removeProfile(profileIndex)
@@ -684,5 +684,3 @@ data class ProfileLockState(
     @kotlinx.serialization.SerialName("pin_enabled") val pinEnabled: Boolean = false,
     @kotlinx.serialization.SerialName("pin_locked_until") val pinLockedUntil: String? = null,
 )
-
-val ProfileRepository: ProfileRepositoryWorkflow get() = com.nuvio.app.workflows.profileRepository

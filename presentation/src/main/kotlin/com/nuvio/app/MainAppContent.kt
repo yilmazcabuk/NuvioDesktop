@@ -1,5 +1,7 @@
 package com.nuvio.app
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.core.tween
@@ -17,19 +19,22 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.PointerButton
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalUriHandler
@@ -43,12 +48,9 @@ import androidx.navigation3.ui.LocalNavAnimatedContentScope
 import androidx.navigation3.ui.NavDisplay
 import androidx.navigationevent.DirectNavigationEventInput
 import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
-import com.nuvio.app.core.ui.SolarIcons
-import com.nuvio.app.core.ui.LocalPosterClickAnchor
-import com.nuvio.app.core.ui.LocalVerticalBarPadding
-import com.nuvio.app.core.ui.collectMappedAsState
-import com.nuvio.app.navigation.PosterNavigationState
-import com.nuvio.app.navigation.posterNavigationEntry
+import com.nuvio.app.controller.ControllerFocusEngine
+import com.nuvio.app.controller.ControllerMainOverlay
+import com.nuvio.app.controller.ControllerNavigationHost
 import com.nuvio.app.core.auth.AuthState
 import com.nuvio.app.core.build.AppFeaturePolicy
 import com.nuvio.app.core.deeplink.AppDeepLink
@@ -57,18 +59,25 @@ import com.nuvio.app.core.format.formatReleaseDateForDisplay
 import com.nuvio.app.core.network.NetworkCondition
 import com.nuvio.app.core.poster.playbackBackground
 import com.nuvio.app.core.sync.AppVisibility
+import com.nuvio.app.core.ui.AppPresenceState
 import com.nuvio.app.core.ui.DisintegrationRequestController
+import com.nuvio.app.core.ui.LocalPosterClickAnchor
+import com.nuvio.app.core.ui.LocalVerticalBarPadding
 import com.nuvio.app.core.ui.NuvioCardDepthSurface
 import com.nuvio.app.core.ui.NuvioContinueWatchingActionSheet
 import com.nuvio.app.core.ui.NuvioFloatingPrompt
 import com.nuvio.app.core.ui.NuvioPosterZoomActionOverlay
 import com.nuvio.app.core.ui.NuvioToastController
 import com.nuvio.app.core.ui.NuvioToastHost
+import com.nuvio.app.core.ui.PlatformEscapeShortcut
 import com.nuvio.app.core.ui.PosterZoomAnchor
 import com.nuvio.app.core.ui.PosterZoomAnchorHolder
 import com.nuvio.app.core.ui.PosterZoomOverlayAction
 import com.nuvio.app.core.ui.PosterZoomOverlayExitAnimation
+import com.nuvio.app.core.ui.PresenceSnapshot
+import com.nuvio.app.core.ui.SolarIcons
 import com.nuvio.app.core.ui.TrackingListPickerDialog
+import com.nuvio.app.core.ui.collectMappedAsState
 import com.nuvio.app.core.ui.localizedContinueWatchingSubtitle
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.features.addons.AddAddonResult
@@ -87,19 +96,19 @@ import com.nuvio.app.features.downloads.DownloadItem
 import com.nuvio.app.features.home.HomeCatalogSection
 import com.nuvio.app.features.home.buildAddonCatalogRefreshSignature
 import com.nuvio.app.features.home.buildHomeCatalogDefinitions
-import com.nuvio.app.features.home.opensDetails
 import com.nuvio.app.features.home.components.shouldBlurContinueWatchingArtwork
+import com.nuvio.app.features.home.opensDetails
 import com.nuvio.app.features.library.LibraryItem
 import com.nuvio.app.features.library.LibraryMembershipLookup
-import com.nuvio.app.features.library.LocalLibraryMembershipLookup
 import com.nuvio.app.features.library.LibrarySection
-import com.nuvio.app.features.library.rememberLibrarySectionTitleResolver
 import com.nuvio.app.features.library.LibrarySortOption
 import com.nuvio.app.features.library.LibrarySourceMode
+import com.nuvio.app.features.library.LocalLibraryMembershipLookup
 import com.nuvio.app.features.library.PendingTrackingMembershipRemoval
 import com.nuvio.app.features.library.TrackingMembershipRemovalConfirmationHost
 import com.nuvio.app.features.library.executeTrackingMembershipOperation
 import com.nuvio.app.features.library.librarySectionItemKey
+import com.nuvio.app.features.library.rememberLibrarySectionTitleResolver
 import com.nuvio.app.features.library.showTrackingMembershipRewriteFeedback
 import com.nuvio.app.features.library.toLibraryItem
 import com.nuvio.app.features.library.toMetaPreview
@@ -108,31 +117,30 @@ import com.nuvio.app.features.party.PartyScreen
 import com.nuvio.app.features.party.PartySync
 import com.nuvio.app.features.party.message
 import com.nuvio.app.features.player.ExternalPlayerIntentResult
-import com.nuvio.app.features.player.externalPlaybackSession
-import com.nuvio.app.features.player.infusePlaybackCallbacks
-import com.nuvio.app.features.player.recordExternalPlaybackProgress
-import com.nuvio.app.features.player.ExternalPlayerPlatform
+import com.nuvio.app.features.player.HidePlayerSystemBars
+import com.nuvio.app.features.player.LockPlayerToLandscape
 import com.nuvio.app.features.player.PlayerLaunch
 import com.nuvio.app.features.player.PlayerLaunchStore
 import com.nuvio.app.features.player.SubtitleLanguageOption
+import com.nuvio.app.features.player.dispatchNavigationBack
+import com.nuvio.app.features.player.externalPlaybackSession
 import com.nuvio.app.features.player.prepareExternalPlayerLaunch
-import com.nuvio.app.features.player.LockPlayerToLandscape
-import com.nuvio.app.features.player.HidePlayerSystemBars
+import com.nuvio.app.features.player.recordExternalPlaybackProgress
 import com.nuvio.app.features.player.rememberExternalPlayerLauncher
 import com.nuvio.app.features.settings.AccountSettingsScreen
 import com.nuvio.app.features.settings.AddonsSettingsScreen
+import com.nuvio.app.features.settings.CatalogsSettingsScreen
 import com.nuvio.app.features.settings.ContinueWatchingSettingsScreen
 import com.nuvio.app.features.settings.HomescreenSettingsScreen
-import com.nuvio.app.features.settings.CatalogsSettingsScreen
 import com.nuvio.app.features.settings.LicensesAttributionsSettingsScreen
 import com.nuvio.app.features.settings.MetaScreenSettingsScreen
 import com.nuvio.app.features.settings.PluginsSettingsScreen
 import com.nuvio.app.features.settings.SupportersContributorsSettingsScreen
+import com.nuvio.app.features.streams.PlaybackAvailability
 import com.nuvio.app.features.streams.StreamAutoPlayPolicy
 import com.nuvio.app.features.streams.StreamLaunch
-import com.nuvio.app.features.streams.PlaybackAvailability
-import com.nuvio.app.features.streams.rememberPlaybackAvailability
 import com.nuvio.app.features.streams.StreamLaunchStore
+import com.nuvio.app.features.streams.rememberPlaybackAvailability
 import com.nuvio.app.features.tracking.TrackingLibraryTab
 import com.nuvio.app.features.tracking.TrackingMembershipApplyResult
 import com.nuvio.app.features.tracking.TrackingProviderId
@@ -145,6 +153,8 @@ import com.nuvio.app.features.watchprogress.continueWatchingItemKey
 import com.nuvio.app.features.watchprogress.nextUpDismissKey
 import com.nuvio.app.features.watchprogress.toContinueWatchingItem
 import com.nuvio.app.navigation.*
+import com.nuvio.app.navigation.PosterNavigationState
+import com.nuvio.app.navigation.posterNavigationEntry
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.coroutines.Dispatchers
@@ -152,25 +162,13 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.ui.input.pointer.PointerButton
-import androidx.compose.ui.input.pointer.PointerEventType
-import androidx.compose.ui.input.pointer.pointerInput
-import com.nuvio.app.core.ui.AppPresenceState
-import com.nuvio.app.core.ui.PresenceSnapshot
-import androidx.compose.ui.ExperimentalComposeUiApi
-import com.nuvio.app.features.player.dispatchNavigationBack
-import com.nuvio.app.core.ui.PlatformEscapeShortcut
-import com.nuvio.app.controller.ControllerFocusEngine
-import com.nuvio.app.controller.ControllerMainOverlay
-import com.nuvio.app.controller.ControllerNavigationHost
 
 @OptIn(ExperimentalSharedTransitionApi::class, ExperimentalComposeUiApi::class)
 @Composable
@@ -187,6 +185,7 @@ internal fun MainAppContent(
     onRootContentReady: ((Boolean) -> Unit)? = null,
     onSwitchProfile: () -> Unit = {},
 ) {
+    val screenDesktop = com.nuvio.app.LocalDesktop.current
     val graph = com.nuvio.app.LocalGraph.current
         val navBackStack = rememberNavBackStack(navigationSavedStateConfiguration, initialRoute)
         val posterNavigation = remember { PosterNavigationState() }
@@ -198,7 +197,7 @@ internal fun MainAppContent(
             posterTransitionEnabled && onNavigate == null
         val routeDisposalDecorator = remember {
             RouteDisposalNavEntryDecorator<NavKey> { key ->
-                if (key is AppRoute) disposeRoute(key)
+                if (key is AppRoute) disposeRoute(graph.catalogRepository, graph.collectionEditorRepository, graph.folderDetailRepository, graph.resumePromptRepository, graph.streamsRepository, key)
             }
         }
         val navController = remember(navBackStack, onNavigate, onGoBack, onReplace, posterNavigationEnabled) {
@@ -226,7 +225,7 @@ internal fun MainAppContent(
 
         LaunchedEffect(ownsAppRuntime) {
             if (!ownsAppRuntime) return@LaunchedEffect
-            warmProfileBoundRepositories()
+            warmProfileBoundRepositories(graph.addonRepository, graph.collectionRepository, graph.collectionSyncService, graph.continueWatchingEnrichmentCache, graph.continueWatchingPreferencesRepository, graph.downloadsRepository, graph.episodeReleaseNotificationsRepository, graph.homeCatalogSettingsRepository, graph.libraryRepository, graph.p2pSettingsRepository, graph.playerSettingsRepository, graph.profileRepository, graph.profileSettingsSync, graph.traktAuthRepository, graph.traktSettingsRepository, graph.watchProgressRepository, graph.watchedRepository)
         }
         val currentRoute = navBackStack.lastOrNull() as? AppRoute
         var registeredPlayerSystemBack by remember {
@@ -369,7 +368,7 @@ internal fun MainAppContent(
                 val enabledAddons = graph.addonRepository.uiState.value.addons.enabledAddons()
                 if (enabledAddons.isWaitingForFirstEnabledManifest()) return@collectLatest
                 val definitions = withContext(Dispatchers.Default) {
-                    buildHomeCatalogDefinitions(enabledAddons)
+                    buildHomeCatalogDefinitions(graph.ports.messages, graph.serverCatalog, enabledAddons)
                 }
                 graph.homeCatalogSettingsRepository.syncCatalogs(enabledAddons, definitions)
                 graph.homeRepository.refresh(enabledAddons, definitions = definitions)
@@ -611,8 +610,8 @@ internal fun MainAppContent(
         if (result != null) {
             val fallbackSession = lastExternalPlayerLaunch?.externalPlaybackSession()
             coroutineScope.launch {
-                recordExternalPlaybackProgress(result, fallbackSession)
-                result.callbackId?.let(infusePlaybackCallbacks::consume)
+                recordExternalPlaybackProgress(graph.addonEventDispatcher, graph.profileRepository, graph.trackingScrobbleCoordinator, graph.watchProgressRepository, result, fallbackSession)
+                result.callbackId?.let(graph.infuseCallbacks::consume)
             }
         }
     }
@@ -725,13 +724,17 @@ internal fun MainAppContent(
                 graph.bingeGroupCacheRepository.save(launch.parentMetaId, bingeGroup)
             }
 
-            val baseRequest = launch.toExternalPlayerPlaybackRequest()
+            val baseRequest = launch.toExternalPlayerPlaybackRequest(graph.watchProgressRepository)
             val shouldForwardSubtitles = playerSettingsUiState.externalPlayerForwardSubtitles &&
                 !playerSettingsUiState.preferredSubtitleLanguage.equals(SubtitleLanguageOption.NONE, ignoreCase = true)
             if (shouldForwardSubtitles) {
                 graph.streamsRepository.setOverlayVisible(true, getString(Res.string.streams_loading_subtitles))
             }
             val enrichedRequest = prepareExternalPlayerLaunch(
+                screenDesktop.subtitleForwarder,
+                graph.downloadSubtitles,
+                graph.ports.subtitleCache,
+                graph.skipIntroRepository,
                 request = baseRequest,
                 type = launch.contentType ?: launch.parentMetaType,
                 videoId = launch.videoId ?: launch.parentMetaId,
@@ -745,7 +748,7 @@ internal fun MainAppContent(
             )
             graph.streamsRepository.setOverlayVisible(false)
             return when (
-                val intentResult = ExternalPlayerPlatform.buildIntent(
+                val intentResult = screenDesktop.externalPlayerPlatform.buildIntent(
                     request = enrichedRequest,
                     playerId = playerSettingsUiState.externalPlayerId,
                 )
@@ -936,7 +939,7 @@ internal fun MainAppContent(
                 }
             }
 
-            if (!PlaybackAvailability.current().canStream(type, videoId)) {
+            if (!PlaybackAvailability.current(graph.addonRepository, graph.downloadsRepository, graph.metaDetailsRepository, graph.pluginRepository, graph.serverStreams, graph.usenetRepository).canStream(type, videoId)) {
                 NuvioToastController.show(playbackUnavailableMessage)
                 return
             }
@@ -1404,7 +1407,7 @@ internal fun MainAppContent(
                         actions = { isTabletLayout ->
                             AppTabActions(
                                 onCatalogClick = onCatalogClick,
-                                onPosterClick = navController::openPreview,
+                                onPosterClick = { navController.openPreview(graph.serverCatalog, it) },
                                 onPosterLongClick = { meta ->
                                     openPosterActions(PosterActionTarget(preview = meta))
                                 },
@@ -1431,7 +1434,7 @@ internal fun MainAppContent(
                                                 parentMetaId = item.id,
                                             )
                                             ?.takeIf { it.isResumable }
-                                            ?.toContinueWatchingItem()
+                                            ?.toContinueWatchingItem(graph.ports.messages)
                                         if (
                                             !launchCloudLibraryFile(
                                                 item = item,
@@ -1536,7 +1539,7 @@ internal fun MainAppContent(
                             coroutineScope.launch {
                                 try {
                                     graph.profileRepository.switchToProfile(profile.profileIndex)
-                                    warmProfileBoundRepositories()
+                                    warmProfileBoundRepositories(graph.addonRepository, graph.collectionRepository, graph.collectionSyncService, graph.continueWatchingEnrichmentCache, graph.continueWatchingPreferencesRepository, graph.downloadsRepository, graph.episodeReleaseNotificationsRepository, graph.homeCatalogSettingsRepository, graph.libraryRepository, graph.p2pSettingsRepository, graph.playerSettingsRepository, graph.profileRepository, graph.profileSettingsSync, graph.traktAuthRepository, graph.traktSettingsRepository, graph.watchProgressRepository, graph.watchedRepository)
                                     withContext(Dispatchers.Default) {
                                         graph.syncManager.pullAllForProfile(profile.profileIndex)
                                     }
@@ -2064,7 +2067,7 @@ internal fun MainAppContent(
                             )
                         }
                         val completeMembershipUpdate: suspend (TrackingMembershipApplyResult) -> Unit = { result ->
-                            showTrackingMembershipRewriteFeedback(result)
+                            showTrackingMembershipRewriteFeedback(graph.trackingProviders, result)
                             showLibraryListPicker = false
                             pickerItem = null
                             pickerError = null

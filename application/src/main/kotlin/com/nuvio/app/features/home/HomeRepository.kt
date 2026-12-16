@@ -3,6 +3,7 @@ package com.nuvio.app.features.home
 import com.nuvio.app.core.poster.CustomPosterUrlRepositoryWorkflow
 import com.nuvio.app.core.poster.reapplyCustomPosterUrls
 import com.nuvio.app.core.poster.withCustomPosterUrls
+import com.nuvio.app.features.addons.AddonHttp
 import com.nuvio.app.features.addons.AddonRepositoryWorkflow
 import com.nuvio.app.features.addons.ManagedAddon
 import com.nuvio.app.features.addons.enabledAddons
@@ -20,6 +21,7 @@ import com.nuvio.app.features.servers.ServerCatalogWorkflow
 import com.nuvio.app.features.trakt.TraktPublicListSourceResolverWorkflow
 import com.nuvio.app.features.watchprogress.CurrentDateProvider
 import com.nuvio.app.isDesktop
+import com.nuvio.app.text.Messages
 import kotlin.math.absoluteValue
 import kotlin.random.Random
 import kotlinx.coroutines.CoroutineScope
@@ -39,6 +41,8 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 
 class HomeRepositoryWorkflow(
+    private val addonHttp: AddonHttp,
+    private val messages: Messages,
     addonRepositoryRef: Lazy<AddonRepositoryWorkflow>,
     collectionRepositoryRef: Lazy<CollectionRepositoryWorkflow>,
     customPosterUrlRepositoryRef: Lazy<CustomPosterUrlRepositoryWorkflow>,
@@ -77,7 +81,7 @@ class HomeRepositoryWorkflow(
         definitions: List<HomeCatalogDefinition>? = null,
     ) {
         val activeAddons = addons.enabledAddons()
-        val requests = definitions ?: buildHomeCatalogDefinitions(activeAddons)
+        val requests = definitions ?: buildHomeCatalogDefinitions(messages, serverCatalog, activeAddons)
         currentDefinitions = requests
         val requestCacheKeys = requests.mapTo(mutableSetOf(), HomeCatalogDefinition::cacheKey)
         cachedSections = cachedSections.filterKeys(requestCacheKeys::contains)
@@ -345,6 +349,7 @@ class HomeRepositoryWorkflow(
         customPosterUrlRepository.ensureLoaded()
         val pattern = customPosterUrlRepository.patternForScreen(com.nuvio.app.core.poster.CustomPosterScreen.HOME)
         val page = fetchCatalogPage(
+            addonHttp,
             manifestUrl = manifestUrl,
             type = type,
             catalogId = catalogId,
@@ -411,6 +416,7 @@ class HomeRepositoryWorkflow(
             pagesFetched < DESKTOP_HOME_ROW_MAX_PAGES
         ) {
             val page = fetchCatalogPage(
+                addonHttp,
                 manifestUrl = manifestUrl,
                 type = type,
                 catalogId = catalogId,
@@ -584,6 +590,7 @@ class HomeRepositoryWorkflow(
                 val catalogSource = addonCatalogSource() ?: return emptyList()
                 val resolvedCatalog = addons.findCollectionCatalog(catalogSource) ?: return emptyList()
                 fetchCatalogPage(
+                    addonHttp,
                     manifestUrl = resolvedCatalog.addon.manifestUrl,
                     type = catalogSource.type,
                     catalogId = catalogSource.catalogId,

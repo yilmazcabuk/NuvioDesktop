@@ -2,7 +2,7 @@ package com.nuvio.app.features.player.desktop
 
 import androidx.compose.ui.unit.IntSize
 import co.touchlab.kermit.Logger
-import com.nuvio.app.features.settings.AppIconRepository
+import com.nuvio.app.features.settings.AppIconRepositoryWorkflow
 import com.nuvio.app.features.settings.windowIcons
 import java.awt.GraphicsEnvironment
 import java.awt.KeyboardFocusManager
@@ -14,7 +14,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /** Coordinates the independent PiP window without moving the Compose/AWT Canvas. */
-internal object DesktopPlayerPictureInPicture {
+internal class DesktopPlayerPictureInPicture(
+    private val appIconRepositoryRef: Lazy<AppIconRepositoryWorkflow>,
+    private val nativePlayerBridgeRef: Lazy<NativePlayerBridge>,
+) {
     private val log = Logger.withTag("DesktopPlayerPiP")
     private val _changes = MutableStateFlow(0)
     val changes: StateFlow<Int> = _changes.asStateFlow()
@@ -62,7 +65,7 @@ internal object DesktopPlayerPictureInPicture {
                 window.aspectRatio = ratio
                 runCatching {
                     val windowPointer = AwtNativeViewResolver.resolveNativeViewPointer(window)
-                    NativePlayerBridge.setWindowAspectRatio(windowPointer, ratio)
+                    nativePlayerBridgeRef.value.setWindowAspectRatio(windowPointer, ratio)
                 }.onFailure { error -> log.w(error) { "failed to update PiP aspect ratio" } }
                 window.bounds = desktopPipBoundsForAspectRatio(window.bounds, ratio)
                 window.revalidate()
@@ -116,8 +119,8 @@ internal object DesktopPlayerPictureInPicture {
             updateWindowTitle(windowTitle)
             bounds = computeDefaultBounds(owner, aspectRatio)
             isAlwaysOnTop = true
-            AppIconRepository.ensureLoaded()
-            val icon = AppIconRepository.state.value.selected
+            appIconRepositoryRef.value.ensureLoaded()
+            val icon = appIconRepositoryRef.value.state.value.selected
             runCatching {
                 val images = icon.windowIcons()
                 if (images.isNotEmpty()) iconImages = images
@@ -128,8 +131,8 @@ internal object DesktopPlayerPictureInPicture {
 
         runCatching {
             val windowPointer = AwtNativeViewResolver.resolveNativeViewPointer(window)
-            NativePlayerBridge.setWindowAspectRatio(windowPointer, window.aspectRatio)
-            NativePlayerBridge.setWindowResizable(windowPointer, true)
+            nativePlayerBridgeRef.value.setWindowAspectRatio(windowPointer, window.aspectRatio)
+            nativePlayerBridgeRef.value.setWindowResizable(windowPointer, true)
             window.validate()
         }.onFailure { error -> log.w(error) { "failed to enable PiP native resize" } }
 
@@ -171,7 +174,7 @@ internal object DesktopPlayerPictureInPicture {
         player?.setPictureInPictureActive(false)
         runCatching {
             val windowPointer = AwtNativeViewResolver.resolveNativeViewPointer(window)
-            NativePlayerBridge.setWindowResizable(windowPointer, false)
+            nativePlayerBridgeRef.value.setWindowResizable(windowPointer, false)
         }
         window.isVisible = false
         window.dispose()

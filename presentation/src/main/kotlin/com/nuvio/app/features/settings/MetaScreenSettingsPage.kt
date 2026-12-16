@@ -1,11 +1,11 @@
 package com.nuvio.app.features.settings
 
+import androidx.compose.runtime.getValue
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -32,16 +32,8 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.nuvio.app.core.ui.SolarIcons
-import com.nuvio.app.features.shuffle.EpisodeShuffleRepository
-import com.nuvio.app.core.ui.NuvioToastController
-import nuvio.composeapp.generated.resources.random_episode_title
-import nuvio.composeapp.generated.resources.layout_random_episode_sub
-import nuvio.composeapp.generated.resources.shuffle_save_failed
 import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -51,47 +43,32 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.core.build.AppFeaturePolicy
 import com.nuvio.app.core.build.TrailerPlaybackMode
 import com.nuvio.app.core.ui.Chip
 import com.nuvio.app.core.ui.NuvioActionLabel
+import com.nuvio.app.core.ui.NuvioToastController
+import com.nuvio.app.core.ui.SolarIcons
 import com.nuvio.app.features.details.MetaEpisodeCardStyle
 import com.nuvio.app.features.details.MetaScreenBackgroundMode
 import com.nuvio.app.features.details.MetaScreenSectionItem
 import com.nuvio.app.features.details.MetaScreenSectionKey
-import com.nuvio.app.features.details.MetaScreenSettingsRepository
+import com.nuvio.app.features.details.MetaScreenSettingsRepositoryWorkflow
 import com.nuvio.app.features.details.MetaScreenSettingsUiState
 import com.nuvio.app.features.details.desktopHeroOwnedMetaSectionKeys
+import com.nuvio.app.features.shuffle.EpisodeShuffleRepositoryWorkflow
 import com.nuvio.app.isDesktop
 import com.nuvio.app.supportsPosterNavigationMotion
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.action_reorder
 import nuvio.composeapp.generated.resources.action_reset
+import nuvio.composeapp.generated.resources.layout_random_episode_sub
+import nuvio.composeapp.generated.resources.random_episode_title
 import nuvio.composeapp.generated.resources.settings_homescreen_hidden
 import nuvio.composeapp.generated.resources.settings_homescreen_visible
 import nuvio.composeapp.generated.resources.settings_meta_actions
 import nuvio.composeapp.generated.resources.settings_meta_actions_description
-import nuvio.composeapp.generated.resources.settings_meta_cast
-import nuvio.composeapp.generated.resources.settings_meta_cast_description
-import nuvio.composeapp.generated.resources.settings_meta_collection
-import nuvio.composeapp.generated.resources.settings_meta_collection_description
-import nuvio.composeapp.generated.resources.settings_meta_comments
-import nuvio.composeapp.generated.resources.settings_meta_comments_description
-import nuvio.composeapp.generated.resources.settings_meta_details
-import nuvio.composeapp.generated.resources.settings_meta_details_description
-import nuvio.composeapp.generated.resources.settings_meta_hero_trailer_playback
-import nuvio.composeapp.generated.resources.settings_meta_hero_trailer_playback_description
-import nuvio.composeapp.generated.resources.settings_meta_hero_trailer_playback_description_direct_only
-import nuvio.composeapp.generated.resources.settings_meta_episode_cards
-import nuvio.composeapp.generated.resources.settings_meta_episode_cards_description
-import nuvio.composeapp.generated.resources.settings_meta_episode_style_horizontal
-import nuvio.composeapp.generated.resources.settings_meta_episode_style_horizontal_description
-import nuvio.composeapp.generated.resources.settings_meta_episode_style_list
-import nuvio.composeapp.generated.resources.settings_meta_episode_style_list_description
-import nuvio.composeapp.generated.resources.settings_meta_episodes
-import nuvio.composeapp.generated.resources.settings_meta_episodes_description
-import nuvio.composeapp.generated.resources.settings_meta_blur_unwatched_episodes
-import nuvio.composeapp.generated.resources.settings_meta_blur_unwatched_episodes_description
 import nuvio.composeapp.generated.resources.settings_meta_background_mode
 import nuvio.composeapp.generated.resources.settings_meta_background_mode_cinematic
 import nuvio.composeapp.generated.resources.settings_meta_background_mode_cinematic_description
@@ -100,16 +77,37 @@ import nuvio.composeapp.generated.resources.settings_meta_background_mode_domina
 import nuvio.composeapp.generated.resources.settings_meta_background_mode_dominant_description
 import nuvio.composeapp.generated.resources.settings_meta_background_mode_normal
 import nuvio.composeapp.generated.resources.settings_meta_background_mode_normal_description
+import nuvio.composeapp.generated.resources.settings_meta_blur_unwatched_episodes
+import nuvio.composeapp.generated.resources.settings_meta_blur_unwatched_episodes_description
+import nuvio.composeapp.generated.resources.settings_meta_cast
+import nuvio.composeapp.generated.resources.settings_meta_cast_description
+import nuvio.composeapp.generated.resources.settings_meta_collection
+import nuvio.composeapp.generated.resources.settings_meta_collection_description
+import nuvio.composeapp.generated.resources.settings_meta_comments
+import nuvio.composeapp.generated.resources.settings_meta_comments_description
+import nuvio.composeapp.generated.resources.settings_meta_details
+import nuvio.composeapp.generated.resources.settings_meta_details_description
+import nuvio.composeapp.generated.resources.settings_meta_episode_cards
+import nuvio.composeapp.generated.resources.settings_meta_episode_cards_description
+import nuvio.composeapp.generated.resources.settings_meta_episode_style_horizontal
+import nuvio.composeapp.generated.resources.settings_meta_episode_style_horizontal_description
+import nuvio.composeapp.generated.resources.settings_meta_episode_style_list
+import nuvio.composeapp.generated.resources.settings_meta_episode_style_list_description
+import nuvio.composeapp.generated.resources.settings_meta_episodes
+import nuvio.composeapp.generated.resources.settings_meta_episodes_description
 import nuvio.composeapp.generated.resources.settings_meta_group_label
+import nuvio.composeapp.generated.resources.settings_meta_hero_trailer_playback
+import nuvio.composeapp.generated.resources.settings_meta_hero_trailer_playback_description
+import nuvio.composeapp.generated.resources.settings_meta_hero_trailer_playback_description_direct_only
 import nuvio.composeapp.generated.resources.settings_meta_more_like_this
 import nuvio.composeapp.generated.resources.settings_meta_more_like_this_description
 import nuvio.composeapp.generated.resources.settings_meta_none
 import nuvio.composeapp.generated.resources.settings_meta_overview
 import nuvio.composeapp.generated.resources.settings_meta_overview_description
-import nuvio.composeapp.generated.resources.settings_meta_production
-import nuvio.composeapp.generated.resources.settings_meta_production_description
 import nuvio.composeapp.generated.resources.settings_meta_poster_transition
 import nuvio.composeapp.generated.resources.settings_meta_poster_transition_description
+import nuvio.composeapp.generated.resources.settings_meta_production
+import nuvio.composeapp.generated.resources.settings_meta_production_description
 import nuvio.composeapp.generated.resources.settings_meta_section_appearance
 import nuvio.composeapp.generated.resources.settings_meta_section_sections
 import nuvio.composeapp.generated.resources.settings_meta_tab_group_format
@@ -117,6 +115,7 @@ import nuvio.composeapp.generated.resources.settings_meta_tab_layout
 import nuvio.composeapp.generated.resources.settings_meta_tab_layout_description
 import nuvio.composeapp.generated.resources.settings_meta_trailers
 import nuvio.composeapp.generated.resources.settings_meta_trailers_description
+import nuvio.composeapp.generated.resources.shuffle_save_failed
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import sh.calvin.reorderable.ReorderableCollectionItemScope
@@ -124,6 +123,8 @@ import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
 internal fun LazyListScope.metaScreenSettingsContent(
+    episodeShuffleRepository: EpisodeShuffleRepositoryWorkflow,
+    metaScreenSettingsRepository: MetaScreenSettingsRepositoryWorkflow,
     isTablet: Boolean,
     uiState: MetaScreenSettingsUiState,
 ) {
@@ -139,7 +140,7 @@ internal fun LazyListScope.metaScreenSettingsContent(
                     isTablet = isTablet,
                     description = stringResource(Res.string.settings_meta_background_mode_description),
                     selectedMode = uiState.backgroundMode,
-                    onModeSelected = MetaScreenSettingsRepository::setBackgroundMode,
+                    onModeSelected = metaScreenSettingsRepository::setBackgroundMode,
                 )
                 if (supportsPosterNavigationMotion) {
                     SettingsGroupDivider(isTablet = isTablet)
@@ -148,7 +149,7 @@ internal fun LazyListScope.metaScreenSettingsContent(
                         description = stringResource(Res.string.settings_meta_poster_transition_description),
                         checked = uiState.posterTransitionEnabled,
                         isTablet = isTablet,
-                        onCheckedChange = MetaScreenSettingsRepository::setPosterTransitionEnabled,
+                        onCheckedChange = metaScreenSettingsRepository::setPosterTransitionEnabled,
                     )
                 }
                 if (showHeroTrailerPlaybackSetting) {
@@ -164,7 +165,7 @@ internal fun LazyListScope.metaScreenSettingsContent(
                         ),
                         checked = uiState.heroTrailerPlayback,
                         isTablet = isTablet,
-                        onCheckedChange = { MetaScreenSettingsRepository.setHeroTrailerPlayback(it) },
+                        onCheckedChange = { metaScreenSettingsRepository.setHeroTrailerPlayback(it) },
                     )
                 }
                 SettingsGroupDivider(isTablet = isTablet)
@@ -173,14 +174,14 @@ internal fun LazyListScope.metaScreenSettingsContent(
                     description = stringResource(Res.string.settings_meta_tab_layout_description),
                     checked = uiState.tabLayout,
                     isTablet = isTablet,
-                    onCheckedChange = { MetaScreenSettingsRepository.setTabLayout(it) },
+                    onCheckedChange = { metaScreenSettingsRepository.setTabLayout(it) },
                 )
                 SettingsGroupDivider(isTablet = isTablet)
                 RatingsSettings(isTablet = isTablet, uiState = uiState)
                 SettingsGroupDivider(isTablet = isTablet)
                 val shuffleProfile by remember {
-                    EpisodeShuffleRepository.ensureLoaded()
-                    EpisodeShuffleRepository.uiState
+                    episodeShuffleRepository.ensureLoaded()
+                    episodeShuffleRepository.uiState
                 }.collectAsStateWithLifecycle()
                 val shuffleSaveFailed = stringResource(Res.string.shuffle_save_failed)
                 SettingsSwitchRow(
@@ -189,14 +190,14 @@ internal fun LazyListScope.metaScreenSettingsContent(
                     checked = shuffleProfile.available,
                     isTablet = isTablet,
                     onCheckedChange = {
-                        if (!EpisodeShuffleRepository.setAvailable(it)) NuvioToastController.show(shuffleSaveFailed)
+                        if (!episodeShuffleRepository.setAvailable(it)) NuvioToastController.show(shuffleSaveFailed)
                     },
                 )
                 SettingsGroupDivider(isTablet = isTablet)
                 MetaEpisodeCardStyleSelector(
                     isTablet = isTablet,
                     selectedStyle = uiState.episodeCardStyle,
-                    onStyleSelected = MetaScreenSettingsRepository::setEpisodeCardStyle,
+                    onStyleSelected = metaScreenSettingsRepository::setEpisodeCardStyle,
                 )
                 SettingsGroupDivider(isTablet = isTablet)
                 SettingsSwitchRow(
@@ -204,7 +205,7 @@ internal fun LazyListScope.metaScreenSettingsContent(
                     description = stringResource(Res.string.settings_meta_blur_unwatched_episodes_description),
                     checked = uiState.blurUnwatchedEpisodes,
                     isTablet = isTablet,
-                    onCheckedChange = { MetaScreenSettingsRepository.setBlurUnwatchedEpisodes(it) },
+                    onCheckedChange = { metaScreenSettingsRepository.setBlurUnwatchedEpisodes(it) },
                 )
             }
         }
@@ -216,7 +217,7 @@ internal fun LazyListScope.metaScreenSettingsContent(
             actions = {
                 NuvioActionLabel(
                     text = stringResource(Res.string.action_reset),
-                    onClick = MetaScreenSettingsRepository::resetToDefaults,
+                    onClick = metaScreenSettingsRepository::resetToDefaults,
                 )
             },
         ) {

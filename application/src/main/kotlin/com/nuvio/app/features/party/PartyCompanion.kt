@@ -191,5 +191,3 @@ class PartyCompanionWorkflow(
 
     private val ENDED = "party_ended"
 }
-
-val PartyCompanion: PartyCompanionWorkflow get() = com.nuvio.app.workflows.partyCompanion

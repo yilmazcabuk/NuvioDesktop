@@ -1,6 +1,7 @@
 package com.nuvio.app.features.servers.silo
 
 import com.nuvio.app.core.network.createApiHttpClient
+import com.nuvio.app.core.sync.SyncClientIdentityWorkflow
 import com.nuvio.app.features.servers.ServerCandidate
 import com.nuvio.app.features.servers.ServerCapability
 import com.nuvio.app.features.servers.ServerDownload
@@ -18,7 +19,6 @@ import com.nuvio.app.features.servers.ServerPlaybackEventType
 import com.nuvio.app.features.servers.ServerPlaybackRequest
 import com.nuvio.app.features.servers.ServerPlaybackSession
 import com.nuvio.app.features.servers.ServerPlaybackTarget
-import com.nuvio.app.features.servers.ServerProvider
 import com.nuvio.app.features.servers.ServerSession
 import com.nuvio.app.features.servers.ServerSignIn
 import com.nuvio.app.features.servers.ServerTitle
@@ -32,6 +32,8 @@ import io.ktor.client.HttpClient
 import io.ktor.http.HttpMethod
 import io.ktor.http.URLProtocol
 import io.ktor.http.Url
+import kotlin.random.Random
+import kotlin.time.Clock
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.NonCancellable
@@ -43,8 +45,6 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.SerializationStrategy
 import kotlinx.serialization.json.JsonObject
-import kotlin.random.Random
-import kotlin.time.Clock
 
 /** Why a Silo sign-in was refused, when the server said so. */
 
@@ -53,6 +53,7 @@ import kotlin.time.Clock
  * by a Silo profile; the saved token holds the token pair and the profile.
  */
 class SiloProvider(
+    private val syncClientIdentityRef: Lazy<SyncClientIdentityWorkflow>,
     http: HttpClient = createApiHttpClient(),
     private val now: () -> Long = { Clock.System.now().toEpochMilliseconds() },
     deviceId: (() -> String)? = null,
@@ -68,7 +69,7 @@ class SiloProvider(
         ServerCapability.TRANSCODING,
     )
 
-    private val client = if (deviceId != null) SiloClient(http, deviceId) else SiloClient(http)
+    private val client = if (deviceId != null) SiloClient(lazy { syncClientIdentityRef.value }, http, deviceId) else SiloClient(lazy { syncClientIdentityRef.value }, http)
     private val json = client.json
     private val lock = SynchronizedObject()
     private val plays = mutableMapOf<String, SiloPlayState>()

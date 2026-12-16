@@ -1,8 +1,5 @@
 package com.nuvio.app.features.streams
 
-import com.nuvio.app.core.build.AppFeaturePolicy
-import com.nuvio.app.features.trailer.TrailerPlaybackResolver
-
 /**
  * Makes streams that only carry a YouTube id ([StreamItem.ytId]) playable.
  *
@@ -27,12 +24,7 @@ class YouTubeStreamResolver(
     }
 
     companion object {
-        val Default: YouTubeStreamResolver by lazy {
-            YouTubeStreamResolver(
-                inAppPlaybackEnabled = AppFeaturePolicy.youTubeTrailerPlaybackEnabled,
-                extractSingleUrl = { url -> TrailerPlaybackResolver.resolveSingleUrlFromYouTubeUrl(url) },
-            )
-        }
+
 
         fun watchUrl(videoId: String): String = "https://www.youtube.com/watch?v=$videoId"
     }

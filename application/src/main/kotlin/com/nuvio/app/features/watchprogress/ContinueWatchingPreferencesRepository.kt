@@ -221,5 +221,3 @@ class ContinueWatchingPreferencesRepositoryWorkflow(
         )
     }
 }
-
-val ContinueWatchingPreferencesRepository: ContinueWatchingPreferencesRepositoryWorkflow get() = com.nuvio.app.workflows.continueWatchingPreferencesRepository

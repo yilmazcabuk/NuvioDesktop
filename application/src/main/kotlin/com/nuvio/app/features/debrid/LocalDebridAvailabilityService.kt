@@ -140,5 +140,3 @@ private fun List<AddonStreamGroup>.updateAvailabilityStatus(
         }
         if (changed) group.copy(streams = updatedStreams) else group
     }
-
-val LocalDebridAvailabilityService: LocalDebridAvailabilityServiceWorkflow get() = com.nuvio.app.workflows.localDebridAvailabilityService

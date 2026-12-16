@@ -1,5 +1,7 @@
 package com.nuvio.app.features.player
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -20,10 +22,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -36,20 +36,19 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.nuvio.app.core.ui.SolarIcons
+import com.nuvio.app.core.i18n.localizedEpisodeTitle
 import com.nuvio.app.core.ui.NuvioAsyncImage as AsyncImage
-import com.nuvio.app.core.ui.NuvioBackButton
+import com.nuvio.app.core.ui.SolarIcons
 import com.nuvio.app.core.ui.nuvioTypeScale
+import kotlin.math.max
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.compose_player_episode_code_full
 import nuvio.composeapp.generated.resources.compose_player_go_back
-import nuvio.composeapp.generated.resources.compose_player_playback_error
 import nuvio.composeapp.generated.resources.compose_player_play_without_audio
+import nuvio.composeapp.generated.resources.compose_player_playback_error
 import nuvio.composeapp.generated.resources.compose_player_youre_watching
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
-import kotlin.math.max
-import com.nuvio.app.core.i18n.localizedEpisodeTitle
 
 internal enum class GestureFeedbackIcon {
     Speed,
@@ -72,7 +71,6 @@ internal data class GestureFeedbackState(
     val secondaryMessageColor: Color? = null,
     val level: Float? = null,
 )
-
 
 @Composable
 internal fun GestureFeedbackPill(
@@ -156,6 +154,7 @@ internal fun PauseMetadataOverlay(
     horizontalSafePadding: Dp,
     modifier: Modifier = Modifier,
 ) {
+    val screenGraph = com.nuvio.app.LocalGraph.current
     var logoLoadError by remember(logo) { mutableStateOf(false) }
     val logoUrl = logo?.takeIf { it.isNotBlank() }
 
@@ -248,7 +247,7 @@ internal fun PauseMetadataOverlay(
 
             if (!episodeTitle.isNullOrBlank()) {
                 Text(
-                    text = localizedEpisodeTitle(episodeTitle, episodeNumber) ?: episodeTitle,
+                    text = localizedEpisodeTitle(screenGraph.ports.messages, episodeTitle, episodeNumber) ?: episodeTitle,
                     style = MaterialTheme.nuvioTypeScale.titleLg,
                     color = Color.White,
                     maxLines = if (compactHeight) 1 else 2,

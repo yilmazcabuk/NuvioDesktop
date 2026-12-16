@@ -1,6 +1,5 @@
 package com.nuvio.app.features.plugins
 
-import com.nuvio.app.adapters
 import java.util.Locale
 
 interface PluginStore {
@@ -12,8 +11,6 @@ interface PluginStore {
     fun loadScraperSettings(scraperId: String): String?
     fun saveScraperSettings(scraperId: String, payload: String)
 }
-
-val PluginStorage: PluginStore get() = adapters.pluginStore
 
 fun currentPluginPlatform(): String = "desktop"
 

@@ -1,15 +1,15 @@
 package com.nuvio.app.features.player
 
 import co.touchlab.kermit.Logger
-import com.nuvio.app.features.addons.AddonRepository
-import com.nuvio.app.features.addons.enabledAddons
-import com.nuvio.app.features.debrid.DebridSettingsRepository
-import com.nuvio.app.features.debrid.DirectDebridPlayableResult
-import com.nuvio.app.features.debrid.DirectDebridPlaybackResolver
-import com.nuvio.app.features.streams.StreamAutoPlaySelector
 import com.nuvio.app.core.ui.NuvioToastController
+import com.nuvio.app.features.addons.AddonRepositoryWorkflow
+import com.nuvio.app.features.addons.enabledAddons
+import com.nuvio.app.features.debrid.DebridSettingsRepositoryWorkflow
+import com.nuvio.app.features.debrid.DirectDebridPlayableResult
+import com.nuvio.app.features.streams.StreamAutoPlaySelectorWorkflow
 import com.nuvio.app.features.streams.StreamItem
-import com.nuvio.app.features.usenet.UsenetPlayback
+import com.nuvio.app.features.usenet.UsenetPlaybackWorkflow
+import com.nuvio.app.text.Messages
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -35,7 +35,7 @@ internal fun PlayerScreenRuntime.playReplacementSource(stream: StreamItem, url: 
     flushWatchProgress()
     stopActiveP2pStream()
     // A newer engine session has already replaced it; otherwise the source it played is left.
-    UsenetPlayback.release(activeSourceUrl)
+    services.usenetPlayback.release(activeSourceUrl)
     externalSubtitles = stream.externalSubtitles
     activeSourceUrl = url
     activeSourceAudioUrl = null
@@ -76,9 +76,9 @@ internal fun PlayerScreenRuntime.showErrorUnlessSourceFallback(message: String?)
 internal fun PlayerScreenRuntime.tryNextUsenetReleaseAfterError(message: String?): Boolean {
     if (sourceReplacementInProgress) return true
     val failedUrl = activeSourceUrl
-    if (!UsenetPlayback.failedForGood(failedUrl)) return false
+    if (!services.usenetPlayback.failedForGood(failedUrl)) return false
     val session = usenetFallbackSession?.takeIf { it.ownsPlayback(failedUrl) }
-        ?: UsenetPlayback.takeFallback(failedUrl)?.also { usenetFallbackSession = it }
+        ?: services.usenetPlayback.takeFallback(failedUrl)?.also { usenetFallbackSession = it }
         ?: return false
     if (!session.canFallbackFrom(failedUrl)) return false
     val videoId = activeVideoId ?: return false
@@ -89,14 +89,14 @@ internal fun PlayerScreenRuntime.tryNextUsenetReleaseAfterError(message: String?
 
     usenetFallbackJob = scope.launch {
         val next = session.resolveNext { candidate, attempt ->
-            NuvioToastController.show(UsenetPlayback.nextReleaseMessage(attempt, session.lastFailureReason))
-            UsenetPlayback.prepare(candidate, season, episode)
+            NuvioToastController.show(services.usenetPlayback.nextReleaseMessage(attempt, session.lastFailureReason))
+            services.usenetPlayback.prepare(candidate, season, episode)
         }
         // The user switched source or left meanwhile; that choice wins.
         if (activeSourceUrl != failedUrl || usenetFallbackSession !== session) return@launch
         val url = next?.playableDirectUrl
         if (next == null || url.isNullOrBlank()) {
-            errorMessage = UsenetPlayback.exhaustedMessage(session, otherwise = message)
+            errorMessage = services.usenetPlayback.exhaustedMessage(session, otherwise = message)
             controlsVisible = !playerControlsLocked
             return@launch
         }
@@ -133,7 +133,7 @@ internal fun PlayerScreenRuntime.tryFallbackToNextSourceAfterError(message: Stri
     sourceFallbackJob = scope.launch {
         try {
             // Joins the shared source search, so results the stream screen already found are reused.
-            PlayerStreamsRepository.loadSources(
+            services.playerStreamsRepository.loadSources(
                 type = contentType ?: parentMetaType,
                 parentMetaId = parentMetaId,
                 videoId = videoId,
@@ -143,8 +143,13 @@ internal fun PlayerScreenRuntime.tryFallbackToNextSourceAfterError(message: Stri
             var polls = 0
             while (sourceFallbackAttempts < playerSettingsUiState.streamAutoPlayFallbackMaxSources) {
                 if (activeSourceUrl != failedUrl) return@launch
-                val state = PlayerStreamsRepository.sourceState.value
+                val state = services.playerStreamsRepository.sourceState.value
                 val next = nextSourceFallbackCandidate(
+                    services.addonRepository,
+                    services.debridSettingsRepository,
+                    services.messages,
+                    services.streamAutoPlaySelector,
+                    services.usenetPlayback,
                     streams = state.groups.flatMap { it.streams },
                     settings = playerSettingsUiState,
                     triedKeys = sourceFallbackTriedKeys,
@@ -163,7 +168,7 @@ internal fun PlayerScreenRuntime.tryFallbackToNextSourceAfterError(message: Stri
 
                 val playable = if (next.needsUsenetPreparation) {
                     try {
-                        UsenetPlayback.prepare(next, season, episode)
+                        services.usenetPlayback.prepare(next, season, episode)
                     } catch (e: CancellationException) {
                         throw e
                     } catch (_: Exception) {
@@ -171,7 +176,7 @@ internal fun PlayerScreenRuntime.tryFallbackToNextSourceAfterError(message: Stri
                         null
                     }
                 } else {
-                    when (val resolved = DirectDebridPlaybackResolver.resolveToPlayableStream(next, season, episode)) {
+                    when (val resolved = services.directDebridPlaybackResolver.resolveToPlayableStream(next, season, episode)) {
                         is DirectDebridPlayableResult.Success -> resolved.stream
                         else -> null
                     }
@@ -187,7 +192,7 @@ internal fun PlayerScreenRuntime.tryFallbackToNextSourceAfterError(message: Stri
                 return@launch
             }
         } finally {
-            PlayerStreamsRepository.stopSourcesLoading()
+            services.playerStreamsRepository.stopSourcesLoading()
         }
         // The last source that failed may have been saved for reuse.
         removeFailedStreamFromCache()
@@ -202,15 +207,20 @@ internal fun PlayerScreenRuntime.tryFallbackToNextSourceAfterError(message: Stri
  * already tried and other copies of the torrent that failed.
  */
 internal fun nextSourceFallbackCandidate(
+    addonRepository: AddonRepositoryWorkflow,
+    debridSettingsRepository: DebridSettingsRepositoryWorkflow,
+    messages: Messages,
+    streamAutoPlaySelector: StreamAutoPlaySelectorWorkflow,
+    usenetPlayback: UsenetPlaybackWorkflow,
     streams: List<StreamItem>,
     settings: PlayerSettingsUiState,
     triedKeys: Set<String>,
     failedAddonId: String?,
     failedInfoHash: String?,
-    installedAddonNames: Set<String> = AddonRepository.uiState.value.addons.enabledAddons().map { it.displayTitle }.toSet() +
-        UsenetPlayback.autoPlayAddonNames(),
-    debridEnabled: Boolean = DebridSettingsRepository.snapshot().canResolvePlayableLinks,
-    activeResolverProviderId: String? = DebridSettingsRepository.snapshot().activeResolverProviderId,
+    installedAddonNames: Set<String> = addonRepository.uiState.value.addons.enabledAddons().map { it.displayTitle(messages) }.toSet() +
+        usenetPlayback.autoPlayAddonNames(),
+    debridEnabled: Boolean = debridSettingsRepository.snapshot().canResolvePlayableLinks,
+    activeResolverProviderId: String? = debridSettingsRepository.snapshot().activeResolverProviderId,
 ): StreamItem? {
     val untried = streams.filterNot { stream ->
         val key = stream.playerSourceIdentityKey()
@@ -218,7 +228,7 @@ internal fun nextSourceFallbackCandidate(
             (failedInfoHash != null && stream.addonId == failedAddonId &&
                 stream.p2pInfoHash.equals(failedInfoHash, ignoreCase = true))
     }
-    return StreamAutoPlaySelector.evaluateAutoPlayStream(
+    return streamAutoPlaySelector.evaluateAutoPlayStream(
         streams = untried,
         mode = settings.streamAutoPlayMode,
         regexPattern = settings.streamAutoPlayRegex,

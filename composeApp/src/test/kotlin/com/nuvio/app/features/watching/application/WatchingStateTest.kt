@@ -1,21 +1,25 @@
 package com.nuvio.app.features.watching.application
 
+import com.nuvio.app.TestRemoteServices
+import com.nuvio.app.WindowsAdapters
 import com.nuvio.app.core.time.parseZonedIsoDateTimeToEpochMs
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.watched.WatchedItem
 import com.nuvio.app.features.watched.watchedItemKey
-import com.nuvio.app.features.watchprogress.WatchProgressEntry
-import com.nuvio.app.features.watchprogress.WatchProgressSourceTraktPlayback
 import com.nuvio.app.features.watching.domain.WatchingCompletedEpisode
 import com.nuvio.app.features.watching.domain.WatchingContentRef
+import com.nuvio.app.features.watchprogress.WatchProgressEntry
+import com.nuvio.app.features.watchprogress.WatchProgressSourceTraktPlayback
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class WatchingStateTest {
+    private val testApp by lazy { WindowsAdapters(::TestRemoteServices) }
+
     @Test
     fun `tv poster matches fully watched series key`() {
-        val result = WatchingState.isPosterWatched(
+        val result = testApp.graph.watchingState.isPosterWatched(
             watchedKeys = emptySet(),
             item = MetaPreview(id = "tmdb:123", type = "tv", name = "Show"),
             fullyWatchedSeriesKeys = setOf(watchedItemKey("series", "tmdb:123")),
@@ -26,7 +30,7 @@ class WatchingStateTest {
 
     @Test
     fun `film poster matches movie watched key`() {
-        val result = WatchingState.isPosterWatched(
+        val result = testApp.graph.watchingState.isPosterWatched(
             watchedKeys = setOf(watchedItemKey("movie", "tt1234567")),
             item = MetaPreview(id = "tt1234567", type = "film", name = "Movie"),
         )
@@ -44,7 +48,7 @@ class WatchingStateTest {
             source = WatchProgressSourceTraktPlayback,
         )
 
-        val result = WatchingState.latestCompletedBySeries(
+        val result = testApp.graph.watchingState.latestCompletedBySeries(
             progressEntries = listOf(almostCompletePlayback),
             watchedItems = emptyList(),
         )
@@ -67,12 +71,12 @@ class WatchingStateTest {
             lastUpdatedEpochMs = 20L,
             isCompleted = true,
         )
-        val latestCompleted = WatchingState.latestCompletedBySeries(
+        val latestCompleted = testApp.graph.watchingState.latestCompletedBySeries(
             progressEntries = listOf(resume, completed),
             watchedItems = emptyList(),
         )
 
-        val result = WatchingState.visibleContinueWatchingEntries(
+        val result = testApp.graph.watchingState.visibleContinueWatchingEntries(
             progressEntries = listOf(resume, completed),
             latestCompletedBySeries = latestCompleted,
         )
@@ -84,7 +88,7 @@ class WatchingStateTest {
     fun `latest completed normalizes compact watched timestamps before sorting`() {
         val expected = parseZonedIsoDateTimeToEpochMs("2026-04-25T10:02:00Z")
 
-        val result = WatchingState.latestCompletedBySeries(
+        val result = testApp.graph.watchingState.latestCompletedBySeries(
             progressEntries = emptyList(),
             watchedItems = listOf(
                 WatchedItem(
@@ -123,8 +127,8 @@ class WatchingStateTest {
             watched("empty", 1, 110L).copy(episode = null),
         )
 
-        val furthest = WatchingState.latestCompletedBySeries(progress, watched, preferFurthestEpisode = true)
-        val latest = WatchingState.latestCompletedBySeries(progress, watched, preferFurthestEpisode = false)
+        val furthest = testApp.graph.watchingState.latestCompletedBySeries(progress, watched, preferFurthestEpisode = true)
+        val latest = testApp.graph.watchingState.latestCompletedBySeries(progress, watched, preferFurthestEpisode = false)
 
         assertEquals(
             mapOf(
@@ -146,7 +150,7 @@ class WatchingStateTest {
 
     @Test
     fun `latest completed preserves exact content type and id matching`() {
-        val result = WatchingState.latestCompletedBySeries(
+        val result = testApp.graph.watchingState.latestCompletedBySeries(
             progressEntries = listOf(
                 entry("show:1:8", 1, 8, isCompleted = true),
             ),
@@ -180,8 +184,8 @@ class WatchingStateTest {
             }
         }
 
-        val furthest = WatchingState.latestCompletedBySeries(emptyList(), watched, preferFurthestEpisode = true)
-        val latest = WatchingState.latestCompletedBySeries(emptyList(), watched, preferFurthestEpisode = false)
+        val furthest = testApp.graph.watchingState.latestCompletedBySeries(emptyList(), watched, preferFurthestEpisode = true)
+        val latest = testApp.graph.watchingState.latestCompletedBySeries(emptyList(), watched, preferFurthestEpisode = false)
 
         assertEquals(200, furthest.size)
         assertEquals(200, latest.size)

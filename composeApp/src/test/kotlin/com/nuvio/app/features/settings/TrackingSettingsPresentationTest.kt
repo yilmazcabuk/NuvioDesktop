@@ -1,5 +1,7 @@
 package com.nuvio.app.features.settings
 
+import com.nuvio.app.TestRemoteServices
+import com.nuvio.app.WindowsAdapters
 import com.nuvio.app.features.simkl.SimklConnectionMode
 import com.nuvio.app.features.trakt.MoreLikeThisSourcePreference
 import com.nuvio.app.features.trakt.TraktConnectionMode
@@ -9,6 +11,8 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class TrackingSettingsPresentationTest {
+    private val testApp by lazy { WindowsAdapters(::TestRemoteServices) }
+
     @Test
     fun `provider connection modes map to matching card modes`() {
         assertEquals(
@@ -53,11 +57,11 @@ class TrackingSettingsPresentationTest {
 
         assertEquals(
             MoreLikeThisSourcePreference.TMDB,
-            effectiveTrackingRecommendationsSource(stored, traktConnected = false),
+            effectiveTrackingRecommendationsSource(testApp.graph.simklAuthRepository, stored, traktConnected = false),
         )
         assertEquals(
             MoreLikeThisSourcePreference.TRAKT,
-            effectiveTrackingRecommendationsSource(stored, traktConnected = true),
+            effectiveTrackingRecommendationsSource(testApp.graph.simklAuthRepository, stored, traktConnected = true),
         )
         assertEquals(MoreLikeThisSourcePreference.TRAKT, stored)
     }

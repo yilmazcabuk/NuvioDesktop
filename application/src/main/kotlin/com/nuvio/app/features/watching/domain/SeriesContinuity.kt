@@ -4,6 +4,7 @@ import com.nuvio.app.core.i18n.localizedPlayLabel
 import com.nuvio.app.core.i18n.localizedResumeLabel
 import com.nuvio.app.core.i18n.localizedUpNextLabel
 import com.nuvio.app.core.media.isEpisodicType
+import com.nuvio.app.text.Messages
 
 const val DefaultContinueWatchingLimit = 20
 
@@ -112,6 +113,7 @@ fun nextReleasedEpisodeAfter(
 }
 
 fun decideSeriesPrimaryAction(
+    messages: Messages,
     content: WatchingContentRef,
     episodes: List<WatchingReleasedEpisode>,
     progressRecords: List<WatchingProgressRecord>,
@@ -134,7 +136,7 @@ fun decideSeriesPrimaryAction(
     )
 
     if (shouldPreferResume(resumeRecord = resumeRecord, latestCompletedEpisode = latestCompletedEpisode)) {
-        return resumeRecord?.toResumeAction()
+        return resumeRecord?.toResumeAction(messages)
     }
 
     val nextEpisode = if (latestCompletedEpisode != null) {
@@ -171,9 +173,9 @@ fun decideSeriesPrimaryAction(
     return playbackEpisode?.let { episode ->
         WatchingSeriesPrimaryAction(
             label = if (nextEpisode != null) {
-                upNextLabel(episode.seasonNumber, episode.episodeNumber)
+                upNextLabel(messages, episode.seasonNumber, episode.episodeNumber)
             } else {
-                playLabel(episode.seasonNumber, episode.episodeNumber)
+                playLabel(messages, episode.seasonNumber, episode.episodeNumber)
             },
             videoId = buildPlaybackVideoId(
                 content = content,
@@ -202,18 +204,18 @@ fun buildPlaybackVideoId(
         fallbackVideoId?.takeIf { it.isNotBlank() } ?: content.id
     }
 
-fun playLabel(seasonNumber: Int?, episodeNumber: Int?): String =
-    localizedPlayLabel(seasonNumber = seasonNumber, episodeNumber = episodeNumber)
+fun playLabel(messages: Messages, seasonNumber: Int?, episodeNumber: Int?): String =
+    localizedPlayLabel(messages, seasonNumber = seasonNumber, episodeNumber = episodeNumber)
 
-fun upNextLabel(seasonNumber: Int?, episodeNumber: Int?): String =
-    localizedUpNextLabel(seasonNumber = seasonNumber, episodeNumber = episodeNumber)
+fun upNextLabel(messages: Messages, seasonNumber: Int?, episodeNumber: Int?): String =
+    localizedUpNextLabel(messages, seasonNumber = seasonNumber, episodeNumber = episodeNumber)
 
-fun resumeLabel(seasonNumber: Int?, episodeNumber: Int?): String =
-    localizedResumeLabel(seasonNumber = seasonNumber, episodeNumber = episodeNumber)
+fun resumeLabel(messages: Messages, seasonNumber: Int?, episodeNumber: Int?): String =
+    localizedResumeLabel(messages, seasonNumber = seasonNumber, episodeNumber = episodeNumber)
 
-private fun WatchingProgressRecord.toResumeAction(): WatchingSeriesPrimaryAction =
+private fun WatchingProgressRecord.toResumeAction(messages: Messages): WatchingSeriesPrimaryAction =
     WatchingSeriesPrimaryAction(
-        label = resumeLabel(seasonNumber = seasonNumber, episodeNumber = episodeNumber),
+        label = resumeLabel(messages, seasonNumber = seasonNumber, episodeNumber = episodeNumber),
         videoId = videoId,
         seasonNumber = seasonNumber,
         episodeNumber = episodeNumber,

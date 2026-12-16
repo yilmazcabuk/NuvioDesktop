@@ -1,7 +1,7 @@
 package com.nuvio.app.features.audiosync
 
 import co.touchlab.kermit.Logger
-import com.nuvio.app.core.storage.appStorage
+import com.nuvio.app.core.storage.Storage
 import com.nuvio.app.features.player.desktop.DesktopHostOs
 import com.nuvio.app.features.player.desktop.NativePlayerBridge
 import com.sun.jna.Library
@@ -28,19 +28,22 @@ private interface LibMpv : Library {
     fun mpv_terminate_destroy(ctx: Pointer)
 }
 
-object LibmpvSpotReader : AudioSyncSpotReader {
-    private const val SAMPLE_RATE = 16_000
-    private const val BYTES_PER_SAMPLE = 4
-    private const val CHUNK_SAMPLES = SAMPLE_RATE
-    private const val READAHEAD_MS = 2_000L
-    private const val MAX_SEEK_MISS_MS = 30_000L
-    private const val MIN_SPEED_RATIO = 3.0
-    private const val WAIT_SECONDS = 0.1
+class LibmpvSpotReader(
+    private val nativePlayerBridgeRef: Lazy<NativePlayerBridge>,
+    private val storage: Storage,
+) : AudioSyncSpotReader {
+    private val SAMPLE_RATE = 16_000
+    private val BYTES_PER_SAMPLE = 4
+    private val CHUNK_SAMPLES = SAMPLE_RATE
+    private val READAHEAD_MS = 2_000L
+    private val MAX_SEEK_MISS_MS = 30_000L
+    private val MIN_SPEED_RATIO = 3.0
+    private val WAIT_SECONDS = 0.1
 
-    private const val EVENT_SHUTDOWN = 1
-    private const val EVENT_END_FILE = 7
-    private const val EVENT_FILE_LOADED = 8
-    private const val EVENT_PLAYBACK_RESTART = 21
+    private val EVENT_SHUTDOWN = 1
+    private val EVENT_END_FILE = 7
+    private val EVENT_FILE_LOADED = 8
+    private val EVENT_PLAYBACK_RESTART = 21
 
     private val log = Logger.withTag("NuvioAudioSync")
 
@@ -53,8 +56,8 @@ object LibmpvSpotReader : AudioSyncSpotReader {
     }
 
     private fun candidates(): List<String> {
-        NativePlayerBridge.ensureLoaded()
-        val directory = NativePlayerBridge.nativeLibraryDirectory
+        nativePlayerBridgeRef.value.ensureLoaded()
+        val directory = nativePlayerBridgeRef.value.nativeLibraryDirectory
         return when (DesktopHostOs.current) {
             DesktopHostOs.WINDOWS -> listOfNotNull(directory?.resolve("libmpv-2.dll")?.absolutePath, "libmpv-2.dll")
             DesktopHostOs.UNKNOWN -> emptyList()
@@ -65,7 +68,7 @@ object LibmpvSpotReader : AudioSyncSpotReader {
 
     override fun read(request: AudioSyncSpotRequest, sink: AudioSyncSpotSink): AudioSyncSpotResult {
         val library = mpv ?: return AudioSyncSpotResult(0, 0, "audio decoder unavailable")
-        val directory = appStorage.cacheDir.resolve("audiosync").toFile().also { it.mkdirs() }
+        val directory = storage.cacheDir.resolve("audiosync").toFile().also { it.mkdirs() }
         val startedAt = System.nanoTime()
         var bytes = 0L
         var sampled = 0

@@ -2,11 +2,9 @@ package com.nuvio.app.features.collection
 
 import co.touchlab.kermit.Logger
 import com.nuvio.app.features.addons.AddonRepositoryWorkflow
-import com.nuvio.app.features.addons.ManagedAddon
 import com.nuvio.app.features.addons.enabledAddons
 import com.nuvio.app.text.MessageKey
 import com.nuvio.app.text.Messages
-import com.nuvio.app.text.messageText
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -17,7 +15,6 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.decodeFromString
-import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -158,7 +155,7 @@ class CollectionRepositoryWorkflow(
         return try {
             val collections = json.decodeFromString<List<Collection>>(jsonString)
             validateImportModel(collections)?.let { error ->
-                return ValidationResult(valid = false, error = error.localizedMessage())
+                return ValidationResult(valid = false, error = error.localizedMessage(messages))
             }
             ValidationResult(
                 valid = true,
@@ -190,7 +187,7 @@ class CollectionRepositoryWorkflow(
                     val genreExtra = catalog.extra.firstOrNull { it.name == "genre" }
                     AvailableCatalog(
                         addonId = manifest.id,
-                        addonName = addon.displayTitle,
+                        addonName = addon.displayTitle(messages),
                         type = catalog.type,
                         catalogId = catalog.id,
                         catalogName = catalog.name,
@@ -319,26 +316,24 @@ fun validateImportModel(collections: List<Collection>): CollectionImportModelErr
     return null
 }
 
-private fun CollectionImportModelError.localizedMessage(): String =
+private fun CollectionImportModelError.localizedMessage(messages: Messages): String =
     runBlocking {
         when (this@localizedMessage) {
             is CollectionImportModelError.BlankCollectionId ->
-                messageText(MessageKey.collections_import_error_collection_blank_id, collectionIndex)
+                messages.resolve(MessageKey.collections_import_error_collection_blank_id, collectionIndex)
             is CollectionImportModelError.DuplicateCollectionId ->
-                messageText(MessageKey.collections_import_error_collection_duplicate_id, collectionId)
+                messages.resolve(MessageKey.collections_import_error_collection_duplicate_id, collectionId)
             is CollectionImportModelError.BlankCollectionTitle ->
-                messageText(MessageKey.collections_import_error_collection_blank_title, collectionId)
+                messages.resolve(MessageKey.collections_import_error_collection_blank_title, collectionId)
             is CollectionImportModelError.BlankFolderId ->
-                messageText(MessageKey.collections_import_error_folder_blank_id, folderIndex, collectionTitle)
+                messages.resolve(MessageKey.collections_import_error_folder_blank_id, folderIndex, collectionTitle)
             is CollectionImportModelError.DuplicateFolderId ->
-                messageText(MessageKey.collections_import_error_folder_duplicate_id, folderId, collectionTitle)
+                messages.resolve(MessageKey.collections_import_error_folder_duplicate_id, folderId, collectionTitle)
             is CollectionImportModelError.BlankFolderTitle ->
-                messageText(MessageKey.collections_import_error_folder_blank_title, folderId, collectionTitle)
+                messages.resolve(MessageKey.collections_import_error_folder_blank_title, folderId, collectionTitle)
             is CollectionImportModelError.InvalidTraktListId ->
-                messageText(MessageKey.collections_import_error_trakt_list_id, sourceIndex, folderTitle)
+                messages.resolve(MessageKey.collections_import_error_trakt_list_id, sourceIndex, folderTitle)
             is CollectionImportModelError.BlankSourceFields ->
-                messageText(MessageKey.collections_import_error_source_blank_fields, sourceIndex, folderTitle)
+                messages.resolve(MessageKey.collections_import_error_source_blank_fields, sourceIndex, folderTitle)
         }
     }
-
-val CollectionRepository: CollectionRepositoryWorkflow get() = com.nuvio.app.workflows.collectionRepository

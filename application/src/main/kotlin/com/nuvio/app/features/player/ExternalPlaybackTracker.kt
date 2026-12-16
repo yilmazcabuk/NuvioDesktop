@@ -1,16 +1,23 @@
 package com.nuvio.app.features.player
 
+import com.nuvio.app.features.addons.AddonEventDispatcherWorkflow
+import com.nuvio.app.features.profiles.ProfileRepositoryWorkflow
 import com.nuvio.app.features.tracking.TrackingScrobbleAction
+import com.nuvio.app.features.tracking.TrackingScrobbleCoordinatorWorkflow
 import com.nuvio.app.features.watching.domain.isShortPlaceholderDuration
 import com.nuvio.app.features.watching.domain.shouldStoreProgress
 import com.nuvio.app.features.watchprogress.WatchProgressPlaybackSession
-import com.nuvio.app.features.watchprogress.WatchProgressRepository
+import com.nuvio.app.features.watchprogress.WatchProgressRepositoryWorkflow
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 class ExternalPlaybackTracker(
+    private val addonEventDispatcherRef: Lazy<AddonEventDispatcherWorkflow>,
+    private val profileRepositoryRef: Lazy<ProfileRepositoryWorkflow>,
+    private val trackingScrobbleCoordinatorRef: Lazy<TrackingScrobbleCoordinatorWorkflow>,
+    private val watchProgressRepositoryRef: Lazy<WatchProgressRepositoryWorkflow>,
     private val session: WatchProgressPlaybackSession,
     private val scope: CoroutineScope,
 ) {
@@ -66,7 +73,7 @@ class ExternalPlaybackTracker(
     private fun save(sample: ExternalPlaybackSample, syncRemote: Boolean) {
         if (!shouldStoreProgress(sample.positionMs, sample.durationMs)) return
         savedAt = sampledAt
-        WatchProgressRepository.upsertPlaybackProgress(
+        watchProgressRepositoryRef.value.upsertPlaybackProgress(
             session = session,
             snapshot = PlayerPlaybackSnapshot(
                 positionMs = sample.positionMs,
@@ -82,7 +89,7 @@ class ExternalPlaybackTracker(
         val previous = pendingEvent
         pendingEvent = scope.launch {
             previous?.join()
-            sendExternalPlaybackEvent(session, action, sample.positionMs, sample.durationMs, seek)
+            sendExternalPlaybackEvent(addonEventDispatcherRef.value, profileRepositoryRef.value, trackingScrobbleCoordinatorRef.value, session, action, sample.positionMs, sample.durationMs, seek)
         }
     }
 
@@ -93,7 +100,7 @@ class ExternalPlaybackTracker(
         pendingEvent?.join()
         last = null
         if (sample.positionMs == 0L) {
-            sendExternalPlaybackEvent(session, TrackingScrobbleAction.STOP, 0L, sample.durationMs)
+            sendExternalPlaybackEvent(addonEventDispatcherRef.value, profileRepositoryRef.value, trackingScrobbleCoordinatorRef.value, session, TrackingScrobbleAction.STOP, 0L, sample.durationMs)
         }
         return ExternalPlaybackResult(
             positionMs = sample.positionMs,

@@ -3,7 +3,7 @@ package com.nuvio.app.features.player
 import androidx.compose.runtime.Composable
 import com.nuvio.app.features.details.MetaDetailsUiState
 import com.nuvio.app.features.details.MetaVideo
-import com.nuvio.app.features.downloads.DownloadsRepository
+import com.nuvio.app.features.downloads.DownloadsRepositoryWorkflow
 import com.nuvio.app.features.p2p.P2pConsentDialog
 import com.nuvio.app.features.streams.StreamItem
 import com.nuvio.app.features.streams.StreamsUiState
@@ -171,7 +171,6 @@ internal fun PlayerScreenModalHosts(
         onDismiss = onSubtitleModalDismissed,
     )
 
-
     PlayerSourcesPanel(
         visible = showSourcesPanel,
         streamsUiState = sourceStreamsState,
@@ -239,11 +238,12 @@ internal fun PlayerScreenModalHosts(
 }
 
 internal fun selectDownloadedEpisodeForPlayback(
+    downloadsRepository: DownloadsRepositoryWorkflow,
     parentMetaId: String,
     episode: MetaVideo,
     onDownloadedEpisodeSelected: (com.nuvio.app.features.downloads.DownloadItem, MetaVideo) -> Unit,
 ): Boolean {
-    val downloadedEpisode = DownloadsRepository.findPlayableDownload(
+    val downloadedEpisode = downloadsRepository.findPlayableDownload(
         parentMetaId = parentMetaId,
         seasonNumber = episode.season,
         episodeNumber = episode.episode,

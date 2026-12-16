@@ -11,10 +11,8 @@ import com.nuvio.app.controller.ControllerEvent
 import com.nuvio.app.controller.ControllerFocusEngine
 import com.nuvio.app.controller.ControllerManager
 import com.nuvio.app.controller.ControllerScreenType
-import com.nuvio.app.controller.DesktopControllerInput
 import com.nuvio.app.controller.XboxButton
 import com.nuvio.app.controller.audio.ControllerSoundPlayer
-import com.nuvio.app.controller.audio.DesktopControllerSound
 import com.nuvio.app.controller.rememberIsControllerNavigationActive
 import com.nuvio.app.features.player.PlayerCommand
 import com.nuvio.app.features.player.PlayerControllerBridge
@@ -191,6 +189,7 @@ internal fun KeyEvent.navigationShortcut(): XboxButton? {
 
 @Composable
 fun PlatformKeyboardNavigationHost() {
+    val screenDesktop = com.nuvio.app.LocalDesktop.current
     val focusManager = LocalFocusManager.current
     // Popups and modal sheets own their own focus manager; arrows must move focus inside them.
     val activeFocusManager = { ComposePopupFocus.active ?: focusManager }
@@ -198,11 +197,11 @@ fun PlatformKeyboardNavigationHost() {
     DesktopKeyboardShortcutHost()
 
     DisposableEffect(Unit) {
-        DesktopControllerSound.install()
-        DesktopControllerInput.start()
+        screenDesktop.desktopControllerSound.install()
+        screenDesktop.desktopControllerInput.start()
         onDispose {
-            DesktopControllerInput.stop()
-            DesktopControllerSound.uninstall()
+            screenDesktop.desktopControllerInput.stop()
+            screenDesktop.desktopControllerSound.uninstall()
         }
     }
 

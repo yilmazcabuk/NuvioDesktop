@@ -7,5 +7,3 @@ interface SubtitleFontFiles {
     fun mpvFontName(id: String): String
     fun fontsDir(): String
 }
-
-val SubtitleFontResolver: SubtitleFontFiles get() = com.nuvio.app.adapters.fontFiles

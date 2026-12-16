@@ -1,6 +1,7 @@
 package com.nuvio.app.features.streams
 
-import com.nuvio.app.features.usenet.UsenetRepository
+import com.nuvio.app.TestRemoteServices
+import com.nuvio.app.WindowsAdapters
 import com.nuvio.app.features.usenet.BUILT_IN_USENET_GROUP_ID
 import com.nuvio.app.features.usenet.BUILT_IN_USENET_GROUP_NAME
 import kotlin.test.Test
@@ -10,6 +11,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class StreamAutoPlaySelectorTest {
+    private val testApp by lazy { WindowsAdapters(::TestRemoteServices) }
 
     @Test
     fun `allowed addons can include built-in Usenet like an addon`() {
@@ -22,7 +24,7 @@ class StreamAutoPlaySelectorTest {
         )
         val addon = stream(addonName = "AddonA", url = "https://example.com/a.m3u8", name = "720p", bingeGroup = null)
         fun select(selectedAddons: Set<String>, source: StreamAutoPlaySource = StreamAutoPlaySource.ALL_SOURCES) =
-            StreamAutoPlaySelector.selectAutoPlayStream(
+            testApp.graph.streamAutoPlaySelector.selectAutoPlayStream(
                 streams = listOf(usenet, addon),
                 mode = StreamAutoPlayMode.FIRST_STREAM,
                 regexPattern = "",
@@ -32,7 +34,7 @@ class StreamAutoPlaySelectorTest {
                 selectedPlugins = setOf("Some plugin"),
             )
 
-        val playableUsenet = usenet.takeIf { UsenetRepository.isSupported }
+        val playableUsenet = usenet.takeIf { testApp.graph.usenetRepository.isSupported }
         assertEquals(playableUsenet, select(setOf(BUILT_IN_USENET_GROUP_NAME)))
         assertEquals(playableUsenet ?: addon, select(emptySet(), StreamAutoPlaySource.INSTALLED_ADDONS_ONLY))
         assertEquals(addon, select(setOf("AddonA")))
@@ -53,7 +55,7 @@ class StreamAutoPlaySelectorTest {
             bingeGroup = "same-group",
         )
 
-        val selected = StreamAutoPlaySelector.selectAutoPlayStream(
+        val selected = testApp.graph.streamAutoPlaySelector.selectAutoPlayStream(
             streams = listOf(first, preferred),
             mode = StreamAutoPlayMode.FIRST_STREAM,
             regexPattern = "",
@@ -83,7 +85,7 @@ class StreamAutoPlaySelectorTest {
             bingeGroup = "group-b",
         )
 
-        val selected = StreamAutoPlaySelector.selectAutoPlayStream(
+        val selected = testApp.graph.streamAutoPlaySelector.selectAutoPlayStream(
             streams = listOf(first, second),
             mode = StreamAutoPlayMode.FIRST_STREAM,
             regexPattern = "",
@@ -111,7 +113,7 @@ class StreamAutoPlaySelectorTest {
             bingeGroup = "same-group",
         )
 
-        val selected = StreamAutoPlaySelector.selectAutoPlayStream(
+        val selected = testApp.graph.streamAutoPlaySelector.selectAutoPlayStream(
             streams = listOf(filteredOutAddonMatch, allowedPluginMatch),
             mode = StreamAutoPlayMode.FIRST_STREAM,
             regexPattern = "",
@@ -139,7 +141,7 @@ class StreamAutoPlaySelectorTest {
             bingeGroup = "group-b",
         )
 
-        val selected = StreamAutoPlaySelector.selectAutoPlayStream(
+        val selected = testApp.graph.streamAutoPlaySelector.selectAutoPlayStream(
             streams = listOf(first, second),
             mode = StreamAutoPlayMode.FIRST_STREAM,
             regexPattern = "",
@@ -162,7 +164,7 @@ class StreamAutoPlaySelectorTest {
             bingeGroup = "same-group",
         )
 
-        val selected = StreamAutoPlaySelector.selectAutoPlayStream(
+        val selected = testApp.graph.streamAutoPlaySelector.selectAutoPlayStream(
             streams = listOf(matched),
             mode = StreamAutoPlayMode.MANUAL,
             regexPattern = "",
@@ -186,7 +188,7 @@ class StreamAutoPlaySelectorTest {
             directDebrid = true,
         )
 
-        val selected = StreamAutoPlaySelector.selectAutoPlayStream(
+        val selected = testApp.graph.streamAutoPlaySelector.selectAutoPlayStream(
             streams = listOf(directDebrid),
             mode = StreamAutoPlayMode.FIRST_STREAM,
             regexPattern = "",
@@ -207,7 +209,7 @@ class StreamAutoPlaySelectorTest {
             name = "Watch on site",
         )
 
-        val selected = StreamAutoPlaySelector.selectAutoPlayStream(
+        val selected = testApp.graph.streamAutoPlaySelector.selectAutoPlayStream(
             streams = listOf(external),
             mode = StreamAutoPlayMode.FIRST_STREAM,
             regexPattern = "",
@@ -228,7 +230,7 @@ class StreamAutoPlaySelectorTest {
             name = "Open details",
         )
 
-        val selected = StreamAutoPlaySelector.selectAutoPlayStream(
+        val selected = testApp.graph.streamAutoPlaySelector.selectAutoPlayStream(
             streams = listOf(link),
             mode = StreamAutoPlayMode.FIRST_STREAM,
             regexPattern = "",
@@ -250,7 +252,7 @@ class StreamAutoPlaySelectorTest {
             cacheState = StreamDebridCacheState.CHECKING,
         )
 
-        val evaluation = StreamAutoPlaySelector.evaluateAutoPlayStream(
+        val evaluation = testApp.graph.streamAutoPlaySelector.evaluateAutoPlayStream(
             streams = listOf(pending),
             mode = StreamAutoPlayMode.REGEX_MATCH,
             regexPattern = "1080p",
@@ -280,7 +282,7 @@ class StreamAutoPlaySelectorTest {
             name = "The Show 1080p",
         )
 
-        val evaluation = StreamAutoPlaySelector.evaluateAutoPlayStream(
+        val evaluation = testApp.graph.streamAutoPlaySelector.evaluateAutoPlayStream(
             streams = listOf(pending, direct),
             mode = StreamAutoPlayMode.REGEX_MATCH,
             regexPattern = "1080p",
@@ -305,7 +307,7 @@ class StreamAutoPlaySelectorTest {
             directDebridService = "torbox",
         )
 
-        val evaluation = StreamAutoPlaySelector.evaluateAutoPlayStream(
+        val evaluation = testApp.graph.streamAutoPlaySelector.evaluateAutoPlayStream(
             streams = listOf(torbox),
             mode = StreamAutoPlayMode.FIRST_STREAM,
             regexPattern = "",
@@ -329,7 +331,7 @@ class StreamAutoPlaySelectorTest {
             name = "Movie 1080p WEB",
         )
 
-        val selected = StreamAutoPlaySelector.selectAutoPlayStream(
+        val selected = testApp.graph.streamAutoPlaySelector.selectAutoPlayStream(
             streams = listOf(stream),
             mode = StreamAutoPlayMode.REGEX_MATCH,
             regexPattern = "^(?!.*\\b(CAM(?!RIP)|TS)\\b).*1080p",

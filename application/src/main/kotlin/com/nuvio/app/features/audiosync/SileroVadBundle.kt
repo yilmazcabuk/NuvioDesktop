@@ -20,5 +20,3 @@ class SileroVadBundleWorkflow(
         }
     }
 }
-
-val SileroVadBundle: SileroVadBundleWorkflow get() = com.nuvio.app.workflows.sileroVadBundle

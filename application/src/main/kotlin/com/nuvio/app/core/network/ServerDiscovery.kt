@@ -2,7 +2,6 @@ package com.nuvio.app.core.network
 
 import com.nuvio.app.core.build.AppVersionConfig
 import com.nuvio.app.features.addons.AddonHttp
-import com.nuvio.app.features.addons.httpRequestRaw
 import io.ktor.http.Url
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withTimeout

@@ -5,7 +5,7 @@ import com.nuvio.app.core.i18n.localizedBadgeImportFailed
 import com.nuvio.app.core.i18n.localizedBadgeImportLimit
 import com.nuvio.app.core.i18n.localizedBadgeUrlSchemeInvalid
 import com.nuvio.app.features.addons.AddonHttp
-import com.nuvio.app.features.addons.httpGetText
+import com.nuvio.app.text.Messages
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -38,6 +38,7 @@ enum class StreamBadgePlacement {
 }
 
 class StreamBadgeSettingsRepositoryWorkflow(
+    private val messages: Messages,
     private val streamBadgeSettingsStorage: StreamBadgeSettingsStore,
     private val addonHttp: AddonHttp,
 ) {
@@ -99,12 +100,12 @@ class StreamBadgeSettingsRepositoryWorkflow(
         ensureLoaded()
         val normalizedUrl = url.trim()
         if (normalizedUrl.isBlank()) {
-            return StreamBadgeImportResult.Error(localizedBadgeEnterUrl())
+            return StreamBadgeImportResult.Error(localizedBadgeEnterUrl(messages))
         }
         if (!normalizedUrl.startsWith("https://", ignoreCase = true) &&
             !normalizedUrl.startsWith("http://", ignoreCase = true)
         ) {
-            return StreamBadgeImportResult.Error(localizedBadgeUrlSchemeInvalid())
+            return StreamBadgeImportResult.Error(localizedBadgeUrlSchemeInvalid(messages))
         }
 
         return try {
@@ -113,7 +114,7 @@ class StreamBadgeSettingsRepositoryWorkflow(
                 import.sourceUrl.equals(normalizedUrl, ignoreCase = true)
             }
             if (!isExistingImport && currentRules.imports.size >= STREAM_BADGE_IMPORT_LIMIT) {
-                return StreamBadgeImportResult.Error(localizedBadgeImportLimit(STREAM_BADGE_IMPORT_LIMIT))
+                return StreamBadgeImportResult.Error(localizedBadgeImportLimit(messages, STREAM_BADGE_IMPORT_LIMIT))
             }
             val payload = addonHttp.httpGetText(normalizedUrl)
             val parsedImport = StreamBadgeRulesParser.parse(
@@ -126,7 +127,7 @@ class StreamBadgeSettingsRepositoryWorkflow(
             StreamBadgeImportResult.Success(streamBadgeRules)
         } catch (error: Exception) {
             if (error is CancellationException) throw error
-            StreamBadgeImportResult.Error(error.message ?: localizedBadgeImportFailed())
+            StreamBadgeImportResult.Error(error.message ?: localizedBadgeImportFailed(messages))
         }
     }
 
@@ -291,5 +292,3 @@ private data class LegacyStreamBadgeRules(
             ),
         )
 }
-
-val StreamBadgeSettingsRepository: StreamBadgeSettingsRepositoryWorkflow get() = com.nuvio.app.workflows.streamBadgeSettingsRepository

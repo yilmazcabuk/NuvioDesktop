@@ -13,6 +13,8 @@ import com.nuvio.app.features.tracking.TrackingMembershipRemovalImpact
 import com.nuvio.app.features.tracking.TrackingMembershipResolution
 import com.nuvio.app.features.tracking.TrackingProviderId
 import com.nuvio.app.features.tracking.TrackingRefreshIntent
+import com.nuvio.app.features.tracking.TrackingSettingsRepositoryWorkflow
+import com.nuvio.app.text.Messages
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.CoroutineScope
@@ -35,6 +37,7 @@ data class SimklLibraryUiState(
 )
 
 class SimklLibraryRepositoryWorkflow(
+    private val trackingSettingsRepositoryRef: Lazy<TrackingSettingsRepositoryWorkflow>,
     profileRepositoryRef: Lazy<ProfileRepositoryWorkflow>,
     simklAuthRepositoryRef: Lazy<SimklAuthRepositoryWorkflow>,
     simklMutationRepositoryRef: Lazy<SimklMutationRepositoryWorkflow>,
@@ -49,7 +52,7 @@ class SimklLibraryRepositoryWorkflow(
     private val _uiState = MutableStateFlow(SimklLibraryUiState())
     val uiState: StateFlow<SimklLibraryUiState> = _uiState.asStateFlow()
     private val publicationLock = SynchronizedObject()
-    private val projectionCache = SimklSnapshotProjectionCache(SimklSyncSnapshot::toSimklLibraryProjection)
+    private val projectionCache = SimklSnapshotProjectionCache({ it.toSimklLibraryProjection(trackingSettingsRepositoryRef.value) })
     private var publishedSyncState: SimklSyncUiState? = null
 
     init {
@@ -107,6 +110,7 @@ class SimklLibraryRepositoryWorkflow(
 
         val snapshot = simklSyncRepository.state.value.snapshot
         val media = snapshot.mediaReference(
+            trackingSettingsRepositoryRef.value,
             contentId = item.id,
             contentType = item.type,
             title = item.name,
@@ -122,7 +126,7 @@ class SimklLibraryRepositoryWorkflow(
 
             currentStatus != null -> {
                 require(
-                    snapshot.membershipRemovalConfirmation(item.id) == null ||
+                    snapshot.membershipRemovalConfirmation(trackingSettingsRepositoryRef.value, item.id) == null ||
                         destructiveRemovalConfirmed,
                 ) {
                     "Removing this item from Simkl would also clear watched history or a rating"
@@ -161,7 +165,7 @@ class SimklLibraryRepositoryWorkflow(
             simklLibraryStatusDefinition(key) != null
         }
         if (!removesStatus) return null
-        return simklSyncRepository.state.value.snapshot.membershipRemovalConfirmation(item.id)
+        return simklSyncRepository.state.value.snapshot.membershipRemovalConfirmation(trackingSettingsRepositoryRef.value, item.id)
     }
 
     private fun publish(syncState: SimklSyncUiState) {
@@ -187,6 +191,8 @@ class SimklLibraryRepositoryWorkflow(
 }
 
 class SimklTrackingLibraryProviderWorkflow(
+    private val messages: Messages,
+    private val trackingSettingsRepositoryRef: Lazy<TrackingSettingsRepositoryWorkflow>,
     simklLibraryRepositoryRef: Lazy<SimklLibraryRepositoryWorkflow>,
     simklSyncRepositoryRef: Lazy<SimklSyncRepositoryWorkflow>,
 ) : TrackingLibraryProvider {
@@ -212,7 +218,7 @@ class SimklTrackingLibraryProviderWorkflow(
             tabs = simklLibraryStatusDefinitions.map { definition ->
                 TrackingLibraryTab(
                     key = definition.key,
-                    title = definition.localizedTitle(),
+                    title = definition.localizedTitle(messages),
                     providerId = TrackingProviderId.SIMKL,
                     kind = if (definition.status == SimklListStatus.PLAN_TO_WATCH) {
                         TrackingLibraryTabKind.WATCHLIST
@@ -234,7 +240,7 @@ class SimklTrackingLibraryProviderWorkflow(
         simklLibraryRepository.isTracked(contentId, contentType)
 
     override fun membershipLookup(): LibraryMembershipLookup =
-        simklSyncRepository.state.value.snapshot.libraryMembershipLookup()
+        simklSyncRepository.state.value.snapshot.libraryMembershipLookup(trackingSettingsRepositoryRef.value)
 
     override fun find(contentId: String): LibraryItem? =
         simklLibraryRepository.uiState.value.items.firstOrNull { item ->
@@ -275,9 +281,10 @@ class SimklTrackingLibraryProviderWorkflow(
 }
 
 fun SimklSyncSnapshot.membershipRemovalConfirmation(
+    trackingSettingsRepository: TrackingSettingsRepositoryWorkflow,
     contentId: String,
 ): TrackingMembershipRemovalConfirmation? =
-    entries.firstOrNull { entry -> entry.media?.canonicalContentId().equals(contentId, ignoreCase = true) }
+    entries.firstOrNull { entry -> entry.media?.canonicalContentId(trackingSettingsRepository).equals(contentId, ignoreCase = true) }
         ?.takeUnless { entry ->
             entry.status == SimklListStatus.PLAN_TO_WATCH &&
                 entry.lastWatchedAt == null &&

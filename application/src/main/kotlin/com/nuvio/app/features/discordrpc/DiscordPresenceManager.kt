@@ -111,7 +111,6 @@ private fun String.toDiscordEpisodeLabel(): String {
     return if (title.isBlank()) "S$season, E$episode" else "S$season, E$episode: $title"
 }
 
-
 // Discord refuses the whole activity (evt=ERROR) when a text field is outside 2..128 characters
 // or an image key/URL is longer than 300 characters (SET_ACTIVITY schema of discord/embedded-app-sdk).
 private const val MaxActivityTextLength = 128
@@ -179,5 +178,3 @@ fun PresenceSnapshot.toDiscordActivity(): DiscordActivity = when (this) {
         )
     }
 }
-
-val DiscordPresenceManager: DiscordPresenceManagerWorkflow get() = com.nuvio.app.workflows.discordPresenceManager

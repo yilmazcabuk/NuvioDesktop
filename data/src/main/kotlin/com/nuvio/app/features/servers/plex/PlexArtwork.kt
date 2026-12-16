@@ -2,7 +2,7 @@ package com.nuvio.app.features.servers.plex
 
 import coil3.intercept.Interceptor
 import coil3.request.ImageResult
-import com.nuvio.app.features.servers.ServerRepository
+import com.nuvio.app.features.servers.ServerRepositoryWorkflow
 import com.nuvio.app.features.servers.mediabrowser.buildUrl
 import io.ktor.http.URLBuilder
 import io.ktor.http.Url
@@ -66,8 +66,10 @@ object PlexArtworkLink {
 
 /** Signs marked Plex artwork links as they are downloaded. The disk cache keeps the unsigned link as its key. */
 class PlexArtworkInterceptor(
-    private val access: (String) -> PlexArtworkAccess? = ::plexArtworkAccess,
+    private val access: (String) -> PlexArtworkAccess?,
 ) : Interceptor {
+    constructor(servers: Lazy<ServerRepositoryWorkflow>) : this({ plexArtworkAccess(servers.value, it) })
+
     override suspend fun intercept(chain: Interceptor.Chain): ImageResult {
         val request = chain.request
         val url = request.data as? String ?: return chain.proceed()
@@ -87,7 +89,7 @@ class PlexArtworkAccess(val address: String, val token: String) {
     override fun toString(): String = "PlexArtworkAccess(address=$address)"
 }
 
-private fun plexArtworkAccess(connectionId: String): PlexArtworkAccess? =
-    ServerRepository.session(connectionId)
+private fun plexArtworkAccess(serverRepository: ServerRepositoryWorkflow, connectionId: String): PlexArtworkAccess? =
+    serverRepository.session(connectionId)
         ?.takeIf { it.connection.providerId == PlexProvider.ID }
         ?.let { PlexArtworkAccess(it.connection.address, it.token) }

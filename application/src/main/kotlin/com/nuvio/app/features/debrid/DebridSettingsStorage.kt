@@ -1,6 +1,5 @@
 package com.nuvio.app.features.debrid
 
-import com.nuvio.app.workflows
 import kotlinx.serialization.json.JsonObject
 
 interface DebridSettingsStore {
@@ -42,5 +41,3 @@ interface DebridSettingsStore {
     fun exportToSyncPayload(): JsonObject
     fun replaceFromSyncPayload(payload: JsonObject)
 }
-
-val DebridSettingsStorage: DebridSettingsStore get() = workflows.stores.debridSettingsStore

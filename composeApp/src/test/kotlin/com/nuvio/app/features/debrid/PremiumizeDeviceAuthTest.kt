@@ -1,11 +1,15 @@
 package com.nuvio.app.features.debrid
 
-import kotlinx.coroutines.runBlocking
+import com.nuvio.app.TestRemoteServices
+import com.nuvio.app.WindowsAdapters
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlinx.coroutines.runBlocking
 
 class PremiumizeDeviceAuthTest {
+    private val testApp by lazy { WindowsAdapters(::TestRemoteServices) }
+
     @Test
     fun `maps pending and slow down oauth states to pending`() {
         assertEquals(
@@ -41,7 +45,7 @@ class PremiumizeDeviceAuthTest {
 
     @Test
     fun `missing Premiumize client id fails before device flow starts`() = runBlocking {
-        val api = PremiumizeDebridProviderApi(clientIdProvider = { "" })
+        val api = PremiumizeDebridProviderApi(lazy { testApp.graph.premiumizeApiClient }, clientIdProvider = { "" })
 
         val failed = try {
             api.startDeviceAuthorization("Nuvio")

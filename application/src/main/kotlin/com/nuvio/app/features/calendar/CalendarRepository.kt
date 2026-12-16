@@ -5,8 +5,10 @@ import com.nuvio.app.core.auth.AccountSession
 import com.nuvio.app.core.auth.AuthState
 import com.nuvio.app.core.time.EpisodeReleaseDatePlatform
 import com.nuvio.app.core.time.parseEpisodeReleaseEpochMs
+import com.nuvio.app.features.details.MetaDetailsRepositoryWorkflow
 import com.nuvio.app.features.library.LibraryRepositoryWorkflow
 import com.nuvio.app.features.profiles.ProfileRepositoryWorkflow
+import com.nuvio.app.features.simkl.SimklAnimeWatchedFallbackWorkflow
 import com.nuvio.app.features.watched.WatchedRepositoryWorkflow
 import com.nuvio.app.features.watchprogress.ContinueWatchingEnrichmentCacheWorkflow
 import com.nuvio.app.features.watchprogress.ContinueWatchingPreferencesRepositoryWorkflow
@@ -62,6 +64,8 @@ private const val REFRESH_DEBOUNCE_MS = 500L
 
 @OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
 class CalendarRepositoryWorkflow(
+    private val metaDetailsRepositoryRef: Lazy<MetaDetailsRepositoryWorkflow>,
+    private val simklAnimeWatchedFallbackRef: Lazy<SimklAnimeWatchedFallbackWorkflow>,
     private val authRepository: AccountSession,
     private val calendarStorage: CalendarStore,
     calendarSyncRef: Lazy<CalendarSyncWorkflow>,
@@ -230,7 +234,7 @@ class CalendarRepositoryWorkflow(
         artwork,
         watched,
     ) { series, refreshing, completed, artwork, watched ->
-        buildCalendarUiState(series, calendarToday(), refreshing, completed > 0, artwork, watched::contains)
+        buildCalendarUiState(series, calendarToday(), refreshing, completed > 0, artwork, { watched.contains(simklAnimeWatchedFallbackRef.value, it) })
     }.distinctUntilChanged()
         .stateIn(
             scope,
@@ -338,7 +342,7 @@ class CalendarRepositoryWorkflow(
             if (syncScope.first() != current) return
             val results = coroutineScope {
                 batch.map { target ->
-                    async { fetchPermits.withPermit { target to fetchEpisodeSchedule(target) } }
+                    async { fetchPermits.withPermit { target to fetchEpisodeSchedule(metaDetailsRepositoryRef.value, target) } }
                 }.awaitAll()
             }
             snapshot = snapshot.withResults(results, EpisodeReleaseDatePlatform.nowEpochMs())
@@ -410,5 +414,3 @@ class CalendarRepositoryWorkflow(
         if (changed) calendarStorage.savePayload(profileId, json.encodeToString(CalendarSnapshot.serializer(), snapshot))
     }
 }
-
-val CalendarRepository: CalendarRepositoryWorkflow get() = com.nuvio.app.workflows.calendarRepository

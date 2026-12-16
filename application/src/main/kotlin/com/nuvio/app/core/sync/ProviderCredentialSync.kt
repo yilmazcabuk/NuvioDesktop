@@ -40,6 +40,7 @@ private data class ProviderCredentialScope(
 )
 
 class ProviderCredentialSyncWorkflow(
+    private val syncClientIdentityRef: Lazy<SyncClientIdentityWorkflow>,
     private val authRepository: AccountSession,
     debridSettingsRepositoryRef: Lazy<DebridSettingsRepositoryWorkflow>,
     mdbListSettingsRepositoryRef: Lazy<MdbListSettingsRepositoryWorkflow>,
@@ -155,7 +156,7 @@ class ProviderCredentialSyncWorkflow(
                 })
             }
         })
-        putSyncOriginClientId()
+        putSyncOriginClientId(syncClientIdentityRef.value)
     }
 
     private fun observeCredentialSnapshots() = combine(
@@ -309,5 +310,3 @@ class ProviderCredentialSyncWorkflow(
         playerSettingsRepository.ensureLoaded()
     }
 }
-
-val ProviderCredentialSync: ProviderCredentialSyncWorkflow get() = com.nuvio.app.workflows.providerCredentialSync

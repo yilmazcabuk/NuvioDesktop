@@ -1,23 +1,25 @@
 package com.nuvio.app.features.player
 
+import com.nuvio.app.core.network.NetworkStatusRepositoryWorkflow
 import com.nuvio.app.core.ui.NuvioToastController
-import com.nuvio.app.features.addons.AddonRepository
+import com.nuvio.app.features.addons.AddonRepositoryWorkflow
 import com.nuvio.app.features.addons.enabledAddons
-import com.nuvio.app.features.debrid.DebridSettingsRepository
+import com.nuvio.app.features.debrid.DebridSettingsRepositoryWorkflow
 import com.nuvio.app.features.debrid.DirectDebridPlayableResult
-import com.nuvio.app.features.debrid.DirectDebridPlaybackResolver
+import com.nuvio.app.features.debrid.DirectDebridPlaybackResolverWorkflow
 import com.nuvio.app.features.debrid.toastMessage
 import com.nuvio.app.features.details.MetaVideo
 import com.nuvio.app.features.downloads.DownloadItem
-import com.nuvio.app.features.downloads.DownloadsRepository
+import com.nuvio.app.features.downloads.DownloadsRepositoryWorkflow
 import com.nuvio.app.features.player.skip.NextEpisodeInfo
 import com.nuvio.app.features.player.skip.PlayerNextEpisodeRules
 import com.nuvio.app.features.streams.StreamAutoPlayMode
-import com.nuvio.app.features.streams.StreamAutoPlaySelector
+import com.nuvio.app.features.streams.StreamAutoPlaySelectorWorkflow
 import com.nuvio.app.features.streams.StreamAutoPlaySource
 import com.nuvio.app.features.streams.StreamItem
-import com.nuvio.app.features.usenet.UsenetPlayback
+import com.nuvio.app.features.usenet.UsenetPlaybackWorkflow
 import com.nuvio.app.features.watching.domain.isShortPlaceholderDuration
+import com.nuvio.app.text.Messages
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -32,7 +34,7 @@ internal fun PlayerScreenRuntime.isAtNextEpisodeThreshold(): Boolean {
         isShortPlaceholderDuration(playbackSnapshot.durationMs)
     ) return false
     // Preload: trigger source fetch before the button appears
-    if (playerSettingsUiState.preloadNextEpisodeSources && !nextEpisodePreloadTriggered && nextEpisodeInfo != null && !isNetworkOffline()) {
+    if (playerSettingsUiState.preloadNextEpisodeSources && !nextEpisodePreloadTriggered && nextEpisodeInfo != null && !isNetworkOffline(services.networkStatusRepository)) {
         val preloadLeadMs = maxOf(playerSettingsUiState.streamAutoPlayTimeoutSeconds.toLong() * 1_000L, 10_000L)
             .coerceAtMost(30_000L)
         val shouldPreloadByCard = PlayerNextEpisodeRules.shouldShowNextEpisodeCard(
@@ -75,6 +77,15 @@ internal fun PlayerScreenRuntime.cancelNextEpisodeAutoPlay() {
 }
 
 internal fun CoroutineScope.launchPlayerNextEpisodeAutoPlay(
+    addonRepository: AddonRepositoryWorkflow,
+    debridSettingsRepository: DebridSettingsRepositoryWorkflow,
+    directDebridPlaybackResolver: DirectDebridPlaybackResolverWorkflow,
+    downloadsRepository: DownloadsRepositoryWorkflow,
+    networkStatusRepository: NetworkStatusRepositoryWorkflow,
+    playerStreamsRepository: PlayerStreamsRepositoryWorkflow,
+    messages: Messages,
+    streamAutoPlaySelector: StreamAutoPlaySelectorWorkflow,
+    usenetPlayback: UsenetPlaybackWorkflow,
     previousJob: Job?,
     nextEpisodeInfo: NextEpisodeInfo?,
     allEpisodes: List<MetaVideo>,
@@ -96,7 +107,7 @@ internal fun CoroutineScope.launchPlayerNextEpisodeAutoPlay(
     val nextVideo = allEpisodes.firstOrNull { video -> video.id == nextVideoId } ?: return null
     if (nextEpisodeInfo.hasAired != true) return null
 
-    val downloadedNextEpisode = DownloadsRepository.findPlayableDownload(
+    val downloadedNextEpisode = downloadsRepository.findPlayableDownload(
         parentMetaId = parentMetaId,
         seasonNumber = nextVideo.season,
         episodeNumber = nextVideo.episode,
@@ -108,7 +119,7 @@ internal fun CoroutineScope.launchPlayerNextEpisodeAutoPlay(
     }
 
     // Offline: the auto-play fan-out is a network search, so skip it entirely.
-    if (isNetworkOffline()) return null
+    if (isNetworkOffline(networkStatusRepository)) return null
 
     previousJob?.cancel()
     onSearchingChanged(true)
@@ -162,12 +173,12 @@ internal fun CoroutineScope.launchPlayerNextEpisodeAutoPlay(
 
     return launch {
         // Connectivity may have dropped between the request and the actual search.
-        if (isNetworkOffline()) {
+        if (isNetworkOffline(networkStatusRepository)) {
             onSearchingChanged(false)
             return@launch
         }
 
-        PlayerStreamsRepository.loadEpisodeStreams(
+        playerStreamsRepository.loadEpisodeStreams(
             type = type,
             parentMetaId = parentMetaId,
             videoId = nextVideo.id,
@@ -182,11 +193,11 @@ internal fun CoroutineScope.launchPlayerNextEpisodeAutoPlay(
             return@launch
         }
 
-        val installedAddonNames = AddonRepository.uiState.value.addons
+        val installedAddonNames = addonRepository.uiState.value.addons
             .enabledAddons()
-            .map { it.displayTitle }
-            .toSet() + UsenetPlayback.autoPlayAddonNames()
-        val debridSettings = DebridSettingsRepository.snapshot()
+            .map { it.displayTitle(messages) }
+            .toSet() + usenetPlayback.autoPlayAddonNames()
+        val debridSettings = debridSettingsRepository.snapshot()
 
         val timeoutSeconds = settings.streamAutoPlayTimeoutSeconds
         var autoSelectTriggered = false
@@ -211,7 +222,7 @@ internal fun CoroutineScope.launchPlayerNextEpisodeAutoPlay(
         }
 
         fun trySelectStream(streams: List<StreamItem>): StreamItem? =
-            StreamAutoPlaySelector.selectAutoPlayStream(
+            streamAutoPlaySelector.selectAutoPlayStream(
                 streams = streams,
                 mode = effectiveMode,
                 regexPattern = effectiveRegex,
@@ -228,7 +239,7 @@ internal fun CoroutineScope.launchPlayerNextEpisodeAutoPlay(
 
         fun tryBingeGroupOnly(streams: List<StreamItem>): StreamItem? {
             if (preferredBingeGroup == null || !settings.streamAutoPlayPreferBingeGroup) return null
-            return StreamAutoPlaySelector.selectAutoPlayStream(
+            return streamAutoPlaySelector.selectAutoPlayStream(
                 streams = streams,
                 mode = effectiveMode,
                 regexPattern = effectiveRegex,
@@ -259,7 +270,7 @@ internal fun CoroutineScope.launchPlayerNextEpisodeAutoPlay(
         }
 
         val innerJob = launch {
-            PlayerStreamsRepository.episodeStreamsState.collectLatest { state ->
+            playerStreamsRepository.episodeStreamsState.collectLatest { state ->
                 applySelectionDecision(selectionCoordinator.onStreamsChanged(state))
             }
         }
@@ -271,12 +282,12 @@ internal fun CoroutineScope.launchPlayerNextEpisodeAutoPlay(
             withTimeoutOrNull(timeoutMs) { autoSelectSettled.await() }
         }
         applySelectionDecision(
-            selectionCoordinator.onSelectionDelayElapsed(PlayerStreamsRepository.episodeStreamsState.value),
+            selectionCoordinator.onSelectionDelayElapsed(playerStreamsRepository.episodeStreamsState.value),
         )
         val completed = withTimeoutOrNull(NEXT_EPISODE_HARD_TIMEOUT_MS) { autoSelectSettled.await() }
         innerJob.cancel()
         if (completed == null && !autoSelectTriggered) {
-            val allStreams = PlayerStreamsRepository.episodeStreamsState.value.groups.flatMap { it.streams }
+            val allStreams = playerStreamsRepository.episodeStreamsState.value.groups.flatMap { it.streams }
             trySelectStream(allStreams)?.let(::selectStream) ?: finishWithoutSelection()
         }
 
@@ -289,7 +300,7 @@ internal fun CoroutineScope.launchPlayerNextEpisodeAutoPlay(
                 maxSources = if (settings.streamAutoPlayFallbackActive) settings.streamAutoPlayFallbackMaxSources else 0,
                 resolve = { candidate ->
                     when (
-                        val result = DirectDebridPlaybackResolver.resolveToPlayableStream(
+                        val result = directDebridPlaybackResolver.resolveToPlayableStream(
                             candidate,
                             nextVideo.season,
                             nextVideo.episode,
@@ -301,7 +312,12 @@ internal fun CoroutineScope.launchPlayerNextEpisodeAutoPlay(
                 },
                 nextCandidate = { failed, triedKeys ->
                     nextSourceFallbackCandidate(
-                        streams = PlayerStreamsRepository.episodeStreamsState.value.groups.flatMap { it.streams },
+                        addonRepository,
+                        debridSettingsRepository,
+                        messages,
+                        streamAutoPlaySelector,
+                        usenetPlayback,
+                        streams = playerStreamsRepository.episodeStreamsState.value.groups.flatMap { it.streams },
                         settings = settings,
                         triedKeys = triedKeys,
                         failedAddonId = failed.addonId,
@@ -311,8 +327,8 @@ internal fun CoroutineScope.launchPlayerNextEpisodeAutoPlay(
             )
         }
         resolveRun?.failure?.let { result ->
-            result.toastMessage()?.let { NuvioToastController.show(it) }
-            PlayerStreamsRepository.loadEpisodeStreams(
+            result.toastMessage(messages)?.let { NuvioToastController.show(it) }
+            playerStreamsRepository.loadEpisodeStreams(
                 type = type,
                 parentMetaId = parentMetaId,
                 videoId = nextVideo.id,
@@ -346,12 +362,12 @@ internal fun PlayerScreenRuntime.preloadNextEpisodeSources() {
     if (nextEp.hasAired != true) return
     val type = contentType ?: return
     // Offline: preloading streams is a network search; retry once connectivity returns.
-    if (isNetworkOffline()) return
+    if (isNetworkOffline(services.networkStatusRepository)) return
 
     nextEpisodePreloadTriggered = true
     nextEpisodePreloadJob?.cancel()
     nextEpisodePreloadJob = scope.launch {
-        PlayerStreamsRepository.loadEpisodeStreams(
+        services.playerStreamsRepository.loadEpisodeStreams(
             type = type,
             parentMetaId = parentMetaId,
             videoId = nextEp.videoId,

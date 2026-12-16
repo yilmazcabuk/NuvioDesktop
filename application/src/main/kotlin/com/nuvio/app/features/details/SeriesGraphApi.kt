@@ -1,14 +1,11 @@
 package com.nuvio.app.features.details
 
-import com.nuvio.app.adapters
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 interface EpisodeRatingsSource {
     suspend fun getSeasonRatings(tmdbId: Int): List<SeriesGraphSeasonRatingsDto>
 }
-
-val SeriesGraphApi: EpisodeRatingsSource get() = adapters.remote.ratings
 
 @Serializable
 data class SeriesGraphEpisodeRatingDto(

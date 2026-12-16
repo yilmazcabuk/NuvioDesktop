@@ -1,5 +1,7 @@
 package com.nuvio.app.core.ui
 
+import com.nuvio.app.setWindowContent
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.ui.input.pointer.pointerInput
@@ -104,7 +106,7 @@ class DesktopJellyNavigationTest {
     private fun setContent(withProfile: Boolean = false, onLibraryPosition: ((Float) -> Unit)? = null) {
         val labels = listOf("Home", "Search", "Library", "Settings")
         val icons = listOf(SolarIcons.Home, SolarIcons.Search, SolarIcons.VideoClipMultiple, SolarIcons.Settings)
-        compose.setContent {
+        compose.setWindowContent() {
             NuvioTheme {
                 Box(Modifier.size(640.dp, 220.dp).background(Color(0xFF151619))) {
                     DesktopNavigationBar(

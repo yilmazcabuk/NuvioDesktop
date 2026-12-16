@@ -6,6 +6,7 @@ import com.nuvio.app.core.poster.CustomPosterUrlRepositoryWorkflow
 import com.nuvio.app.core.poster.withCustomPosterUrls
 import com.nuvio.app.features.addons.AddonCatalog
 import com.nuvio.app.features.addons.AddonExtraProperty
+import com.nuvio.app.features.addons.AddonHttp
 import com.nuvio.app.features.addons.ManagedAddon
 import com.nuvio.app.features.addons.enabledAddons
 import com.nuvio.app.features.addons.firstEnabledManifestError
@@ -19,7 +20,6 @@ import com.nuvio.app.features.catalog.mergeCatalogItems
 import com.nuvio.app.features.catalog.nextCatalogPaginationState
 import com.nuvio.app.features.catalog.supportsPagination
 import com.nuvio.app.features.home.HomeCatalogSection
-import com.nuvio.app.features.home.HomeCatalogSettingsRepository
 import com.nuvio.app.features.home.HomeCatalogSettingsRepositoryWorkflow
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.home.filterReleasedItems
@@ -64,6 +64,7 @@ private data class DiscoverRequestKey(
 )
 
 class SearchRepositoryWorkflow(
+    private val addonHttp: AddonHttp,
     customPosterUrlRepositoryRef: Lazy<CustomPosterUrlRepositoryWorkflow>,
     private val discoverSelectionStorage: DiscoverSelectionStore,
     homeCatalogSettingsRepositoryRef: Lazy<HomeCatalogSettingsRepositoryWorkflow>,
@@ -218,7 +219,7 @@ class SearchRepositoryWorkflow(
 
             val completedResults = results.filterNotNull()
             val sections = results.orderedSections()
-            val firstFailure = completedResults.firstNotNullOfOrNull { result -> result.error?.let { it.serverMessage() ?: it.message } }
+            val firstFailure = completedResults.firstNotNullOfOrNull { result -> result.error?.let { it.serverMessage(messages) ?: it.message } }
             val allFailed = completedResults.isNotEmpty() && completedResults.all { it.error != null }
 
             _uiState.value = SearchUiState(
@@ -476,7 +477,7 @@ class SearchRepositoryWorkflow(
                     val genreExtra = catalog.genreExtra()
                     DiscoverCatalogOption(
                         key = "${manifest.id}:${catalog.type}:${catalog.id}",
-                        addonName = addon.displayTitle,
+                        addonName = addon.displayTitle(messages),
                         manifestUrl = addon.manifestUrl,
                         type = catalog.type,
                         catalogId = catalog.id,
@@ -491,12 +492,13 @@ class SearchRepositoryWorkflow(
     private suspend fun SearchCatalogRequest.toSection(forceRefresh: Boolean): HomeCatalogSection {
         val manifest = requireNotNull(addon.manifest)
         val page = fetchCatalogPage(
+            addonHttp,
             manifestUrl = manifest.transportUrl,
             type = type,
             catalogId = catalogId,
             search = query,
             forceRefresh = forceRefresh,
-        ).withUnreleasedFilter()
+        ).withUnreleasedFilter(homeCatalogSettingsRepository)
         val posterPattern = customPosterUrlRepository.let {
             it.ensureLoaded()
             it.patternForScreen(com.nuvio.app.core.poster.CustomPosterScreen.SEARCH)
@@ -508,9 +510,9 @@ class SearchRepositoryWorkflow(
 
         return HomeCatalogSection(
             key = "${manifest.id}:search:$type:$catalogId:${query.lowercase()}",
-            title = messages.resolve(MessageKey.discover_catalog_context, catalogName, type.displayLabel()),
-            subtitle = addon.displayTitle,
-            addonName = addon.displayTitle,
+            title = messages.resolve(MessageKey.discover_catalog_context, catalogName, type.displayLabel(messages)),
+            subtitle = addon.displayTitle(messages),
+            addonName = addon.displayTitle(messages),
             target = CatalogTarget.Addon(
                 manifestUrl = manifest.transportUrl,
                 contentType = type,
@@ -566,6 +568,7 @@ class SearchRepositoryWorkflow(
                     serverCatalog.page(server, skip = requestedSkip)
                 } else {
                     fetchCatalogPage(
+                        addonHttp,
                         manifestUrl = selectedCatalog.manifestUrl,
                         type = selectedCatalog.type,
                         catalogId = selectedCatalog.catalogId,
@@ -573,7 +576,7 @@ class SearchRepositoryWorkflow(
                         skip = requestedSkip.takeIf { it > 0 },
                         forceRefresh = forceRefresh,
                     )
-                }.withUnreleasedFilter()
+                }.withUnreleasedFilter(homeCatalogSettingsRepository)
             }.fold(
                 onSuccess = { page ->
                     val latest = _discoverUiState.value
@@ -655,8 +658,8 @@ private data class IndexedSearchResult(
 private fun Array<IndexedSearchResult?>.orderedSections(): List<HomeCatalogSection> =
     mapNotNull { result -> result?.section }
 
-private fun CatalogPage.withUnreleasedFilter(): CatalogPage {
-    if (!HomeCatalogSettingsRepository.snapshot().hideUnreleasedContent) return this
+private fun CatalogPage.withUnreleasedFilter(homeCatalogSettingsRepository: HomeCatalogSettingsRepositoryWorkflow): CatalogPage {
+    if (!homeCatalogSettingsRepository.snapshot().hideUnreleasedContent) return this
     val filteredItems = items.filterReleasedItems(CurrentDateProvider.todayIsoDate())
     return if (filteredItems.size == items.size) this else copy(items = filteredItems)
 }
@@ -707,8 +710,8 @@ private fun List<MetaPreview>.previewNames(limit: Int = 5): String {
     }
 }
 
-private fun String.displayLabel(): String =
-    localizedMediaTypeLabel(this)
+private fun String.displayLabel(messages: Messages): String =
+    localizedMediaTypeLabel(messages, this)
 
 private fun String.typeSortKey(): String =
     when (lowercase()) {
@@ -717,5 +720,3 @@ private fun String.typeSortKey(): String =
         "anime" -> "2_anime"
         else -> "9_$this"
     }
-
-val SearchRepository: SearchRepositoryWorkflow get() = com.nuvio.app.workflows.searchRepository

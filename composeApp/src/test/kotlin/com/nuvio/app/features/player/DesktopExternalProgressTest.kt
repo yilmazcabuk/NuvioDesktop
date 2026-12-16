@@ -1,24 +1,18 @@
 package com.nuvio.app.features.player
 
-import com.nuvio.app.workflows
-
 import com.nuvio.app.TestRemoteServices
-
+import com.nuvio.app.WindowsAdapters
 import com.nuvio.app.features.home.buildHomeContinueWatchingItems
-import com.nuvio.app.features.profiles.ProfileRepository
 import com.nuvio.app.features.tracking.TrackingAuthProvider
 import com.nuvio.app.features.tracking.TrackingCapability
 import com.nuvio.app.features.tracking.TrackingProviderDescriptor
 import com.nuvio.app.features.tracking.TrackingProviderId
-import com.nuvio.app.features.tracking.TrackingProviderRegistry
 import com.nuvio.app.features.tracking.TrackingScrobbleAction
 import com.nuvio.app.features.tracking.TrackingScrobbleEvent
 import com.nuvio.app.features.tracking.TrackingScrobbler
-import com.nuvio.app.features.watched.WatchedRepository
 import com.nuvio.app.features.watchprogress.WatchProgressCodec
 import com.nuvio.app.features.watchprogress.WatchProgressEntry
 import com.nuvio.app.features.watchprogress.WatchProgressPlaybackSession
-import com.nuvio.app.features.watchprogress.WatchProgressRepository
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -34,10 +28,12 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 
 class DesktopExternalProgressTest {
+    private val testApp by lazy { WindowsAdapters(::TestRemoteServices) }
+
     @Test
     fun liveProgressAndEarlyExit() = runBlocking {
-        ProgressFixture("tt9010123").use { fixture ->
-            val tracker = ExternalPlaybackTracker(fixture.session, this)
+        ProgressFixture(testApp, "tt9010123").use { fixture ->
+            val tracker = ExternalPlaybackTracker(lazy { testApp.graph.addonEventDispatcher }, lazy { testApp.graph.profileRepository }, lazy { testApp.graph.trackingScrobbleCoordinator }, lazy { testApp.graph.watchProgressRepository }, fixture.session, this)
             tracker.update(ExternalPlaybackSample(20_000, 200_000, true), 0)
             assertEquals(20_000L, fixture.homeItem()?.resumePositionMs)
             tracker.update(ExternalPlaybackSample(30_000, 200_000, true), 10_000)
@@ -54,7 +50,7 @@ class DesktopExternalProgressTest {
             tracker.update(ExternalPlaybackSample(83_000, 200_000, true), 18_000)
             val result = assertNotNull(tracker.finish())
             assertTrue(result.endedByUser)
-            recordExternalPlaybackProgress(result, null)
+            recordExternalPlaybackProgress(testApp.graph.addonEventDispatcher, testApp.graph.profileRepository, testApp.graph.trackingScrobbleCoordinator, testApp.graph.watchProgressRepository, result, null)
             assertEquals(83_000L, fixture.homeItem()?.resumePositionMs)
             assertEquals(listOf("start", "pause", "start", "stop", "start", "stop"), fixture.actions)
             assertEquals(listOf(10.0, 16.0, 16.0, 40.0, 40.0, 41.5), fixture.events.map { it.progressPercent })
@@ -68,15 +64,15 @@ class DesktopExternalProgressTest {
 
     @Test
     fun completionRemovesContinueWatchingAndRecordsHistory() = runBlocking {
-        ProgressFixture("tt9010124").use { fixture ->
-            val tracker = ExternalPlaybackTracker(fixture.session, this)
+        ProgressFixture(testApp, "tt9010124").use { fixture ->
+            val tracker = ExternalPlaybackTracker(lazy { testApp.graph.addonEventDispatcher }, lazy { testApp.graph.profileRepository }, lazy { testApp.graph.trackingScrobbleCoordinator }, lazy { testApp.graph.watchProgressRepository }, fixture.session, this)
             tracker.update(ExternalPlaybackSample(20_000, 200_000, true))
             assertNotNull(fixture.homeItem())
             tracker.update(ExternalPlaybackSample(199_000, 200_000, false, ended = true))
             val result = assertNotNull(tracker.finish())
-            recordExternalPlaybackProgress(result, null)
+            recordExternalPlaybackProgress(testApp.graph.addonEventDispatcher, testApp.graph.profileRepository, testApp.graph.trackingScrobbleCoordinator, testApp.graph.watchProgressRepository, result, null)
             assertNull(fixture.homeItem())
-            assertTrue(WatchedRepository.isWatched(fixture.session.videoId, "movie"))
+            assertTrue(testApp.graph.watchedRepository.isWatched(fixture.session.videoId, "movie"))
             assertEquals(listOf("start", "stop"), fixture.actions)
             assertEquals(100.0, fixture.events.last().progressPercent)
             fixture.awaitPush(200_000L)
@@ -86,7 +82,7 @@ class DesktopExternalProgressTest {
 
     @Test
     fun episodeSeekUsesTheConnectedProvidersPolicy() = runBlocking {
-        ProgressFixture("tt9010126", TrackingProviderId.SIMKL).use { fixture ->
+        ProgressFixture(testApp, "tt9010126", TrackingProviderId.SIMKL).use { fixture ->
             val series = fixture.session.copy(
                 contentType = "series",
                 parentMetaType = "series",
@@ -95,12 +91,12 @@ class DesktopExternalProgressTest {
                 episodeNumber = 4,
                 episodeTitle = "Episode four",
             )
-            val tracker = ExternalPlaybackTracker(series, this)
+            val tracker = ExternalPlaybackTracker(lazy { testApp.graph.addonEventDispatcher }, lazy { testApp.graph.profileRepository }, lazy { testApp.graph.trackingScrobbleCoordinator }, lazy { testApp.graph.watchProgressRepository }, series, this)
             tracker.update(ExternalPlaybackSample(95_000, 200_000, true), 0)
             tracker.update(ExternalPlaybackSample(45_000, 200_000, true), 500)
             fixture.awaitPush(45_000L)
-            recordExternalPlaybackProgress(assertNotNull(tracker.finish()), fixture.session)
-            val item = WatchProgressRepository.resumeEntryForSeries(series.parentMetaId)
+            recordExternalPlaybackProgress(testApp.graph.addonEventDispatcher, testApp.graph.profileRepository, testApp.graph.trackingScrobbleCoordinator, testApp.graph.watchProgressRepository, assertNotNull(tracker.finish()), fixture.session)
+            val item = testApp.graph.watchProgressRepository.resumeEntryForSeries(series.parentMetaId)
             assertEquals(series.videoId, item?.videoId)
             assertEquals(45_000L, item?.lastPositionMs)
             assertEquals(listOf("start", "stop"), fixture.actions)
@@ -114,8 +110,8 @@ class DesktopExternalProgressTest {
 
     @Test
     fun pausedSeekUpdatesHomeEvenAfterALongPause() = runBlocking {
-        ProgressFixture("tt9010127").use { fixture ->
-            val tracker = ExternalPlaybackTracker(fixture.session, this)
+        ProgressFixture(testApp, "tt9010127").use { fixture ->
+            val tracker = ExternalPlaybackTracker(lazy { testApp.graph.addonEventDispatcher }, lazy { testApp.graph.profileRepository }, lazy { testApp.graph.trackingScrobbleCoordinator }, lazy { testApp.graph.watchProgressRepository }, fixture.session, this)
             tracker.update(ExternalPlaybackSample(20_000, 200_000, true), 0)
             tracker.update(ExternalPlaybackSample(21_000, 200_000, false), 1_000)
             tracker.update(ExternalPlaybackSample(41_000, 200_000, false), 31_000)
@@ -123,7 +119,7 @@ class DesktopExternalProgressTest {
             fixture.awaitPush(41_000L)
             assertEquals(41_000L, fixture.homeItem()?.resumePositionMs)
             tracker.update(ExternalPlaybackSample(0, 200_000, false), 32_000)
-            recordExternalPlaybackProgress(assertNotNull(tracker.finish()), null)
+            recordExternalPlaybackProgress(testApp.graph.addonEventDispatcher, testApp.graph.profileRepository, testApp.graph.trackingScrobbleCoordinator, testApp.graph.watchProgressRepository, assertNotNull(tracker.finish()), null)
             assertEquals(listOf("start", "pause", "stop"), fixture.actions)
             assertEquals(0.0, fixture.events.last().progressPercent)
         }
@@ -131,10 +127,10 @@ class DesktopExternalProgressTest {
 
     @Test
     fun finalPositionIsVisibleWhileStartScrobbleIsPending() = runBlocking {
-        ProgressFixture("tt9010128").use { fixture ->
+        ProgressFixture(testApp, "tt9010128").use { fixture ->
             val gate = CompletableDeferred<Unit>()
             fixture.beforeScrobble = { gate.await() }
-            val tracker = ExternalPlaybackTracker(fixture.session, this)
+            val tracker = ExternalPlaybackTracker(lazy { testApp.graph.addonEventDispatcher }, lazy { testApp.graph.profileRepository }, lazy { testApp.graph.trackingScrobbleCoordinator }, lazy { testApp.graph.watchProgressRepository }, fixture.session, this)
             tracker.update(ExternalPlaybackSample(20_000, 200_000, true), 0)
             tracker.update(ExternalPlaybackSample(26_000, 200_000, true), 6_000)
             val finishing = async(start = CoroutineStart.UNDISPATCHED) { tracker.finish() }
@@ -144,7 +140,7 @@ class DesktopExternalProgressTest {
             } finally {
                 gate.complete(Unit)
             }
-            recordExternalPlaybackProgress(assertNotNull(finishing.await()), null)
+            recordExternalPlaybackProgress(testApp.graph.addonEventDispatcher, testApp.graph.profileRepository, testApp.graph.trackingScrobbleCoordinator, testApp.graph.watchProgressRepository, assertNotNull(finishing.await()), null)
             assertEquals(listOf("start", "stop"), fixture.actions)
             fixture.awaitPush(26_000L)
         }
@@ -152,33 +148,36 @@ class DesktopExternalProgressTest {
 
     @Test
     fun invalidSamplesAndOtherProfilesDoNotScrobble() = runBlocking {
-        ProgressFixture("tt9010125").use { fixture ->
+        ProgressFixture(testApp, "tt9010125").use { fixture ->
             val other = fixture.session.copy(profileId = 99)
-            val tracker = ExternalPlaybackTracker(other, this)
+            val tracker = ExternalPlaybackTracker(lazy { testApp.graph.addonEventDispatcher }, lazy { testApp.graph.profileRepository }, lazy { testApp.graph.trackingScrobbleCoordinator }, lazy { testApp.graph.watchProgressRepository }, other, this)
             tracker.update(ExternalPlaybackSample(0, 182_000, true))
             tracker.update(ExternalPlaybackSample(10_000, 182_000, false))
             tracker.update(ExternalPlaybackSample(5_000, 0, true))
             tracker.update(ExternalPlaybackSample(5_000, 30_000, true, ended = true))
             assertNull(tracker.finish())
             tracker.update(ExternalPlaybackSample(20_000, 182_000, true))
-            recordExternalPlaybackProgress(assertNotNull(tracker.finish()), fixture.session)
+            recordExternalPlaybackProgress(testApp.graph.addonEventDispatcher, testApp.graph.profileRepository, testApp.graph.trackingScrobbleCoordinator, testApp.graph.watchProgressRepository, assertNotNull(tracker.finish()), fixture.session)
             assertNull(fixture.homeItem())
             assertTrue(fixture.events.isEmpty())
             fixture.awaitPush(20_000L)
-            val stored = WatchProgressCodec.decodeEntries(assertNotNull(workflows.stores.watchProgressStore.loadPayload(other.profileId)))
+            val stored = WatchProgressCodec.decodeEntries(assertNotNull(testApp.graph.stores.watchProgressStore.loadPayload(other.profileId)))
             assertEquals(20_000L, stored.single { it.videoId == other.videoId }.lastPositionMs)
         }
     }
 }
 
 internal class ProgressFixture(
+    private val testApp: WindowsAdapters,
     id: String,
     private val provider: TrackingProviderId = TrackingProviderId.TRAKT,
 ) : AutoCloseable {
-    private val auth = requireNotNull(TrackingProviderRegistry.authProvider(provider))
-    private val scrobbler = requireNotNull(TrackingProviderRegistry.scrobbler(provider))
+    init { testApp.graph.registerTrackingProviders() }
+
+    private val auth = requireNotNull(testApp.graph.trackingProviders.authProvider(provider))
+    private val scrobbler = requireNotNull(testApp.graph.trackingProviders.scrobbler(provider))
     val session = WatchProgressPlaybackSession(
-        profileId = ProfileRepository.activeProfileId,
+        profileId = testApp.graph.profileRepository.activeProfileId,
         contentType = "movie",
         parentMetaId = id,
         parentMetaType = "movie",
@@ -200,17 +199,17 @@ internal class ProgressFixture(
     }
 
     init {
-        WatchProgressRepository.ensureLoaded()
-        WatchedRepository.ensureLoaded()
-        TestRemoteServices.onProgress = { entries -> pushes.addAll(entries) }
-        TestRemoteServices.onWatched = { items ->
+        testApp.graph.watchProgressRepository.ensureLoaded()
+        testApp.graph.watchedRepository.ensureLoaded()
+        (testApp.remote as TestRemoteServices).onProgress = { entries -> pushes.addAll(entries) }
+        (testApp.remote as TestRemoteServices).onWatched = { items ->
             if (items.any { it.id == session.parentMetaId }) watchedPush.complete(Unit)
         }
-        TrackingProviderRegistry.register(object : TrackingAuthProvider by auth {
+        testApp.graph.trackingProviders.register(object : TrackingAuthProvider by auth {
             override val descriptor = TrackingProviderDescriptor(provider, "Test", setOf(TrackingCapability.SCROBBLE))
             override val isAuthenticated = MutableStateFlow(true)
         })
-        TrackingProviderRegistry.registerScrobbler(object : TrackingScrobbler {
+        testApp.graph.trackingProviders.registerScrobbler(object : TrackingScrobbler {
             override val providerId = provider
             override val seekScrobblePolicy = scrobbler.seekScrobblePolicy
             override suspend fun scrobble(profileId: Int, action: TrackingScrobbleAction, event: TrackingScrobbleEvent) {
@@ -222,14 +221,15 @@ internal class ProgressFixture(
     }
 
     fun homeItem() = buildHomeContinueWatchingItems(
-        visibleEntries = WatchProgressRepository.uiState.value.continueWatchingEntries,
+        testApp.graph.ports.messages,
+        visibleEntries = testApp.graph.watchProgressRepository.uiState.value.continueWatchingEntries,
         nextUpItemsBySeries = emptyMap(),
     ).singleOrNull { it.videoId == session.videoId }
 
     override fun close() {
-        TrackingProviderRegistry.registerScrobbler(scrobbler)
-        TrackingProviderRegistry.register(auth)
-        TestRemoteServices.onProgress = null
-        TestRemoteServices.onWatched = null
+        testApp.graph.trackingProviders.registerScrobbler(scrobbler)
+        testApp.graph.trackingProviders.register(auth)
+        (testApp.remote as TestRemoteServices).onProgress = null
+        (testApp.remote as TestRemoteServices).onWatched = null
     }
 }

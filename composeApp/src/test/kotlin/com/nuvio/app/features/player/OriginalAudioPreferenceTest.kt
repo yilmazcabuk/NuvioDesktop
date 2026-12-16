@@ -1,10 +1,11 @@
 package com.nuvio.app.features.player
 
 import androidx.compose.ui.Modifier
+import com.nuvio.app.TestRemoteServices
+import com.nuvio.app.WindowsAdapters
 import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.details.MetaDetailsUiState
 import com.nuvio.app.features.tmdb.TmdbEnrichment
-import com.nuvio.app.features.tmdb.TmdbMetadataService
 import com.nuvio.app.features.tmdb.TmdbSettings
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -12,6 +13,8 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class OriginalAudioPreferenceTest {
+    private val testApp by lazy { WindowsAdapters(::TestRemoteServices) }
+
     @Test
     fun tmdbDetailsAvailableBeforePlaybackSelectOriginalAudio() {
         val controller = RecordingController(audioTracks())
@@ -465,7 +468,7 @@ class OriginalAudioPreferenceTest {
         AudioTrack(1, "2", "Original", originalLanguage),
     )
 
-    private fun enrichedMeta() = TmdbMetadataService.applyEnrichment(
+    private fun enrichedMeta() = testApp.graph.tmdbMetadataService.applyEnrichment(
         meta = MetaDetails(id = "tt-original-audio-test", type = "movie", name = "Test movie"),
         enrichment = TmdbEnrichment(
             localizedTitle = null,
@@ -493,6 +496,8 @@ class OriginalAudioPreferenceTest {
 
     private fun runtime(controller: RecordingController, contentLanguage: String? = null) =
         PlayerScreenRuntime(
+            testApp.desktopServices.player,
+            lazy { testApp.graph.watchProgressRepository },
             PlayerScreenArgs(
                 profileId = 1,
                 title = "Test movie",

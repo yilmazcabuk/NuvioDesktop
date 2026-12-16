@@ -8,7 +8,7 @@ import com.nuvio.app.features.audiosync.asr.SpeechToText
 import com.nuvio.app.features.audiosync.asr.SubtitleBridge
 import com.nuvio.app.features.audiosync.asr.WordAnchorMatcher
 import com.nuvio.app.features.autosync.AutoSyncSubtitleCueParser
-import com.nuvio.app.features.autosync.AutomaticSubtitleSync
+import com.nuvio.app.features.autosync.AutomaticSubtitleSyncWorkflow
 import kotlin.concurrent.Volatile
 import kotlin.math.abs
 import kotlinx.atomicfu.atomic
@@ -69,13 +69,15 @@ interface AudioSyncRecognizers {
 }
 
 class SpotAudioSyncEngine(
+    private val automaticSubtitleSyncRef: Lazy<AutomaticSubtitleSyncWorkflow>,
+    private val sileroVadBundleRef: Lazy<SileroVadBundleWorkflow>,
     private val reader: AudioSyncSpotReader,
     private val recognizers: AudioSyncRecognizers?,
     private val log: (String) -> Unit,
     private val onStatus: (AudioSyncStatus) -> Unit,
     private val requestSwitch: (url: String) -> Unit = {},
     private val downloadSubtitle: suspend (AudioSyncReference) -> String = { candidate ->
-        AutomaticSubtitleSync.downloadSubtitleBody(url = candidate.url, headers = candidate.headers)
+        automaticSubtitleSyncRef.value.downloadSubtitleBody(url = candidate.url, headers = candidate.headers)
     },
 ) {
     private class Session(
@@ -503,7 +505,7 @@ class SpotAudioSyncEngine(
             val canonicalType = if (type.equals("tv", ignoreCase = true)) "series" else type.lowercase()
             val url = "$OPEN_SUBTITLES_FALLBACK/subtitles/$canonicalType/$videoId.json"
             val found = try {
-                val body = AutomaticSubtitleSync.downloadSubtitleBody(url = url, headers = emptyMap())
+                val body = automaticSubtitleSyncRef.value.downloadSubtitleBody(url = url, headers = emptyMap())
                 val array = Json.parseToJsonElement(body).jsonObject["subtitles"]?.jsonArray.orEmpty()
                 array.mapNotNull { element ->
                     val item = runCatching { element.jsonObject }.getOrNull() ?: return@mapNotNull null
@@ -757,7 +759,7 @@ class SpotAudioSyncEngine(
     }
 
     private fun sampleSpots(url: String, headers: Map<String, String>, current: Session) {
-        val weights = runCatching { SileroVadBundle.load() }.getOrNull() ?: run {
+        val weights = runCatching { sileroVadBundleRef.value.load() }.getOrNull() ?: run {
             log("audio sampling skipped: speech detector weights unavailable")
             return
         }

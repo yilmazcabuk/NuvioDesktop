@@ -7,7 +7,6 @@ import com.nuvio.app.features.debrid.DebridSettingsRepositoryWorkflow
 import com.nuvio.app.features.debrid.supports
 import com.nuvio.app.text.MessageKey
 import com.nuvio.app.text.Messages
-import com.nuvio.app.text.messageText
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -17,6 +16,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 class CloudLibraryStore(
+    private val messages: Messages,
     private val credentialsProvider: suspend () -> List<DebridServiceCredential>,
     private val providerApis: List<CloudLibraryProviderApi>,
 ) {
@@ -29,7 +29,7 @@ class CloudLibraryStore(
             if (api == null) {
                 return@map CloudLibraryProviderState(
                     provider = credential.provider,
-                    errorMessage = messageText(
+                    errorMessage = messages.resolve(
                         MessageKey.cloud_library_provider_unavailable,
                         credential.provider.displayName,
                     ),
@@ -95,6 +95,7 @@ class CloudLibraryRepositoryWorkflow(
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val store = CloudLibraryStore(
+        messages,
         credentialsProvider = {
             debridSettingsRepository.ensureLoaded()
             DebridProviders.configuredServices(debridSettingsRepository.snapshot())

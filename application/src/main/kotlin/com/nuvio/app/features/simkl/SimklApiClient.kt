@@ -3,7 +3,6 @@ package com.nuvio.app.features.simkl
 import co.touchlab.kermit.Logger
 import com.nuvio.app.features.addons.AddonHttp
 import com.nuvio.app.features.addons.RawHttpResponse
-import com.nuvio.app.features.addons.httpRequestRaw
 import kotlin.math.max
 import kotlin.random.Random
 import kotlinx.coroutines.CancellationException
@@ -328,5 +327,3 @@ private data class SimklErrorEnvelope(
     val message: String? = null,
     @SerialName("error_description") val errorDescription: String? = null,
 )
-
-val SimklApi: SimklApiWorkflow get() = com.nuvio.app.workflows.simklApi

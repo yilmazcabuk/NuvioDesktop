@@ -1,21 +1,25 @@
 package com.nuvio.app.features.player
 
 import androidx.compose.ui.Modifier
+import com.nuvio.app.TestRemoteServices
+import com.nuvio.app.WindowsAdapters
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import org.junit.After
 import org.junit.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertTrue
 
 class PlayerBuiltInSubtitleSelectionTest {
+    private val testApp by lazy { WindowsAdapters(::TestRemoteServices) }
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
 
     @After
     fun cleanup() {
-        PlayerTrackPreferenceStorage.save("tt2026", PersistedPlayerTrackPreference())
+        testApp.graph.stores.playerTrackPreferenceStore.save("tt2026", PersistedPlayerTrackPreference())
         scope.cancel()
     }
 
@@ -87,6 +91,8 @@ class PlayerBuiltInSubtitleSelectionTest {
     )
 
     private fun runtime(controller: RecordingController) = PlayerScreenRuntime(
+        testApp.desktopServices.player,
+        lazy { testApp.graph.watchProgressRepository },
         PlayerScreenArgs(
             profileId = 1,
             title = "Series",

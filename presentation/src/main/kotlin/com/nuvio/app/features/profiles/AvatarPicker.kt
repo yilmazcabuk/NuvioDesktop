@@ -65,6 +65,7 @@ private fun AvatarChoiceItem(
     isSelected: Boolean,
     onClick: () -> Unit,
 ) {
+    val screenGraph = com.nuvio.app.LocalGraph.current
     Box(
         modifier = modifier
             // Compose owns focus on the edit-profile page; without a border the avatar grid had
@@ -84,7 +85,7 @@ private fun AvatarChoiceItem(
         contentAlignment = Alignment.Center,
     ) {
         AsyncImage(
-            model = avatarImageUrl(avatar),
+            model = avatarImageUrl(screenGraph.serverConfigurationRepository, avatar),
             contentDescription = avatar.displayName,
             modifier = Modifier.fillMaxSize().clip(CircleShape),
             contentScale = ContentScale.Crop,

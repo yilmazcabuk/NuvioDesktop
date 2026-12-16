@@ -36,7 +36,7 @@ internal fun PlayerScreenRuntime.setAudioAmplification(db: Int) {
     val clamped = db.coerceIn(AUDIO_AMPLIFICATION_MIN_DB, AUDIO_AMPLIFICATION_MAX_DB)
     audioAmplificationDb = clamped
     if (playerSettingsUiState.persistAudioAmplification) {
-        PlayerSettingsRepository.setAudioAmplificationDb(clamped)
+        services.playerSettingsRepository.setAudioAmplificationDb(clamped)
     }
     playerController?.setAudioAmplificationDb(clamped)
 }
@@ -45,16 +45,16 @@ internal fun PlayerScreenRuntime.setCenterMixLevel(db: Int) {
     val clamped = db.coerceIn(CENTER_MIX_LEVEL_MIN_DB, CENTER_MIX_LEVEL_MAX_DB)
     centerMixLevelDb = clamped
     if (playerSettingsUiState.persistAudioAmplification) {
-        PlayerSettingsRepository.setCenterMixLevelDb(clamped)
+        services.playerSettingsRepository.setCenterMixLevelDb(clamped)
     }
     playerController?.setCenterMixLevelDb(clamped)
 }
 
 /** Keeping the levels saves the current amplification and center mix for the next sessions. */
 internal fun PlayerScreenRuntime.setKeepAudioAmplification(keep: Boolean) {
-    PlayerSettingsRepository.setPersistAudioAmplification(keep)
+    services.playerSettingsRepository.setPersistAudioAmplification(keep)
     if (keep) {
-        PlayerSettingsRepository.setAudioAmplificationDb(audioAmplificationDb)
-        PlayerSettingsRepository.setCenterMixLevelDb(centerMixLevelDb)
+        services.playerSettingsRepository.setAudioAmplificationDb(audioAmplificationDb)
+        services.playerSettingsRepository.setCenterMixLevelDb(centerMixLevelDb)
     }
 }

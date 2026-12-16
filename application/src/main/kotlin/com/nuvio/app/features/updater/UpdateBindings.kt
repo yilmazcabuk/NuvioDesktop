@@ -1,8 +1,6 @@
 package com.nuvio.app.features.updater
 
-import com.nuvio.app.adapters
-
-fun createUpdateCheck() = CheckForUpdates(
-    adapters.releases(AppUpdaterPlatform.releaseSource),
-    AppUpdaterPlatform.assetSelector,
+fun createUpdateCheck(updateInstaller: UpdateInstaller, releaseFactory: (AppUpdateReleaseSource) -> ReleaseRepository) = CheckForUpdates(
+    releaseFactory(updateInstaller.releaseSource),
+    updateInstaller.assetSelector,
 )

@@ -1,7 +1,5 @@
 package com.nuvio.app.features.library
 
-import com.nuvio.app.text.resource
-
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.ui.Modifier
@@ -11,11 +9,12 @@ import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.home.components.HomeCatalogRowSection
 import com.nuvio.app.features.home.components.HomeEmptyStateCard
 import com.nuvio.app.features.home.components.HomeSkeletonRow
-import com.nuvio.app.features.servers.ServerCatalog
+import com.nuvio.app.features.servers.ServerCatalogWorkflow
 import com.nuvio.app.features.servers.ServerFailure
 import com.nuvio.app.features.servers.ServerLibraryRef
 import com.nuvio.app.features.servers.message
 import com.nuvio.app.features.servers.serverFailure
+import com.nuvio.app.text.resource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -33,11 +32,11 @@ internal data class LibraryServerShelf(
     val failure: ServerFailure? = null,
 )
 
-internal suspend fun loadServerShelves(): List<LibraryServerShelf> = coroutineScope {
-    ServerCatalog.libraries().map { ref ->
+internal suspend fun loadServerShelves(serverCatalog: ServerCatalogWorkflow): List<LibraryServerShelf> = coroutineScope {
+    serverCatalog.libraries().map { ref ->
         async {
             try {
-                LibraryServerShelf(ref, section = ServerCatalog.librarySection(ref, SERVER_SHELF_LIMIT))
+                LibraryServerShelf(ref, section = serverCatalog.librarySection(ref, SERVER_SHELF_LIMIT))
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Throwable) {

@@ -1,6 +1,6 @@
 package com.nuvio.app.features.home.components
 
-import com.nuvio.app.core.storage.appStorage
+import com.nuvio.app.core.storage.Storage
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.engine.cio.CIO
@@ -26,27 +26,27 @@ private val desktopGifHttpClient by lazy {
 
 // Disk-persisted cache of raw gif bytes, so a gif that was ever hovered doesn't need to hit
 // the network again on the next app launch - only the very first hover ever pays network cost.
-private val gifDiskCacheDir: Path by lazy {
-    appStorage.cacheDir.resolve("gif-cache").also {
+private fun gifDiskCacheDir(storage: com.nuvio.app.core.storage.Storage): Path {
+    return storage.cacheDir.resolve("gif-cache").also {
         runCatching { Files.createDirectories(it) }
     }
 }
 
-private fun gifDiskCacheFile(url: String): Path {
+private fun gifDiskCacheFile(storage: Storage, url: String): Path {
     val hash = MessageDigest.getInstance("SHA-256")
         .digest(url.toByteArray(Charsets.UTF_8))
         .joinToString("") { "%02x".format(it) }
-    return gifDiskCacheDir.resolve("$hash.gif")
+    return gifDiskCacheDir(storage).resolve("$hash.gif")
 }
 
-private fun readGifDiskCache(url: String): ByteArray? = runCatching {
-    val file = gifDiskCacheFile(url)
+private fun readGifDiskCache(storage: Storage, url: String): ByteArray? = runCatching {
+    val file = gifDiskCacheFile(storage, url)
     if (Files.exists(file)) Files.readAllBytes(file) else null
 }.getOrNull()
 
-private fun writeGifDiskCache(url: String, bytes: ByteArray) {
+private fun writeGifDiskCache(storage: Storage, url: String, bytes: ByteArray) {
     runCatching {
-        val target = gifDiskCacheFile(url)
+        val target = gifDiskCacheFile(storage, url)
         Files.createDirectories(target.parent)
         val pending = Files.createTempFile(target.parent, target.fileName.toString(), ".part")
         try {
@@ -59,14 +59,14 @@ private fun writeGifDiskCache(url: String, bytes: ByteArray) {
         } finally {
             Files.deleteIfExists(pending)
         }
-        trimGifDiskCache()
+        trimGifDiskCache(storage)
     }
 }
 
 // Best-effort LRU trim so the cache folder doesn't grow unbounded over many app sessions.
-private fun trimGifDiskCache() {
+private fun trimGifDiskCache(storage: Storage) {
     runCatching {
-        val files = Files.list(gifDiskCacheDir).use { it.toList() }
+        val files = Files.list(gifDiskCacheDir(storage)).use { it.toList() }
         if (files.size <= MAX_DISK_CACHE_FILES) return
         files
             .sortedBy { runCatching { Files.getLastModifiedTime(it) }.getOrNull() }
@@ -75,11 +75,13 @@ private fun trimGifDiskCache() {
     }
 }
 
-object WindowsCollectionImageSource : CollectionImageSource {
-    override fun read(url: String) = readGifDiskCache(url)
-    override fun write(url: String, bytes: ByteArray) = writeGifDiskCache(url, bytes)
+class WindowsCollectionImageSource(
+    private val storage: Storage,
+) : CollectionImageSource {
+    override fun read(url: String) = readGifDiskCache(storage, url)
+    override fun write(url: String, bytes: ByteArray) = writeGifDiskCache(storage, url, bytes)
     override fun invalidate(url: String) {
-        runCatching { Files.deleteIfExists(gifDiskCacheFile(url)) }
+        runCatching { Files.deleteIfExists(gifDiskCacheFile(storage, url)) }
     }
 
     override suspend fun download(url: String): ByteArray? {

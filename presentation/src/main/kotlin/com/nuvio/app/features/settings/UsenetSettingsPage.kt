@@ -1,7 +1,7 @@
 package com.nuvio.app.features.settings
 
-import com.nuvio.app.text.resource
-
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -9,16 +9,14 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.nuvio.app.core.ui.SolarIcons
 import com.nuvio.app.core.ui.NuvioSectionLabel
 import com.nuvio.app.core.ui.NuvioTokens
+import com.nuvio.app.core.ui.SolarIcons
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.features.player.languageLabelResForCode
 import com.nuvio.app.features.streams.epochMs
@@ -30,12 +28,13 @@ import com.nuvio.app.features.usenet.UsenetIndexerProblem
 import com.nuvio.app.features.usenet.UsenetIndexerStatus
 import com.nuvio.app.features.usenet.UsenetNoticeDialog
 import com.nuvio.app.features.usenet.UsenetPlatform
+import com.nuvio.app.features.usenet.UsenetPlaybackWorkflow
 import com.nuvio.app.features.usenet.UsenetProvider
-import com.nuvio.app.features.usenet.UsenetPlayback
-import com.nuvio.app.features.usenet.UsenetRepository
-import com.nuvio.app.features.usenet.UsenetStartupReport
+import com.nuvio.app.features.usenet.UsenetRepositoryWorkflow
 import com.nuvio.app.features.usenet.UsenetSort
 import com.nuvio.app.features.usenet.UsenetSourceConfiguration
+import com.nuvio.app.features.usenet.UsenetStartupReport
+import com.nuvio.app.text.resource
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.usenet_add_indexer
 import nuvio.composeapp.generated.resources.usenet_add_provider
@@ -50,9 +49,14 @@ import nuvio.composeapp.generated.resources.usenet_cache_nzb_description
 import nuvio.composeapp.generated.resources.usenet_connections
 import nuvio.composeapp.generated.resources.usenet_connections_description
 import nuvio.composeapp.generated.resources.usenet_days
+import nuvio.composeapp.generated.resources.usenet_download_user_agent
 import nuvio.composeapp.generated.resources.usenet_exclude_full_disc
 import nuvio.composeapp.generated.resources.usenet_exclude_full_disc_description
 import nuvio.composeapp.generated.resources.usenet_exclude_low_quality
+import nuvio.composeapp.generated.resources.usenet_fallback
+import nuvio.composeapp.generated.resources.usenet_fallback_description
+import nuvio.composeapp.generated.resources.usenet_fallback_max_attempts
+import nuvio.composeapp.generated.resources.usenet_fallback_max_attempts_description
 import nuvio.composeapp.generated.resources.usenet_fast_mkv
 import nuvio.composeapp.generated.resources.usenet_fast_mkv_description
 import nuvio.composeapp.generated.resources.usenet_fast_nzb
@@ -72,11 +76,22 @@ import nuvio.composeapp.generated.resources.usenet_indexer_problem_response
 import nuvio.composeapp.generated.resources.usenet_indexer_problem_unreachable
 import nuvio.composeapp.generated.resources.usenet_indexer_results
 import nuvio.composeapp.generated.resources.usenet_indexer_results_description
+import nuvio.composeapp.generated.resources.usenet_last_startup
+import nuvio.composeapp.generated.resources.usenet_last_startup_none
+import nuvio.composeapp.generated.resources.usenet_last_startup_summary
 import nuvio.composeapp.generated.resources.usenet_low_memory
 import nuvio.composeapp.generated.resources.usenet_max_age
+import nuvio.composeapp.generated.resources.usenet_max_consecutive_missing
+import nuvio.composeapp.generated.resources.usenet_max_consecutive_missing_description
+import nuvio.composeapp.generated.resources.usenet_max_missing_articles
+import nuvio.composeapp.generated.resources.usenet_max_missing_articles_description
 import nuvio.composeapp.generated.resources.usenet_max_size
 import nuvio.composeapp.generated.resources.usenet_min_resolution
 import nuvio.composeapp.generated.resources.usenet_no_limit
+import nuvio.composeapp.generated.resources.usenet_prefetch_results
+import nuvio.composeapp.generated.resources.usenet_prefetch_results_description
+import nuvio.composeapp.generated.resources.usenet_prewarm
+import nuvio.composeapp.generated.resources.usenet_prewarm_description
 import nuvio.composeapp.generated.resources.usenet_priority_value
 import nuvio.composeapp.generated.resources.usenet_profile
 import nuvio.composeapp.generated.resources.usenet_profile_description
@@ -88,6 +103,10 @@ import nuvio.composeapp.generated.resources.usenet_ranking_balanced
 import nuvio.composeapp.generated.resources.usenet_ranking_balanced_desc
 import nuvio.composeapp.generated.resources.usenet_ranking_best
 import nuvio.composeapp.generated.resources.usenet_ranking_best_desc
+import nuvio.composeapp.generated.resources.usenet_ranking_custom
+import nuvio.composeapp.generated.resources.usenet_ranking_custom_desc
+import nuvio.composeapp.generated.resources.usenet_ranking_customize
+import nuvio.composeapp.generated.resources.usenet_ranking_customize_desc
 import nuvio.composeapp.generated.resources.usenet_ranking_dual_audio
 import nuvio.composeapp.generated.resources.usenet_ranking_hd_sdr
 import nuvio.composeapp.generated.resources.usenet_ranking_hd_sdr_desc
@@ -99,8 +118,12 @@ import nuvio.composeapp.generated.resources.usenet_ranking_original_desc
 import nuvio.composeapp.generated.resources.usenet_ranking_smaller
 import nuvio.composeapp.generated.resources.usenet_ranking_smaller_desc
 import nuvio.composeapp.generated.resources.usenet_ranking_title
+import nuvio.composeapp.generated.resources.usenet_read_ahead
+import nuvio.composeapp.generated.resources.usenet_read_ahead_description
 import nuvio.composeapp.generated.resources.usenet_result_limit
 import nuvio.composeapp.generated.resources.usenet_result_limit_description
+import nuvio.composeapp.generated.resources.usenet_search_user_agent
+import nuvio.composeapp.generated.resources.usenet_section_diagnostics
 import nuvio.composeapp.generated.resources.usenet_section_indexers
 import nuvio.composeapp.generated.resources.usenet_section_none
 import nuvio.composeapp.generated.resources.usenet_section_playback
@@ -120,33 +143,9 @@ import nuvio.composeapp.generated.resources.usenet_source_disabled
 import nuvio.composeapp.generated.resources.usenet_sources_needed
 import nuvio.composeapp.generated.resources.usenet_sources_save_error
 import nuvio.composeapp.generated.resources.usenet_sources_title
-import nuvio.composeapp.generated.resources.usenet_throughput
-import nuvio.composeapp.generated.resources.usenet_stats_title
 import nuvio.composeapp.generated.resources.usenet_stats_row_desc
-import nuvio.composeapp.generated.resources.usenet_section_diagnostics
-import nuvio.composeapp.generated.resources.usenet_last_startup
-import nuvio.composeapp.generated.resources.usenet_last_startup_summary
-import nuvio.composeapp.generated.resources.usenet_last_startup_none
-import nuvio.composeapp.generated.resources.usenet_ranking_custom
-import nuvio.composeapp.generated.resources.usenet_ranking_custom_desc
-import nuvio.composeapp.generated.resources.usenet_ranking_customize
-import nuvio.composeapp.generated.resources.usenet_ranking_customize_desc
-import nuvio.composeapp.generated.resources.usenet_fallback
-import nuvio.composeapp.generated.resources.usenet_fallback_description
-import nuvio.composeapp.generated.resources.usenet_fallback_max_attempts
-import nuvio.composeapp.generated.resources.usenet_fallback_max_attempts_description
-import nuvio.composeapp.generated.resources.usenet_download_user_agent
-import nuvio.composeapp.generated.resources.usenet_max_consecutive_missing
-import nuvio.composeapp.generated.resources.usenet_max_consecutive_missing_description
-import nuvio.composeapp.generated.resources.usenet_max_missing_articles
-import nuvio.composeapp.generated.resources.usenet_max_missing_articles_description
-import nuvio.composeapp.generated.resources.usenet_prefetch_results
-import nuvio.composeapp.generated.resources.usenet_prefetch_results_description
-import nuvio.composeapp.generated.resources.usenet_prewarm
-import nuvio.composeapp.generated.resources.usenet_prewarm_description
-import nuvio.composeapp.generated.resources.usenet_read_ahead
-import nuvio.composeapp.generated.resources.usenet_read_ahead_description
-import nuvio.composeapp.generated.resources.usenet_search_user_agent
+import nuvio.composeapp.generated.resources.usenet_stats_title
+import nuvio.composeapp.generated.resources.usenet_throughput
 import nuvio.composeapp.generated.resources.usenet_user_agent_default
 import org.jetbrains.compose.resources.stringResource
 
@@ -170,6 +169,8 @@ private enum class UsenetChoice {
 }
 
 internal fun LazyListScope.usenetSettingsContent(
+    usenetPlayback: UsenetPlaybackWorkflow,
+    usenetRepository: UsenetRepositoryWorkflow,
     isTablet: Boolean,
     onSortingClick: () -> Unit = {},
     onDiagnosticsClick: () -> Unit = {},
@@ -177,8 +178,8 @@ internal fun LazyListScope.usenetSettingsContent(
 ) {
     item {
         val uiState by remember {
-            UsenetRepository.ensureLoaded()
-            UsenetRepository.uiState
+            usenetRepository.ensureLoaded()
+            usenetRepository.uiState
         }.collectAsStateWithLifecycle()
         val statusRevision by UsenetPlatform.indexerStatusChanges.collectAsStateWithLifecycle()
         var editor by remember { mutableStateOf<UsenetSourceEditor?>(null) }
@@ -188,7 +189,7 @@ internal fun LazyListScope.usenetSettingsContent(
         val engine = uiState.engine
 
         fun updateSources(change: (UsenetSourceConfiguration) -> UsenetSourceConfiguration) {
-            UsenetRepository.updateSources(change)
+            usenetRepository.updateSources(change)
         }
 
         // The switch, providers and indexers in one group, as NuvioTV shows them.
@@ -312,7 +313,7 @@ internal fun LazyListScope.usenetSettingsContent(
         SettingsSection(title = stringResource(Res.string.usenet_section_playback), isTablet = isTablet) {
             SettingsGroup(isTablet = isTablet) {
                 Switch(stringResource(Res.string.usenet_fallback), stringResource(Res.string.usenet_fallback_description),
-                    engine.fallbackEnabled, isTablet) { value -> UsenetRepository.updateEngineSettings { it.copy(fallbackEnabled = value) } }
+                    engine.fallbackEnabled, isTablet) { value -> usenetRepository.updateEngineSettings { it.copy(fallbackEnabled = value) } }
                 if (engine.fallbackEnabled) {
                     ChoiceRow(stringResource(Res.string.usenet_fallback_max_attempts), engine.fallbackMaxAttempts.toString(), isTablet) {
                         choice = UsenetChoice.FALLBACK_ATTEMPTS
@@ -326,19 +327,19 @@ internal fun LazyListScope.usenetSettingsContent(
                     choice = UsenetChoice.READ_AHEAD
                 }
                 Switch(stringResource(Res.string.usenet_fast_mkv), stringResource(Res.string.usenet_fast_mkv_description),
-                    engine.fastMkvStartup, isTablet) { value -> UsenetRepository.updateEngineSettings { it.copy(fastMkvStartup = value) } }
+                    engine.fastMkvStartup, isTablet) { value -> usenetRepository.updateEngineSettings { it.copy(fastMkvStartup = value) } }
                 Switch(stringResource(Res.string.usenet_fast_nzb), stringResource(Res.string.usenet_fast_nzb_description),
-                    engine.fastNzbFetch, isTablet) { value -> UsenetRepository.updateEngineSettings { it.copy(fastNzbFetch = value) } }
+                    engine.fastNzbFetch, isTablet) { value -> usenetRepository.updateEngineSettings { it.copy(fastNzbFetch = value) } }
                 Switch(stringResource(Res.string.usenet_cache_nzb), stringResource(Res.string.usenet_cache_nzb_description),
-                    engine.cacheNzb, isTablet) { value -> UsenetRepository.updateEngineSettings { it.copy(cacheNzb = value) } }
+                    engine.cacheNzb, isTablet) { value -> usenetRepository.updateEngineSettings { it.copy(cacheNzb = value) } }
                 Switch(stringResource(Res.string.usenet_prefetch_results), stringResource(Res.string.usenet_prefetch_results_description),
-                    engine.prefetchResults, isTablet) { value -> UsenetRepository.updateEngineSettings { it.copy(prefetchResults = value) } }
+                    engine.prefetchResults, isTablet) { value -> usenetRepository.updateEngineSettings { it.copy(prefetchResults = value) } }
                 Switch(stringResource(Res.string.usenet_prewarm), stringResource(Res.string.usenet_prewarm_description),
-                    engine.prewarmOnLaunch, isTablet) { value -> UsenetRepository.updateEngineSettings { it.copy(prewarmOnLaunch = value) } }
+                    engine.prewarmOnLaunch, isTablet) { value -> usenetRepository.updateEngineSettings { it.copy(prewarmOnLaunch = value) } }
                 Switch(stringResource(Res.string.usenet_self_hosted), stringResource(Res.string.usenet_self_hosted_description),
-                    engine.allowPrivateNetwork, isTablet) { value -> UsenetRepository.updateEngineSettings { it.copy(allowPrivateNetwork = value) } }
+                    engine.allowPrivateNetwork, isTablet) { value -> usenetRepository.updateEngineSettings { it.copy(allowPrivateNetwork = value) } }
                 Switch(stringResource(Res.string.usenet_hole_filling), stringResource(Res.string.usenet_hole_filling_description),
-                    engine.holeFilling, isTablet) { value -> UsenetRepository.updateEngineSettings { it.copy(holeFilling = value) } }
+                    engine.holeFilling, isTablet) { value -> usenetRepository.updateEngineSettings { it.copy(holeFilling = value) } }
                 if (engine.holeFilling) {
                     ChoiceRow(stringResource(Res.string.usenet_max_missing_articles), engine.maxMissingArticles.toString(), isTablet) {
                         choice = UsenetChoice.MISSING_ARTICLES
@@ -362,7 +363,7 @@ internal fun LazyListScope.usenetSettingsContent(
         Spacer(modifier = Modifier.height(NuvioTokens.Space.s16))
         SettingsSection(title = stringResource(Res.string.usenet_section_diagnostics), isTablet = isTablet) {
             SettingsGroup(isTablet = isTablet) {
-                val latestStartup by UsenetPlayback.lastStartupReport.collectAsStateWithLifecycle()
+                val latestStartup by usenetPlayback.lastStartupReport.collectAsStateWithLifecycle()
                 val startup = remember(latestStartup) { UsenetStartupReport.parse(latestStartup) }
                 val recordedAtMs = startup?.recordedAtMs
                 SettingsNavigationRow(

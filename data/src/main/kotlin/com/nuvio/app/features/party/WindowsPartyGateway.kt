@@ -13,7 +13,9 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.put
 
-object WindowsPartyGateway : PartyGateway {
+class WindowsPartyGateway(
+    private val supabaseProviderRef: Lazy<SupabaseProvider>,
+) : PartyGateway {
     override val json = Json {
         ignoreUnknownKeys = true
         explicitNulls = false
@@ -41,7 +43,7 @@ object WindowsPartyGateway : PartyGateway {
         })
 
     override suspend fun preview(code: String): PartyPreview {
-        val body = SupabaseProvider.client.postgrest.rpc("watch_party_preview", buildJsonObject { put("p_code", code) }).data
+        val body = supabaseProviderRef.value.client.postgrest.rpc("watch_party_preview", buildJsonObject { put("p_code", code) }).data
         return json.decodeFromString(PartyPreview.serializer(), body)
     }
 
@@ -92,7 +94,7 @@ object WindowsPartyGateway : PartyGateway {
             put("p_body", body)
             put("p_client_id", clientId)
         }
-        val response = SupabaseProvider.client.postgrest.rpc("watch_party_send_message", params).data
+        val response = supabaseProviderRef.value.client.postgrest.rpc("watch_party_send_message", params).data
         return json.decodeFromString(PartyChatSendResult.serializer(), response)
     }
 
@@ -102,18 +104,18 @@ object WindowsPartyGateway : PartyGateway {
             put("p_device_id", deviceId)
             after?.let { put("p_after", it) }
         }
-        val response = SupabaseProvider.client.postgrest.rpc("watch_party_list_messages", params).data
+        val response = supabaseProviderRef.value.client.postgrest.rpc("watch_party_list_messages", params).data
         return json.decodeFromString(PartyChatHistory.serializer(), response)
     }
 
     override suspend fun clock(): Long =
-        SupabaseProvider.client.postgrest.rpc("watch_party_clock").data.trim().toLong()
+        supabaseProviderRef.value.client.postgrest.rpc("watch_party_clock").data.trim().toLong()
 
     override suspend fun enabled(): Boolean =
-        SupabaseProvider.client.postgrest.rpc("watch_party_enabled").data.trim().toBooleanStrict()
+        supabaseProviderRef.value.client.postgrest.rpc("watch_party_enabled").data.trim().toBooleanStrict()
 
     private suspend fun call(function: String, params: JsonObject): PartySnapshot {
-        val body = SupabaseProvider.client.postgrest.rpc(function, params).data
+        val body = supabaseProviderRef.value.client.postgrest.rpc(function, params).data
         return json.decodeFromString(PartySnapshot.serializer(), body)
     }
 
@@ -134,5 +136,5 @@ object WindowsPartyGateway : PartyGateway {
         put("p_avatar_color", identity.avatarColor)
     }
 
-    private const val MISSING_FUNCTION = "PGRST202"
+    private val MISSING_FUNCTION = "PGRST202"
 }

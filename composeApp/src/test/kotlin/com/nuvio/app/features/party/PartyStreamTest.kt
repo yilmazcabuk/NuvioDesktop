@@ -1,7 +1,7 @@
 package com.nuvio.app.features.party
 
-import com.nuvio.app.workflows
-
+import com.nuvio.app.TestRemoteServices
+import com.nuvio.app.WindowsAdapters
 import com.nuvio.app.features.streams.StreamBadge
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -9,6 +9,8 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class PartyStreamTest {
+    private val testApp by lazy { WindowsAdapters(::TestRemoteServices) }
+
     private val stream = PartyStream(
         mediaKey = "movie|tt1||",
         url = "https://cdn.example.com/movie.mkv",
@@ -59,15 +61,15 @@ class PartyStreamTest {
     @Test
     fun guestsGetTheHostClearKeys() {
         val keys = "00112233445566778899aabbccddeeff:ffeeddccbbaa99887766554433221100"
-        val payload = workflows.ports.remote.party.json.encodeToString(PartyStream.serializer(), stream.copy(clearKeys = keys))
+        val payload = testApp.graph.ports.remote.party.json.encodeToString(PartyStream.serializer(), stream.copy(clearKeys = keys))
         assertTrue(payload.contains("\"clear_keys\""))
-        val decoded = workflows.ports.remote.party.json.decodeFromString(PartyStream.serializer(), payload)
+        val decoded = testApp.graph.ports.remote.party.json.decodeFromString(PartyStream.serializer(), payload)
         assertEquals(keys, decoded.toStreamItem().behaviorHints.clearKeys)
     }
 
     @Test
     fun sharedStreamSurvivesTheWire() {
-        val encoded = workflows.ports.remote.party.json.encodeToString(PartyStream.serializer(), stream)
-        assertEquals(stream, workflows.ports.remote.party.json.decodeFromString(PartyStream.serializer(), encoded))
+        val encoded = testApp.graph.ports.remote.party.json.encodeToString(PartyStream.serializer(), stream)
+        assertEquals(stream, testApp.graph.ports.remote.party.json.decodeFromString(PartyStream.serializer(), encoded))
     }
 }

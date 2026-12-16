@@ -49,8 +49,8 @@ internal fun PlayerScreenRuntime.updateTrackPreference(
     update: (PersistedPlayerTrackPreference) -> PersistedPlayerTrackPreference,
 ) {
     if (parentMetaId.isBlank()) return
-    val current = PlayerTrackPreferenceStorage.load(parentMetaId) ?: PersistedPlayerTrackPreference()
-    PlayerTrackPreferenceStorage.save(parentMetaId, update(current))
+    val current = services.playerTrackPreferenceStore.load(parentMetaId) ?: PersistedPlayerTrackPreference()
+    services.playerTrackPreferenceStore.save(parentMetaId, update(current))
 }
 
 internal fun PlayerScreenRuntime.persistAudioPreference(track: AudioTrack?) {
@@ -103,7 +103,7 @@ internal fun PlayerScreenRuntime.persistAddonSubtitlePreference(subtitle: AddonS
 
 internal fun PlayerScreenRuntime.restorePersistedTrackPreferenceIfNeeded(): Boolean {
     if (trackPreferenceRestoreApplied) return true
-    val preference = PlayerTrackPreferenceStorage.load(parentMetaId)
+    val preference = services.playerTrackPreferenceStore.load(parentMetaId)
     if (preference == null) {
         trackPreferenceRestoreApplied = true
         return true

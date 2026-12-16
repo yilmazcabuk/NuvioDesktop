@@ -4,7 +4,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import com.nuvio.app.features.autosync.AutoSyncPlayerController
-import com.nuvio.app.features.autosync.AutoSyncPreferencesRepository
 import com.nuvio.app.features.autosync.AutoSyncSubtitleCandidate
 import kotlinx.coroutines.flow.collect
 
@@ -49,7 +48,7 @@ internal fun PlayerScreenRuntime.configureAutoSyncController(
             SUBTITLE_DELAY_MAX_MS,
         )
         subtitleDelayMs = appliedDelayMs
-        PlayerTrackPreferenceStorage.saveSubtitleDelayMs(
+        services.playerTrackPreferenceStore.saveSubtitleDelayMs(
             playbackSession.videoId,
             appliedDelayMs,
         )
@@ -109,7 +108,7 @@ internal fun PlayerScreenRuntime.attachSelectedAddonSubtitleWithAutoSync(url: St
 internal fun PlayerScreenRuntime.maybeAutoSyncRestoredSubtitleAtStart(url: String): Boolean {
     val controller = playerController ?: return false
     if (controller !is AutoSyncPlayerController) return false
-    if (!AutoSyncPreferencesRepository.claimStartupRun(hashCode(), activePlaybackIdentity)) {
+    if (!services.autoSyncPreferencesRepository.claimStartupRun(hashCode(), activePlaybackIdentity)) {
         return false
     }
     controller.setSubtitleUriWithRestoredAutoSync(url)
@@ -132,7 +131,7 @@ internal fun PlayerScreenRuntime.maybeAutoSyncPreferredSubtitleAtStart(
 
     val controller = playerController ?: return false
     if (controller !is AutoSyncPlayerController) return false
-    if (!AutoSyncPreferencesRepository.claimStartupRun(hashCode(), activePlaybackIdentity)) {
+    if (!services.autoSyncPreferencesRepository.claimStartupRun(hashCode(), activePlaybackIdentity)) {
         return false
     }
     controller.setSubtitleUriWithAutoSync(subtitle.url)

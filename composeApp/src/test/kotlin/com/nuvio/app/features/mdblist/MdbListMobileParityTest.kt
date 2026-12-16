@@ -1,5 +1,7 @@
 package com.nuvio.app.features.mdblist
 
+import com.nuvio.app.TestRemoteServices
+import com.nuvio.app.WindowsAdapters
 import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.details.MetaVideo
 import com.nuvio.app.features.details.seriesPrimaryAction
@@ -19,6 +21,8 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class MdbListMobileParityTest {
+    private val testApp by lazy { WindowsAdapters(::TestRemoteServices) }
+
     @Test
     fun libraryRanksAreSpecificToEachList() {
         val first = LibraryItem("tt1", "movie", "First", listRanks = mapOf("a" to 1, "b" to 2), savedAtEpochMs = 0)
@@ -50,7 +54,7 @@ class MdbListMobileParityTest {
             MetaVideo("tt1:2:1", "Dropped", season = 2, episode = 1, released = "2026-02-01"),
             MetaVideo("tt1:3:1", "Next", season = 3, episode = 1, released = "2026-03-01"),
         ))
-        val action = meta.seriesPrimaryAction(projection.nextUpSeeds, projection.watchedItems, "2026-09-06")
+        val action = meta.seriesPrimaryAction(testApp.graph.ports.messages, testApp.graph.watchingState, projection.nextUpSeeds, projection.watchedItems, "2026-09-06")
         assertEquals(3, action?.seasonNumber)
         assertEquals(1, action?.episodeNumber)
     }

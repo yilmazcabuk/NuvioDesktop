@@ -5,28 +5,32 @@ import com.nuvio.app.features.watchprogress.WatchProgressEntry
 import com.nuvio.app.features.watching.sync.ProgressSyncAdapter
 import com.nuvio.app.features.watching.sync.WatchedSyncAdapter
 
-import org.junit.platform.launcher.LauncherSession
-import org.junit.platform.launcher.LauncherSessionListener
-
-class WindowsTestSession : LauncherSessionListener {
-    override fun launcherSessionOpened(session: LauncherSession) {
-        installDesktopGraph(ApplicationGraph(WindowsAdapters(TestRemoteServices)))
-    }
-}
-
-internal object TestRemoteServices : RemoteServices by WindowsRemoteServices {
+internal class TestRemoteServices(private val delegate: RemoteServices) : RemoteServices by delegate {
     @Volatile var onProgress: ((Collection<WatchProgressEntry>) -> Unit)? = null
     @Volatile var onWatched: ((Collection<WatchedItem>) -> Unit)? = null
 
-    override val progressSync = object : ProgressSyncAdapter by WindowsRemoteServices.progressSync {
+    override val progressSync = object : ProgressSyncAdapter by delegate.progressSync {
         override suspend fun push(profileId: Int, entries: Collection<WatchProgressEntry>) {
-            onProgress?.invoke(entries) ?: WindowsRemoteServices.progressSync.push(profileId, entries)
+            onProgress?.invoke(entries) ?: delegate.progressSync.push(profileId, entries)
         }
     }
 
-    override val watchedSync = object : WatchedSyncAdapter by WindowsRemoteServices.watchedSync {
+    override val watchedSync = object : WatchedSyncAdapter by delegate.watchedSync {
         override suspend fun push(profileId: Int, items: Collection<WatchedItem>) {
-            onWatched?.invoke(items) ?: WindowsRemoteServices.watchedSync.push(profileId, items)
+            onWatched?.invoke(items) ?: delegate.watchedSync.push(profileId, items)
         }
+    }
+}
+
+internal fun androidx.compose.ui.test.junit4.ComposeContentTestRule.setWindowContent(
+    runtime: WindowsAdapters = WindowsAdapters(),
+    content: @androidx.compose.runtime.Composable () -> Unit,
+) {
+    setContent {
+        androidx.compose.runtime.CompositionLocalProvider(
+            LocalGraph provides runtime.graph,
+            LocalDesktop provides runtime.desktopServices,
+            content = content,
+        )
     }
 }

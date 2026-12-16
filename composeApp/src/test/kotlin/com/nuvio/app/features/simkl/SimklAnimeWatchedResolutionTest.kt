@@ -1,19 +1,21 @@
 package com.nuvio.app.features.simkl
 
+import com.nuvio.app.TestRemoteServices
+import com.nuvio.app.WindowsAdapters
 import com.nuvio.app.features.tracking.TrackingCatalogReference
 import com.nuvio.app.features.tracking.TrackingEpisode
 import com.nuvio.app.features.tracking.TrackingExternalIds
 import com.nuvio.app.features.tracking.TrackingMediaKind
 import com.nuvio.app.features.tracking.TrackingMediaReference
 import com.nuvio.app.features.watched.watchedItemKey
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 
 /**
  * Tests for anime watched status resolution across different content ID scenarios:
@@ -25,6 +27,7 @@ import kotlin.test.assertTrue
  * - Alternate content ID emission for watched projection
  */
 class SimklAnimeWatchedResolutionTest {
+    private val testApp by lazy { WindowsAdapters(::TestRemoteServices) }
 
     // ──────────────────────────────────────────────────────────────────────────
     // Scenario 1: Multiple MAL entries represent different seasons of the same IMDB.
@@ -35,7 +38,7 @@ class SimklAnimeWatchedResolutionTest {
     @Test
     fun `multiple MAL entries with same IMDB produce watched items for all seasons`() {
         val snapshot = snapshotWithMultiSeasonAnime()
-        val projection = snapshot.toSimklWatchedProjection()
+        val projection = snapshot.toSimklWatchedProjection(testApp.graph.trackingSettingsRepository)
 
         val s1Items = projection.items.filter { it.id == "tt2560140" && it.season == 1 }
         val s2Items = projection.items.filter { it.id == "tt2560140" && it.season == 2 }
@@ -51,7 +54,7 @@ class SimklAnimeWatchedResolutionTest {
     @Test
     fun `querying watched status via IMDB finds episodes from both MAL entries`() {
         val snapshot = snapshotWithMultiSeasonAnime()
-        val items = snapshot.toSimklWatchedProjection().items
+        val items = snapshot.toSimklWatchedProjection(testApp.graph.trackingSettingsRepository).items
 
         assertTrue(items.any { it.id == "tt2560140" && it.season == 1 && it.episode == 1 })
         assertTrue(items.any { it.id == "tt2560140" && it.season == 2 && it.episode == 2 })
@@ -66,17 +69,17 @@ class SimklAnimeWatchedResolutionTest {
     fun `MAL contentId resolves to matching entry via matchesContentId`() {
         val snapshot = snapshotWithMultiSeasonAnime()
 
-        val entry = snapshot.entries.firstOrNull { it.matchesContentId("mal:123") }
+        val entry = snapshot.entries.firstOrNull { it.matchesContentId(testApp.graph.trackingSettingsRepository, "mal:123") }
         assertNotNull(entry)
-        assertEquals("tt2560140", entry.media?.canonicalContentId())
+        assertEquals("tt2560140", entry.media?.canonicalContentId(testApp.graph.trackingSettingsRepository))
     }
 
     @Test
     fun `resolveCanonicalContentId maps MAL ID to IMDB canonical`() {
         val snapshot = snapshotWithMultiSeasonAnime()
 
-        assertEquals("tt2560140", snapshot.resolveCanonicalContentId("mal:123"))
-        assertEquals("tt2560140", snapshot.resolveCanonicalContentId("mal:4372"))
+        assertEquals("tt2560140", snapshot.resolveCanonicalContentId(testApp.graph.trackingSettingsRepository, "mal:123"))
+        assertEquals("tt2560140", snapshot.resolveCanonicalContentId(testApp.graph.trackingSettingsRepository, "mal:4372"))
     }
 
     // ──────────────────────────────────────────────────────────────────────────
@@ -87,7 +90,7 @@ class SimklAnimeWatchedResolutionTest {
     @Test
     fun `anime watched items are only emitted under canonical ID not duplicated`() {
         val snapshot = snapshotWithMultiSeasonAnime()
-        val items = snapshot.toSimklWatchedProjection().items
+        val items = snapshot.toSimklWatchedProjection(testApp.graph.trackingSettingsRepository).items
 
         // Items exist only under canonical "tt2560140" (IMDB wins)
         assertTrue(items.all { it.id == "tt2560140" })
@@ -99,7 +102,7 @@ class SimklAnimeWatchedResolutionTest {
     @Test
     fun `animeAlternateWatchedKeys produces keys for alternate IDs`() {
         val snapshot = snapshotWithMultiSeasonAnime()
-        val extraKeys = snapshot.animeAlternateWatchedKeys()
+        val extraKeys = snapshot.animeAlternateWatchedKeys(testApp.graph.trackingSettingsRepository)
 
         // Should contain keys for "mal:123" episodes (alternate of canonical "tt2560140")
         assertTrue(extraKeys.contains(watchedItemKey("series", "mal:123", 1, 1)))
@@ -137,7 +140,7 @@ class SimklAnimeWatchedResolutionTest {
             ),
         )
         val snapshot = SimklSyncSnapshot(entries = listOf(show))
-        val extraKeys = snapshot.animeAlternateWatchedKeys()
+        val extraKeys = snapshot.animeAlternateWatchedKeys(testApp.graph.trackingSettingsRepository)
 
         assertTrue(extraKeys.isEmpty())
     }
@@ -150,7 +153,7 @@ class SimklAnimeWatchedResolutionTest {
     fun `franchise parent not in snapshot cannot be resolved`() {
         val snapshot = snapshotWithMultiSeasonAnime()
 
-        assertNull(snapshot.resolveCanonicalContentId("mal:42423"))
+        assertNull(snapshot.resolveCanonicalContentId(testApp.graph.trackingSettingsRepository, "mal:42423"))
     }
 
     @Test
@@ -177,7 +180,7 @@ class SimklAnimeWatchedResolutionTest {
     @Test
     fun `split season entries produce watched items with correct tvdb mapping`() {
         val snapshot = snapshotWithSplitSeason()
-        val items = snapshot.toSimklWatchedProjection().items
+        val items = snapshot.toSimklWatchedProjection(testApp.graph.trackingSettingsRepository).items
 
         // mal:11757 episodes map to TVDB S1E1-S1E14
         assertTrue(items.any { it.id == "tt2250192" && it.season == 1 && it.episode == 1 })
@@ -328,9 +331,9 @@ class SimklAnimeWatchedResolutionTest {
         ))
         val snapshot = SimklSyncSnapshot(entries = listOf(entry))
 
-        assertTrue(snapshot.entries.any { it.matchesContentId("kitsu:12268") })
-        assertTrue(snapshot.entries.any { it.matchesContentId("tt5311514") })
-        assertEquals("tt5311514", snapshot.resolveCanonicalContentId("kitsu:12268"))
+        assertTrue(snapshot.entries.any { it.matchesContentId(testApp.graph.trackingSettingsRepository, "kitsu:12268") })
+        assertTrue(snapshot.entries.any { it.matchesContentId(testApp.graph.trackingSettingsRepository, "tt5311514") })
+        assertEquals("tt5311514", snapshot.resolveCanonicalContentId(testApp.graph.trackingSettingsRepository, "kitsu:12268"))
     }
 
     @Test
@@ -363,7 +366,7 @@ class SimklAnimeWatchedResolutionTest {
             )),
         ))
         val snapshot = SimklSyncSnapshot(entries = listOf(s1, s2))
-        val items = snapshot.toSimklWatchedProjection().items
+        val items = snapshot.toSimklWatchedProjection(testApp.graph.trackingSettingsRepository).items
 
         val allEps = items.filter { it.id == "tt5311514" }
         assertEquals(4, allEps.size)
@@ -398,7 +401,7 @@ class SimklAnimeWatchedResolutionTest {
             )),
         ))
         val snapshot = SimklSyncSnapshot(entries = listOf(s1, s2, s3))
-        val items = snapshot.toSimklWatchedProjection().items
+        val items = snapshot.toSimklWatchedProjection(testApp.graph.trackingSettingsRepository).items
 
         val allEps = items.filter { it.id == "tt2560140" }
         assertEquals(6, allEps.size)
@@ -422,12 +425,12 @@ class SimklAnimeWatchedResolutionTest {
             )),
         )).copy(status = SimklListStatus.COMPLETED)
         val snapshot = SimklSyncSnapshot(entries = listOf(entry))
-        val projection = snapshot.toSimklWatchedProjection()
+        val projection = snapshot.toSimklWatchedProjection(testApp.graph.trackingSettingsRepository)
 
         // fullyWatchedSeriesKeys contains canonical ID only
         assertTrue(projection.fullyWatchedSeriesKeys.any { "tt2560140" in it })
         // Alternate keys go into animeAlternateWatchedKeys instead
-        val extraKeys = snapshot.animeAlternateWatchedKeys()
+        val extraKeys = snapshot.animeAlternateWatchedKeys(testApp.graph.trackingSettingsRepository)
         assertTrue(extraKeys.contains(watchedItemKey("series", "mal:123")))
         assertTrue(extraKeys.contains(watchedItemKey("series", "simkl:39687")))
     }
@@ -436,7 +439,7 @@ class SimklAnimeWatchedResolutionTest {
     fun `library projection uses series type for episodic anime entries`() {
         val entry = animeEntry(simklId = 39687, imdb = "tt2560140", mal = 16498)
         val snapshot = SimklSyncSnapshot(entries = listOf(entry))
-        val projection = snapshot.toSimklLibraryProjection()
+        val projection = snapshot.toSimklLibraryProjection(testApp.graph.trackingSettingsRepository)
 
         val item = projection.items.singleOrNull { it.id == "tt2560140" }
         assertNotNull(item)

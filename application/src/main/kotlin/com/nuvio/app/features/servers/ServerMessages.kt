@@ -1,18 +1,17 @@
 package com.nuvio.app.features.servers
 
 import com.nuvio.app.text.MessageKey
-import com.nuvio.app.text.messageText
-
+import com.nuvio.app.text.Messages
 
 fun Throwable.serverFailure(): ServerFailure = (this as? ServerException)?.failure ?: ServerFailure.FAILED
 
-suspend fun Throwable.serverMessage(): String? = (this as? ServerException)?.let { messageText(it.failure.message()) }
+suspend fun Throwable.serverMessage(messages: Messages): String? = (this as? ServerException)?.let { messages.resolve(it.failure.message()) }
 
-suspend fun Throwable.serverPlaybackMessage(): String = messageText(
+suspend fun Throwable.serverPlaybackMessage(messages: Messages): String = messages.resolve(
     serverFailure().takeUnless { it == ServerFailure.FAILED }?.message() ?: MessageKey.servers_playback_failed,
 )
 
-suspend fun Throwable.serverDownloadMessage(): String = messageText(serverFailure().message())
+suspend fun Throwable.serverDownloadMessage(messages: Messages): String = messages.resolve(serverFailure().message())
 
 fun ServerFailure.message(): MessageKey = when (this) {
     ServerFailure.AUTH_REQUIRED -> MessageKey.servers_failure_auth

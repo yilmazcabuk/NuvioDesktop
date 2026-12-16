@@ -9,12 +9,14 @@ import com.nuvio.app.features.calendar.videoSeriesId
 import com.nuvio.app.features.watchprogress.ContinueWatchingItem
 import com.nuvio.app.features.watchprogress.buildContinueWatchingEpisodeSubtitle
 import com.nuvio.app.features.watchprogress.nextUpDismissKey
+import com.nuvio.app.text.Messages
 
 const val PREMIERE_REFRESH_DELAY_MS = 5_000L
 const val PREMIERE_RECHECK_MARGIN_MS = 1_000L
 const val PREMIERE_RECHECK_MAX_WAIT_MS = 6 * 60 * 60_000L
 
 fun libraryPremiereItems(
+    messages: Messages,
     series: List<CalendarSeries>,
     nowMs: Long,
     dismissedNextUpKeys: Set<String>,
@@ -36,6 +38,7 @@ fun libraryPremiereItems(
         videoId = premiere.videoId,
         title = entry.name,
         subtitle = buildContinueWatchingEpisodeSubtitle(
+            messages,
             seasonNumber = 1,
             episodeNumber = 1,
             episodeTitle = premiere.title,

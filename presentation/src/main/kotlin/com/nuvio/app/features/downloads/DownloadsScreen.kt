@@ -1,5 +1,7 @@
 package com.nuvio.app.features.downloads
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,17 +18,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextAlign
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.nuvio.app.core.ui.SolarIcons
 import com.nuvio.app.core.ui.NuvioActionLabel
 import com.nuvio.app.core.ui.NuvioScreen
 import com.nuvio.app.core.ui.NuvioScreenHeader
@@ -35,8 +34,10 @@ import com.nuvio.app.core.ui.NuvioStatusModal
 import com.nuvio.app.core.ui.NuvioToastController
 import com.nuvio.app.core.ui.NuvioTokens
 import com.nuvio.app.core.ui.PlatformBackHandler
+import com.nuvio.app.core.ui.SolarIcons
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.core.ui.nuvioTypeScale
+import com.nuvio.app.text.Messages
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.action_cancel
 import nuvio.composeapp.generated.resources.action_delete
@@ -92,7 +93,7 @@ fun DownloadsScreen(
     var deleteItemId by rememberSaveable { mutableStateOf<String?>(null) }
     val speeds = rememberDownloadSpeeds(uiState.items)
     val watchStatusOf = remember(watchProgressState, watchedState) {
-        { item: DownloadItem -> item.watchStatus(watchProgressState) }
+        { item: DownloadItem -> item.watchStatus(graph.watchedRepository, watchProgressState) }
     }
     val openDownloadsDirectoryFailedText = stringResource(Res.string.downloads_open_directory_failed)
     val selectedShowTitle = remember(selectedShowId, uiState.items) {
@@ -141,6 +142,8 @@ fun DownloadsScreen(
         val showId = selectedShowId
         if (showId == null) {
             downloadsRootContent(
+                graph.downloadsRepository,
+                graph.ports.messages,
                 items = uiState.items,
                 speeds = speeds,
                 watchStatusOf = watchStatusOf,
@@ -152,6 +155,8 @@ fun DownloadsScreen(
             )
         } else {
             downloadsShowContent(
+                graph.downloadsRepository,
+                graph.ports.messages,
                 episodes = uiState.items
                     .filter { it.isEpisode && it.parentMetaId == showId }
                     .sortedForSeriesDownloads(),
@@ -169,7 +174,7 @@ fun DownloadsScreen(
         watchStatus = actionsItem?.let(watchStatusOf) ?: DownloadWatchStatus(),
         onDismiss = { actionsItemId = null },
         onPlay = { actionsItem?.let(onOpenDownload) },
-        onToggleTransfer = { actionsItem?.toggleTransfer() },
+        onToggleTransfer = { actionsItem?.toggleTransfer(graph.downloadsRepository) },
         onOpenDetails = { actionsItem?.let(onOpenDetails) },
         onDelete = { deleteItemId = actionsItem?.id },
     )
@@ -188,6 +193,8 @@ fun DownloadsScreen(
 }
 
 private fun LazyListScope.downloadsRootContent(
+    downloadsRepository: DownloadsRepositoryWorkflow,
+    messages: Messages,
     items: List<DownloadItem>,
     speeds: Map<String, Long>,
     watchStatusOf: (DownloadItem) -> DownloadWatchStatus,
@@ -213,7 +220,7 @@ private fun LazyListScope.downloadsRootContent(
         SummaryText(
             listOf(
                 pluralStringResource(Res.plurals.downloads_titles, titleCount, titleCount),
-                formatBytes(items.sumOf { it.sizeOnDiskBytes }),
+                formatBytes(messages, items.sumOf { it.sizeOnDiskBytes }),
             ),
         )
     }
@@ -232,9 +239,9 @@ private fun LazyListScope.downloadsRootContent(
                 },
                 onAction = {
                     if (hasDownloading) {
-                        DownloadsRepository.pauseActiveDownloads()
+                        downloadsRepository.pauseActiveDownloads()
                     } else {
-                        DownloadsRepository.resumePausedDownloads()
+                        downloadsRepository.resumePausedDownloads()
                     }
                 },
             )
@@ -244,7 +251,7 @@ private fun LazyListScope.downloadsRootContent(
                 item = item,
                 speedBytesPerSecond = speeds[item.id],
                 inShowPage = false,
-                onToggle = item::toggleTransfer,
+                onToggle = { item.toggleTransfer(downloadsRepository) },
                 onOpenActions = { onOpenActions(item) },
             )
         }
@@ -275,6 +282,8 @@ private fun LazyListScope.downloadsRootContent(
 }
 
 private fun LazyListScope.downloadsShowContent(
+    downloadsRepository: DownloadsRepositoryWorkflow,
+    messages: Messages,
     episodes: List<DownloadItem>,
     speeds: Map<String, Long>,
     watchStatusOf: (DownloadItem) -> DownloadWatchStatus,
@@ -293,7 +302,7 @@ private fun LazyListScope.downloadsShowContent(
         SummaryText(
             listOfNotNull(
                 pluralStringResource(Res.plurals.downloads_episodes, episodes.size, episodes.size),
-                formatBytes(episodes.sumOf { it.sizeOnDiskBytes }),
+                formatBytes(messages, episodes.sumOf { it.sizeOnDiskBytes }),
                 stringResource(Res.string.downloads_watched_count, watchedCount).takeIf { watchedCount > 0 },
             ),
         )
@@ -313,7 +322,7 @@ private fun LazyListScope.downloadsShowContent(
                     },
                     detail = listOf(
                         pluralStringResource(Res.plurals.downloads_episodes, seasonEpisodes.size, seasonEpisodes.size),
-                        formatBytes(seasonEpisodes.sumOf { it.sizeOnDiskBytes }),
+                        formatBytes(messages, seasonEpisodes.sumOf { it.sizeOnDiskBytes }),
                     ).joinToString(DownloadTextSeparator),
                 )
             }
@@ -330,7 +339,7 @@ private fun LazyListScope.downloadsShowContent(
                         item = item,
                         speedBytesPerSecond = speeds[item.id],
                         inShowPage = true,
-                        onToggle = item::toggleTransfer,
+                        onToggle = { item.toggleTransfer(downloadsRepository) },
                         onOpenActions = { onOpenActions(item) },
                     )
                 }
@@ -424,12 +433,13 @@ private fun DeleteDownloadDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val name = listOfNotNull(item.title, item.episodeCode()).joinToString(" ")
+    val screenGraph = com.nuvio.app.LocalGraph.current
+    val name = listOfNotNull(item.title, item.episodeCode(screenGraph.ports.messages)).joinToString(" ")
     val sizeBytes = item.sizeOnDiskBytes
     NuvioStatusModal(
         title = stringResource(Res.string.downloads_delete_title, name),
         message = if (sizeBytes > 0L) {
-            stringResource(Res.string.downloads_delete_message, formatBytes(sizeBytes))
+            stringResource(Res.string.downloads_delete_message, formatBytes(screenGraph.ports.messages, sizeBytes))
         } else {
             stringResource(Res.string.action_delete_confirm_message)
         },
@@ -480,11 +490,11 @@ private fun List<DownloadItem>.downloadedEntries(): List<DownloadedEntry> {
     return (movies + shows).sortedByDescending { it.addedAtEpochMs }
 }
 
-private fun DownloadItem.toggleTransfer() {
+private fun DownloadItem.toggleTransfer(downloadsRepository: DownloadsRepositoryWorkflow) {
     when (status) {
-        DownloadStatus.Downloading -> DownloadsRepository.pauseDownload(id)
-        DownloadStatus.Paused -> DownloadsRepository.resumeDownload(id)
-        DownloadStatus.Failed -> DownloadsRepository.retryDownload(id)
+        DownloadStatus.Downloading -> downloadsRepository.pauseDownload(id)
+        DownloadStatus.Paused -> downloadsRepository.resumeDownload(id)
+        DownloadStatus.Failed -> downloadsRepository.retryDownload(id)
         DownloadStatus.Completed -> Unit
     }
 }

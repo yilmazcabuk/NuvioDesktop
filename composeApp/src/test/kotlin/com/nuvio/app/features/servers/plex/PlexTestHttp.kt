@@ -1,5 +1,7 @@
 package com.nuvio.app.features.servers.plex
 
+import com.nuvio.app.WindowsAdapters
+
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -37,4 +39,4 @@ internal class PlexTestHttp(private val route: (HttpRequestData) -> Pair<Int, St
 }
 
 internal fun plexProvider(http: PlexTestHttp, now: () -> Long = { 1_000_000L }) =
-    PlexProvider(http.client, now = now, clientId = { "device-1" })
+    PlexProvider(lazy { WindowsAdapters().graph.syncClientIdentity }, http.client, now = now, clientId = { "device-1" })

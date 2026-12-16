@@ -2,12 +2,10 @@ package com.nuvio.app.features.tmdb
 
 import co.touchlab.kermit.Logger
 import com.nuvio.app.features.addons.AddonHttp
-import com.nuvio.app.features.addons.httpGetText
 import com.nuvio.app.features.details.MetaCompany
 import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.details.MetaPerson
 import com.nuvio.app.features.details.MetaTrailer
-import com.nuvio.app.features.details.MetaVideo
 import com.nuvio.app.features.details.MoreLikeThisSource
 import com.nuvio.app.features.details.PersonDetail
 import com.nuvio.app.features.home.MetaPreview
@@ -16,7 +14,6 @@ import com.nuvio.app.features.tracking.TrackingSettingsRepositoryWorkflow
 import com.nuvio.app.isDesktop
 import com.nuvio.app.text.MessageKey
 import com.nuvio.app.text.Messages
-import com.nuvio.app.text.messageText
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.Dispatchers
@@ -1040,6 +1037,7 @@ class TmdbMetadataServiceWorkflow(
         val releaseInfo = details.releaseDate ?: details.firstAirDate
         val localizedTitle = listOf(details.title, details.name).firstNotNullOfOrNull { it?.trim()?.takeIf(String::isNotBlank) }
         val people = buildPeople(
+            messages,
             details = details,
             credits = credits,
             mediaType = mediaType,
@@ -1322,6 +1320,7 @@ class TmdbMetadataServiceWorkflow(
         )
         allVideos += primaryVideos.map { video ->
             video.toMetaTrailer(
+                messages,
                 seasonNumber = null,
                 displayName = video.name,
             )
@@ -1348,6 +1347,7 @@ class TmdbMetadataServiceWorkflow(
                 seasonVideos.forEach { (seasonNumber, videos) ->
                     allVideos += videos.map { video ->
                         video.toMetaTrailer(
+                            messages,
                             seasonNumber = seasonNumber,
                             displayName = runBlocking {
                                 messages.resolve(
@@ -1632,6 +1632,7 @@ private fun resolvedPersonDisplayName(
 )?.takeIf { it.isNotBlank() }
 
 private fun buildPeople(
+    messages: Messages,
     details: TmdbDetailsResponse,
     credits: TmdbCreditsResponse?,
     mediaType: String,
@@ -1649,7 +1650,7 @@ private fun buildPeople(
             ) ?: return@mapNotNull null
             MetaPerson(
                 name = name,
-                role = runBlocking { messageText(MessageKey.person_role_creator) },
+                role = runBlocking { messages.resolve(MessageKey.person_role_creator) },
                 photo = buildImageUrl(creator.profilePath, "w500"),
                 tmdbId = creator.id,
             )
@@ -1670,7 +1671,7 @@ private fun buildPeople(
             ) ?: return@mapNotNull null
             MetaPerson(
                 name = name,
-                role = runBlocking { messageText(MessageKey.person_role_director) },
+                role = runBlocking { messages.resolve(MessageKey.person_role_director) },
                 photo = buildImageUrl(crew.profilePath, "w500"),
                 tmdbId = crew.id,
             )
@@ -1691,7 +1692,7 @@ private fun buildPeople(
             ) ?: return@mapNotNull null
             MetaPerson(
                 name = name,
-                role = runBlocking { messageText(MessageKey.person_role_writer) },
+                role = runBlocking { messages.resolve(MessageKey.person_role_writer) },
                 photo = buildImageUrl(crew.profilePath, "w500"),
                 tmdbId = crew.id,
             )
@@ -1904,11 +1905,12 @@ private data class TmdbVideoResult(
 )
 
 private fun TmdbVideoResult.toMetaTrailer(
+    messages: Messages,
     seasonNumber: Int?,
     displayName: String?,
 ): MetaTrailer {
     val videoKey = key?.trim().orEmpty()
-    val videoName = name?.trim().takeUnless { it.isNullOrBlank() } ?: runBlocking { messageText(MessageKey.generic_trailer) }
+    val videoName = name?.trim().takeUnless { it.isNullOrBlank() } ?: runBlocking { messages.resolve(MessageKey.generic_trailer) }
     val trailerId = id?.trim().takeUnless { it.isNullOrBlank() } ?: videoKey
     return MetaTrailer(
         id = trailerId,
@@ -1916,7 +1918,7 @@ private fun TmdbVideoResult.toMetaTrailer(
         name = videoName,
         site = site?.trim().takeUnless { it.isNullOrBlank() } ?: "YouTube",
         size = size,
-        type = type?.trim().takeUnless { it.isNullOrBlank() } ?: runBlocking { messageText(MessageKey.generic_trailer) },
+        type = type?.trim().takeUnless { it.isNullOrBlank() } ?: runBlocking { messages.resolve(MessageKey.generic_trailer) },
         official = official == true,
         publishedAt = publishedAt,
         seasonNumber = seasonNumber,
@@ -2277,5 +2279,3 @@ data class TmdbDiscoverResult(
     @SerialName("vote_average") val voteAverage: Double? = null,
     @SerialName("vote_count") val voteCount: Int? = null,
 )
-
-val TmdbMetadataService: TmdbMetadataServiceWorkflow get() = com.nuvio.app.workflows.tmdbMetadataService

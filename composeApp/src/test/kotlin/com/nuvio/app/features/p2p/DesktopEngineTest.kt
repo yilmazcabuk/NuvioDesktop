@@ -1,5 +1,7 @@
 package com.nuvio.app.features.p2p
 
+import com.nuvio.app.TestRemoteServices
+import com.nuvio.app.WindowsAdapters
 import com.nuvio.app.features.player.desktop.DesktopHostOs
 import com.nuvio.engine.NuvioEngineRuntime
 import com.nuvio.engine.NuvioStorageMode
@@ -9,16 +11,18 @@ import java.io.File
 import java.net.URI
 import java.nio.file.Files
 import java.security.MessageDigest
-import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 
 class DesktopEngineTest {
+    private val testApp by lazy { WindowsAdapters(::TestRemoteServices) }
+
     @Test
     fun appOwnedRoutesDisableAutomaticInactivityExpiry() {
         val uploading = buildNuvioEngineConfig(
@@ -102,12 +106,12 @@ class DesktopEngineTest {
 
     @Test
     fun libraryNamesMatchPackagedFiles() {
-        assertEquals("nuvio_engine.dll", DesktopEngineLibrary.libraryName(DesktopHostOs.WINDOWS))
+        assertEquals("nuvio_engine.dll", testApp.dataServices.desktopEngineLibrary.libraryName(DesktopHostOs.WINDOWS))
     }
 
     @Test
     fun bundledEngineServesVerifiedTorrentDownloads() = runBlocking {
-        val runtime = NuvioEngineRuntime.load(DesktopEngineLibrary.resolve())
+        val runtime = NuvioEngineRuntime.load(testApp.dataServices.desktopEngineLibrary.resolve())
         assertEquals("0.1.9", runtime.version)
 
         val root = Files.createTempDirectory("nuvio-engine-desktop-").toFile()

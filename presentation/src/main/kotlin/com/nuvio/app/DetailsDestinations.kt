@@ -11,8 +11,9 @@ import com.nuvio.app.features.details.MetaDetailsScreen
 import com.nuvio.app.features.details.PersonDetailScreen
 import com.nuvio.app.features.details.TmdbEntityBrowseScreen
 import com.nuvio.app.features.home.MetaPreview
+import com.nuvio.app.features.servers.ServerCatalogWorkflow
 import com.nuvio.app.features.tmdb.TmdbEntityKind
-import com.nuvio.app.features.tmdb.TmdbService
+import com.nuvio.app.features.tmdb.TmdbServiceWorkflow
 import com.nuvio.app.navigation.DetailRoute
 import com.nuvio.app.navigation.EntityBrowseRoute
 import com.nuvio.app.navigation.NuvioNavigator
@@ -43,19 +44,22 @@ internal typealias ContentPlayAction = (
 
 @Composable
 internal fun rememberOpenMeta(navController: NuvioNavigator): (MetaPreview) -> Unit {
+    val screenGraph = com.nuvio.app.LocalGraph.current
     val scope = rememberCoroutineScope()
     return { preview ->
-        scope.launch { navController.openMeta(preview) }
+        scope.launch { navController.openMeta(screenGraph.serverCatalog, screenGraph.tmdbService, preview) }
     }
 }
 
 internal suspend fun NuvioNavigator.openMeta(
+    serverCatalog: ServerCatalogWorkflow,
+    tmdbService: TmdbServiceWorkflow,
     preview: MetaPreview,
     tmdbToImdb: suspend (tmdbId: Int, mediaType: String) -> String? = { tmdbId, mediaType ->
-        TmdbService.tmdbToImdb(tmdbId = tmdbId, mediaType = mediaType)
+        tmdbService.tmdbToImdb(tmdbId = tmdbId, mediaType = mediaType)
     },
 ) {
-    if (isShowingDetailFor(preview)) return
+    if (isShowingDetailFor(serverCatalog, preview)) return
     val resolvedId = if (preview.id.startsWith("tmdb:")) {
         preview.id.removePrefix("tmdb:").toIntOrNull()
             ?.let { tmdbToImdb(it, preview.type) }
@@ -63,7 +67,7 @@ internal suspend fun NuvioNavigator.openMeta(
     } else {
         preview.id
     }
-    openPreview(preview.copy(id = resolvedId))
+    openPreview(serverCatalog, preview.copy(id = resolvedId))
 }
 
 @OptIn(ExperimentalSharedTransitionApi::class)

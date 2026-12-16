@@ -1,5 +1,6 @@
 package com.nuvio.app.features.downloads
 
+import com.nuvio.app.features.addons.AddonRepositoryWorkflow
 import com.nuvio.app.features.p2p.P2pSettingsRepositoryWorkflow
 import com.nuvio.app.features.p2p.buildP2pMagnetUri
 import com.nuvio.app.features.player.SubtitleRequestExtras
@@ -10,7 +11,6 @@ import com.nuvio.app.text.Messages
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
@@ -18,6 +18,7 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
 class DownloadsRepositoryWorkflow(
+    private val addonRepositoryRef: Lazy<AddonRepositoryWorkflow>,
     private val downloadsPlatformDownloader: DownloadFiles,
     private val downloadsStorage: DownloadsStore,
     p2pSettingsRepositoryRef: Lazy<P2pSettingsRepositoryWorkflow>,
@@ -221,6 +222,8 @@ class DownloadsRepositoryWorkflow(
             sourceResponseHeaders = sanitizeResponseHeaders(stream.behaviorHints.proxyHeaders?.response),
             torrentSource = torrentSource,
             subtitleRequests = addonSubtitleRequests(
+                addonRepositoryRef.value,
+                messages,
                 type = contentType,
                 videoId = videoId,
                 extras = SubtitleRequestExtras.from(stream.behaviorHints, sourceUrl),
@@ -623,5 +626,3 @@ private fun String.isSupportedDownloadUrl(): Boolean {
     if (normalized.endsWith(".torrent") || normalized.contains(".torrent?")) return false
     return normalized.startsWith("http://") || normalized.startsWith("https://")
 }
-
-val DownloadsRepository: DownloadsRepositoryWorkflow get() = com.nuvio.app.workflows.downloadsRepository

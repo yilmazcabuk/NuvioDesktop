@@ -1,5 +1,7 @@
 package com.nuvio.app.features.mdblist
 
+import com.nuvio.app.TestRemoteServices
+import com.nuvio.app.WindowsAdapters
 import com.nuvio.app.features.tracking.TrackingCatalogReference
 import com.nuvio.app.features.tracking.TrackingEpisode
 import com.nuvio.app.features.tracking.TrackingExternalIds
@@ -8,8 +10,6 @@ import com.nuvio.app.features.tracking.TrackingMediaKind
 import com.nuvio.app.features.tracking.TrackingMediaReference
 import com.nuvio.app.features.trakt.EpisodeMappingEntry
 import com.nuvio.app.features.watched.watchedItemKey
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -17,8 +17,12 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.test.runTest
 
 class MdbListEpisodeMappingTest {
+    private val testApp by lazy { WindowsAdapters(::TestRemoteServices) }
+
     @Test
     fun `episodes move between one TMDB season and the addon's two seasons`() = runTest {
         val service = mdbListTestEpisodeMappings(backgroundScope, addonSeasons = listOf(24, 23), tmdbSeasons = listOf(47))
@@ -146,7 +150,7 @@ class MdbListEpisodeMappingTest {
     }
 
     private fun progressProvider(h: MdbListSyncTestHarness, mappings: MdbListEpisodeMappingService) =
-        MdbListTrackingProgressProvider(h.repository, MdbListScrobbleService(h.http.api, h.repository), mappings, h.http.store, h.activeProfile, {})
+        MdbListTrackingProgressProvider(testApp.graph.ports.messages, h.repository, MdbListScrobbleService(h.http.api, h.repository), mappings, h.http.store, h.activeProfile, {})
 
     private fun episodeReference(season: Int, episode: Int) = TrackingMediaReference(
         kind = TrackingMediaKind.SHOW,
@@ -175,7 +179,10 @@ internal fun mdbListTestEpisodeMappings(
     addonSeasons: List<Int> = emptyList(),
     tmdbSeasons: List<Int> = emptyList(),
     tmdb: MdbListTmdbEpisodes = MdbListTestTmdbEpisodes(tmdbSeasons),
+    testApp: WindowsAdapters = WindowsAdapters(),
 ) = MdbListEpisodeMappingService(
+    lazy { testApp.graph.tmdbMdbListEpisodes },
+    lazy { testApp.graph.traktEpisodeMappingService },
     scope,
     addonEpisodes = { contentId ->
         addonSeasons.flatMapIndexed { index, count ->

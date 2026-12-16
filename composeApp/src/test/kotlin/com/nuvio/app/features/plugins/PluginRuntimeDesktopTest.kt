@@ -1,12 +1,8 @@
 package com.nuvio.app.features.plugins
 
-import com.nuvio.app.features.plugins.runtime.PluginRuntime
+import com.nuvio.app.TestRemoteServices
+import com.nuvio.app.WindowsAdapters
 import com.sun.net.httpserver.HttpServer
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.runBlocking
 import java.net.InetSocketAddress
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
@@ -14,10 +10,17 @@ import java.util.concurrent.TimeUnit
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.runBlocking
 
 class PluginRuntimeDesktopTest {
+    private val testApp by lazy { WindowsAdapters(::TestRemoteServices) }
+
     @BeforeTest
-    fun resumeSearch() = PluginRuntime.setSearchPaused(false)
+    fun resumeSearch() = testApp.graph.ports.pluginExecutor.setSearchPaused(false)
 
     @Test
     fun `scrapers can wait for network responses at the same time`() = runBlocking {
@@ -36,7 +39,7 @@ class PluginRuntimeDesktopTest {
         try {
             val streams = (1..2).map { id ->
                 async {
-                    PluginRuntime.executePlugin(
+                    testApp.graph.ports.pluginExecutor.executePlugin(
                         code = """
                             module.exports.getStreams = async function(tmdbId) {
                                 const response = await fetch("http://127.0.0.1:${server.address.port}/" + tmdbId);
@@ -60,7 +63,7 @@ class PluginRuntimeDesktopTest {
 
     @Test
     fun `desktop runtime executes scraper code`() = runBlocking {
-        val results = PluginRuntime.executePlugin(
+        val results = testApp.graph.ports.pluginExecutor.executePlugin(
             code = """
                 module.exports.getStreams = async function(tmdbId, mediaType) {
                     return [{
@@ -90,7 +93,7 @@ class PluginRuntimeDesktopTest {
         val results = coroutineScope {
             (0 until 32).map { index ->
                 async(Dispatchers.Default) {
-                    PluginRuntime.executePlugin(
+                    testApp.graph.ports.pluginExecutor.executePlugin(
                         code = """
                             module.exports.getStreams = async function(tmdbId, mediaType) {
                                 await Promise.resolve();

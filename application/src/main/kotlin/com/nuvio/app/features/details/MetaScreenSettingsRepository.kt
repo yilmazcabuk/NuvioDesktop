@@ -25,7 +25,6 @@ enum class MetaScreenSectionKey {
     MORE_LIKE_THIS,
     ;
 
-
     val canBeTabbed: Boolean
         get() = this != ACTIONS && this != OVERVIEW
 }
@@ -509,5 +508,3 @@ class MetaScreenSettingsRepositoryWorkflow(
         )
     }
 }
-
-val MetaScreenSettingsRepository: MetaScreenSettingsRepositoryWorkflow get() = com.nuvio.app.workflows.metaScreenSettingsRepository

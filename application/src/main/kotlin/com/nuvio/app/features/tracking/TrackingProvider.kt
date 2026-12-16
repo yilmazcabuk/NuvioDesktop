@@ -268,5 +268,3 @@ class TrackingProviders {
             .toList()
     }
 }
-
-val TrackingProviderRegistry: TrackingProviders get() = com.nuvio.app.workflows.trackingProviders

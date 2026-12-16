@@ -2,7 +2,9 @@ package com.nuvio.app.features.audiosync
 
 import co.touchlab.kermit.Logger
 import com.nuvio.app.features.autosync.AutoSyncMpvAudioFallback
-import com.nuvio.app.features.autosync.DesktopAutoSyncMpvPlatform
+import com.nuvio.app.features.autosync.AutoSyncMpvPlatform
+import com.nuvio.app.features.autosync.AutoSyncPreferencesRepositoryWorkflow
+import com.nuvio.app.features.autosync.AutomaticSubtitleSyncWorkflow
 import com.nuvio.app.features.player.desktop.NativePlayerController
 import kotlinx.coroutines.CoroutineScope
 
@@ -10,6 +12,11 @@ private val audioSyncLog = Logger.withTag("NuvioAudioSync")
 private val audioSyncUrl = Regex("""https?://[^\s]+""")
 
 internal fun createDesktopAudioSyncFallback(
+    initializeAudioSync: () -> Unit,
+    autoSyncPreferencesRepository: AutoSyncPreferencesRepositoryWorkflow,
+    automaticSubtitleSync: AutomaticSubtitleSyncWorkflow,
+    subtitleFiles: AutoSyncMpvPlatform,
+    sileroVadBundle: SileroVadBundleWorkflow,
     scope: CoroutineScope,
     reader: AudioSyncSpotReader,
     recognizers: AudioSyncRecognizers,
@@ -18,7 +25,7 @@ internal fun createDesktopAudioSyncFallback(
     sourceHeaders: Map<String, String>,
     getSubtitleHeaders: (String) -> Map<String, String>,
 ): AutoSyncMpvAudioFallback? {
-    ensureAudioSyncInitialized()
+    initializeAudioSync()
     if (!AudioSyncSettings.fallbackEnabled.value) return null
     val host = object : MpvSpotAudioSyncHost {
         override fun positionMs(): Long = controller.snapshot().positionMs
@@ -39,9 +46,12 @@ internal fun createDesktopAudioSyncFallback(
         }
 
         override suspend fun writeSubtitleFile(fileName: String, stalePrefix: String, content: String): String? =
-            DesktopAutoSyncMpvPlatform.writeSubtitleFile(fileName, stalePrefix, content)
+            subtitleFiles.writeSubtitleFile(fileName, stalePrefix, content)
     }
     return MpvSpotAudioSyncFallback(
+        lazy { autoSyncPreferencesRepository },
+        lazy { automaticSubtitleSync },
+        lazy { sileroVadBundle },
         scope = scope,
         host = host,
         reader = reader,

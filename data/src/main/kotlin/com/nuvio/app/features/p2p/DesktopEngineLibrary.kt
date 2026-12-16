@@ -1,11 +1,13 @@
 package com.nuvio.app.features.p2p
 
-import com.nuvio.app.core.storage.appCache
+import com.nuvio.app.core.storage.ResourceCache
 import com.nuvio.app.features.player.desktop.DesktopHostOs
 import java.io.File
 import java.util.Locale
 
-object DesktopEngineLibrary {
+class DesktopEngineLibrary(
+    private val resourceCache: ResourceCache,
+) {
     fun resolve(): File {
         val platform = DesktopHostOs.current
         requireSupportedArchitecture(platform)
@@ -50,7 +52,7 @@ object DesktopEngineLibrary {
         val resource = DesktopEngineLibrary::class.java
             .getResource("/native/$directory/$name")
             ?: return null
-        return appCache.installVersionedResources("nuvio-engine/$directory", mapOf(name to resource))
+        return resourceCache.installVersionedResources("nuvio-engine/$directory", mapOf(name to resource))
             .resolve(name)
             .toFile()
     }

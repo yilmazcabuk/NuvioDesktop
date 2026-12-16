@@ -33,6 +33,9 @@ internal interface AutoSyncMpvAudioFallback {
  * timestamps are rewritten.
  */
 internal class AutoSyncMpvCoordinator(
+    private val autoSyncPreferencesRepositoryRef: Lazy<AutoSyncPreferencesRepositoryWorkflow>,
+    private val automaticSubtitleSyncRef: Lazy<AutomaticSubtitleSyncWorkflow>,
+    private val embeddedSubtitleTimelineLoaderRef: Lazy<EmbeddedSubtitleTimelineLoaderWorkflow>,
     private val scope: CoroutineScope,
     private val sourceUrl: String,
     private val sourceHeaders: Map<String, String>,
@@ -110,8 +113,8 @@ internal class AutoSyncMpvCoordinator(
         val token = operationToken
         AutoSyncSyncedSubtitle.clear()
         base.setSubtitleUri(url)
-        AutoSyncPreferencesRepository.ensureLoaded()
-        if (decideAutoSyncStart(AutoSyncPreferencesRepository.preferredSubtitleAutoSyncOnStart.value) ==
+        autoSyncPreferencesRepositoryRef.value.ensureLoaded()
+        if (decideAutoSyncStart(autoSyncPreferencesRepositoryRef.value.preferredSubtitleAutoSyncOnStart.value) ==
             AutoSyncStartAction.ATTACH_ORIGINAL ||
             !(sourceUrl.startsWith("https://", true) || sourceUrl.startsWith("http://", true))
         ) {
@@ -121,7 +124,7 @@ internal class AutoSyncMpvCoordinator(
         val subtitleHeaders = getSubtitleHeaders(url)
         val subtitleLanguage = candidates.firstOrNull { it.url == url }?.language
             ?.takeIf { it.isNotBlank() } ?: getPreferredLanguage()
-        EmbeddedSubtitleTimelineLoader.prefetch(scope, sourceUrl, sourceHeaders)
+        embeddedSubtitleTimelineLoaderRef.value.prefetch(scope, sourceUrl, sourceHeaders)
 
         val fallback = ensureAudioFallback()
         fallback?.arm()
@@ -132,7 +135,7 @@ internal class AutoSyncMpvCoordinator(
             try {
                 var outcome: AutoSyncAnalysisOutcome? = null
                 suspend fun search(searchScope: AutoSyncCandidateScope) =
-                    AutomaticSubtitleSync.findTimelineRetime(
+                    automaticSubtitleSyncRef.value.findTimelineRetime(
                         sourceKey = sourceUrl,
                         sourceHeaders = sourceHeaders,
                         selectedSubtitleUrl = url,
@@ -165,7 +168,7 @@ internal class AutoSyncMpvCoordinator(
                 }
 
                 val chosenUrl = resolved.subtitleUrl
-                val tolerance = AutoSyncPreferencesRepository.syncToleranceMs.value
+                val tolerance = autoSyncPreferencesRepositoryRef.value.syncToleranceMs.value
                 val withinTolerance = tolerance > 0 && chosenUrl == url &&
                     resolved.timeline.maxAlignmentShiftMs() <= tolerance
                 if (!withinTolerance) {
@@ -210,7 +213,7 @@ internal class AutoSyncMpvCoordinator(
         resolved: AutoSyncResolvedTimeline,
         languageHint: String?,
     ): String? {
-        val body = resolved.subtitleBody ?: AutomaticSubtitleSync.downloadSubtitleBody(
+        val body = resolved.subtitleBody ?: automaticSubtitleSyncRef.value.downloadSubtitleBody(
             url = subtitleUrl,
             headers = resolved.subtitleHeaders.ifEmpty { getSubtitleHeaders(subtitleUrl) },
             languageHint = languageHint,

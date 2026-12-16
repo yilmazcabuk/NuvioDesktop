@@ -57,8 +57,10 @@ private class DesktopSpeechToText(files: DesktopAsrModel.RecognizerFiles, thread
     fun close() = recognizer.release()
 }
 
-object DesktopSharedRecognizer {
-    private const val KEEP_AFTER_LAST_USE_MS = 3 * 60_000L
+class DesktopSharedRecognizer(
+    private val desktopAsrModelRef: Lazy<DesktopAsrModel>,
+) {
+    private val KEEP_AFTER_LAST_USE_MS = 3 * 60_000L
 
     private val lock = Any()
     private val closer = Executors.newSingleThreadScheduledExecutor { runnable ->
@@ -72,7 +74,7 @@ object DesktopSharedRecognizer {
         pendingClose?.cancel(false)
         pendingClose = null
         val current = recognizer ?: run {
-            val files = DesktopAsrModel.recognizerFiles() ?: return null
+            val files = desktopAsrModelRef.value.recognizerFiles() ?: return null
             val threads = (Runtime.getRuntime().availableProcessors() / 2).coerceIn(1, 4)
             DesktopSpeechToText(files, threads).also { recognizer = it }
         }
@@ -95,12 +97,15 @@ object DesktopSharedRecognizer {
     }
 }
 
-object DesktopAudioSyncRecognizers : AudioSyncRecognizers {
-    override fun isModelReady(): Boolean = DesktopAsrModel.isReady()
+class DesktopAudioSyncRecognizers(
+    private val desktopAsrModelRef: Lazy<DesktopAsrModel>,
+    private val desktopSharedRecognizerRef: Lazy<DesktopSharedRecognizer>,
+) : AudioSyncRecognizers {
+    override fun isModelReady(): Boolean = desktopAsrModelRef.value.isReady()
 
-    override fun acquire(): SpeechToText? = DesktopSharedRecognizer.acquire()
+    override fun acquire(): SpeechToText? = desktopSharedRecognizerRef.value.acquire()
 
     override fun release() {
-        DesktopSharedRecognizer.release()
+        desktopSharedRecognizerRef.value.release()
     }
 }

@@ -1,28 +1,29 @@
 package com.nuvio.app.features.servers
 
-import com.nuvio.app.workflows
-
+import com.nuvio.app.TestRemoteServices
+import com.nuvio.app.WindowsAdapters
 import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.tracking.TrackingExternalIds
-import com.nuvio.app.features.watchprogress.WatchProgressRepository
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 class ServerUserStateProjectionTest {
+    private val testApp by lazy { WindowsAdapters(::TestRemoteServices) }
+
     private val id = ServerItemRef("cfake", "7").encode()
 
     @AfterTest
     fun tearDown() {
-        WatchProgressRepository.clearProgress(id)
-        removeFakeServer()
-        WatchProgressRepository.clearLocalState()
+        testApp.graph.watchProgressRepository.clearProgress(id)
+        testApp.removeFakeServer()
+        testApp.graph.watchProgressRepository.clearLocalState()
     }
 
     @Test
     fun importsServerProgressOnlyWhenEnabled() {
-        val connection = installFakeServer()
+        val connection = testApp.installFakeServer()
         val details = ServerItemDetails(
             meta = MetaDetails(id = id, type = "movie", name = "Item 7"),
             externalIds = TrackingExternalIds(),
@@ -31,11 +32,11 @@ class ServerUserStateProjectionTest {
             ),
         )
 
-        workflows.serverUserStateProjection.apply(details)
-        assertNull(WatchProgressRepository.progressForVideo(id))
+        testApp.graph.serverUserStateProjection.apply(details)
+        assertNull(testApp.graph.watchProgressRepository.progressForVideo(id))
 
-        ServerRepository.setImportWatchState(connection.id, true)
-        workflows.serverUserStateProjection.apply(details)
-        assertEquals(30_000L, WatchProgressRepository.progressForVideo(id)?.lastPositionMs)
+        testApp.graph.serverRepository.setImportWatchState(connection.id, true)
+        testApp.graph.serverUserStateProjection.apply(details)
+        assertEquals(30_000L, testApp.graph.watchProgressRepository.progressForVideo(id)?.lastPositionMs)
     }
 }

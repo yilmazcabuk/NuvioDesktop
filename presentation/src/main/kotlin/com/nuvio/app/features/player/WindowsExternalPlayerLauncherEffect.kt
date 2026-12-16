@@ -1,7 +1,7 @@
 package com.nuvio.app.features.player
 
-import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import com.nuvio.app.core.ui.NuvioToastController
@@ -15,14 +15,15 @@ import org.jetbrains.compose.resources.getString
 fun rememberExternalPlayerLauncher(
     onResult: (ExternalPlaybackResult?) -> Unit,
 ): (ExternalPlayerIntentResult.Success) -> Boolean {
+    val screenGraph = com.nuvio.app.LocalGraph.current
     val scope = rememberCoroutineScope()
     val currentResult by rememberUpdatedState(onResult)
     return { intentResult ->
-        val process = launchExternalPlayer(intentResult.intent) { result ->
+        val process = launchExternalPlayer(screenGraph.addonEventDispatcher, screenGraph.profileRepository, screenGraph.trackingScrobbleCoordinator, screenGraph.watchProgressRepository, intentResult.intent) { result ->
             if (scope.isActive) {
                 currentResult(result)
             } else if (result != null) {
-                recordExternalPlaybackProgress(result, null)
+                recordExternalPlaybackProgress(screenGraph.addonEventDispatcher, screenGraph.profileRepository, screenGraph.trackingScrobbleCoordinator, screenGraph.watchProgressRepository, result, null)
             }
         }
         process?.onExit()?.thenAccept { finished ->

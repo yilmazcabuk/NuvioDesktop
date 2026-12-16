@@ -1,14 +1,16 @@
 package com.nuvio.app.features.details
 
-import com.nuvio.app.workflows
-
+import com.nuvio.app.TestRemoteServices
+import com.nuvio.app.WindowsAdapters
+import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
-import kotlin.test.Test
-import kotlin.test.assertEquals
 
 class SeasonPosterParsingTest {
+    private val testApp by lazy { WindowsAdapters(::TestRemoteServices) }
+
     @Test
     fun `null specials placeholder does not shift regular season posters`() {
         assertEquals(
@@ -62,7 +64,7 @@ class SeasonPosterParsingTest {
         val videos = seasons.mapIndexed { index, season ->
             """{"id":"show:$season:$index","title":"Episode","season":$season,"episode":$index}"""
         }.joinToString(",")
-        return workflows.metaDetailsParser.parse(
+        return testApp.graph.metaDetailsParser.parse(
             """
             {
               "meta": {

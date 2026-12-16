@@ -31,6 +31,7 @@ import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.features.home.components.ContinueWatchingNewSeasonBadgeColor
 import com.nuvio.app.features.home.components.ContinueWatchingPremiereBadgeColor
 import com.nuvio.app.features.watchprogress.computeAirDateBadgeText
+import com.nuvio.app.text.Messages
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.calendar_aired
 import nuvio.composeapp.generated.resources.calendar_premiere
@@ -48,6 +49,7 @@ internal fun CalendarEpisodeRow(
     modifier: Modifier = Modifier,
     thumbnailWidth: Dp = 128.dp,
 ) {
+    val screenGraph = com.nuvio.app.LocalGraph.current
     val colors = MaterialTheme.nuvio.colors
     val artwork = entry.artworkUrl(useEpisodeThumbnails)
     Row(
@@ -80,7 +82,7 @@ internal fun CalendarEpisodeRow(
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                text = episodeLine(entry),
+                text = episodeLine(screenGraph.ports.messages, entry),
                 style = MaterialTheme.typography.bodyMedium,
                 color = colors.textSecondary,
                 maxLines = 2,
@@ -162,8 +164,8 @@ internal fun EpisodeStatus(
     )
 }
 
-private fun episodeLine(entry: CalendarEntry): String {
-    val code = localizedSeasonEpisodeCode(entry.episode.season, entry.episode.episode).orEmpty()
+private fun episodeLine(messages: Messages, entry: CalendarEntry): String {
+    val code = localizedSeasonEpisodeCode(messages, entry.episode.season, entry.episode.episode).orEmpty()
     val title = entry.episode.title
     return if (title.isNullOrBlank()) code else "$code · $title"
 }

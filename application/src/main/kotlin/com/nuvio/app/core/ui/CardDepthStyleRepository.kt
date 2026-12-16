@@ -175,5 +175,3 @@ class CardDepthStyleRepositoryWorkflow(
         )
     }
 }
-
-val CardDepthStyleRepository: CardDepthStyleRepositoryWorkflow get() = com.nuvio.app.workflows.cardDepthStyleRepository

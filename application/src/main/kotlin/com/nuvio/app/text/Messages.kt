@@ -1,13 +1,8 @@
 package com.nuvio.app.text
 
-import com.nuvio.app.adapters
-
 fun interface Messages {
     suspend fun resolve(key: MessageKey, vararg arguments: Any): String
 }
-
-suspend fun messageText(key: MessageKey, vararg arguments: Any): String =
-    adapters.messages.resolve(key, *arguments)
 
 enum class MessageKey {
     action_play,

@@ -1,13 +1,14 @@
 package com.nuvio.app.features.library
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.stopScroll
 import androidx.compose.foundation.horizontalScroll
-import com.nuvio.app.core.ui.SolarIcons
-import com.nuvio.app.core.ui.nuvioDesktopDragScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -25,7 +26,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import com.nuvio.app.core.ui.DisintegratingContainer
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -34,14 +34,11 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.foundation.gestures.stopScroll
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -50,10 +47,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.nuvio.app.core.ui.ScreenActivityEffect
 import com.nuvio.app.core.i18n.localizedByteUnit
 import com.nuvio.app.core.network.NetworkCondition
+import com.nuvio.app.core.poster.CustomPosterScreen
+import com.nuvio.app.core.poster.withCustomPosterUrl
+import com.nuvio.app.core.ui.DisintegratingContainer
 import com.nuvio.app.core.ui.DisintegrationRequest
+import com.nuvio.app.core.ui.LocalVerticalBarPadding
 import com.nuvio.app.core.ui.NuvioDropdownChip
 import com.nuvio.app.core.ui.NuvioDropdownOption
 import com.nuvio.app.core.ui.NuvioNetworkOfflineCard
@@ -62,15 +62,15 @@ import com.nuvio.app.core.ui.NuvioScreenHeader
 import com.nuvio.app.core.ui.NuvioShelfSection
 import com.nuvio.app.core.ui.NuvioViewAllPillSize
 import com.nuvio.app.core.ui.ScopedDisintegrationTracker
+import com.nuvio.app.core.ui.ScreenActivityEffect
 import com.nuvio.app.core.ui.SkeletonBlock
+import com.nuvio.app.core.ui.SolarIcons
 import com.nuvio.app.core.ui.nuvioConsumePointerEvents
+import com.nuvio.app.core.ui.nuvioDesktopDragScroll
+import com.nuvio.app.core.ui.nuvioHorizontalScrollBleed
 import com.nuvio.app.core.ui.posterGridColumnCountForViewport
-import com.nuvio.app.features.home.components.posterGridColumnCountForWidth
-import com.nuvio.app.isDesktop
 import com.nuvio.app.core.ui.rememberPosterCardStyleUiState
 import com.nuvio.app.core.ui.shimmer
-import com.nuvio.app.core.ui.LocalVerticalBarPadding
-import com.nuvio.app.core.ui.nuvioHorizontalScrollBleed
 import com.nuvio.app.features.cloud.CloudLibraryFile
 import com.nuvio.app.features.cloud.CloudLibraryItem
 import com.nuvio.app.features.cloud.CloudLibraryItemType
@@ -80,10 +80,11 @@ import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.home.components.HomeEmptyStateCard
 import com.nuvio.app.features.home.components.HomePosterCard
 import com.nuvio.app.features.home.components.HomeSkeletonRow
+import com.nuvio.app.features.home.components.posterGridColumnCountForWidth
 import com.nuvio.app.features.tracking.TrackingRefreshIntent
-import com.nuvio.app.features.watching.application.WatchingState
-import com.nuvio.app.core.poster.CustomPosterScreen
-import com.nuvio.app.core.poster.withCustomPosterUrl
+import com.nuvio.app.features.watching.application.WatchingStateWorkflow
+import com.nuvio.app.isDesktop
+import com.nuvio.app.text.Messages
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
@@ -276,7 +277,7 @@ fun LibraryScreen(
     }
 
     LaunchedEffect(sourceMode, serversUiState.revision, serverShelvesRequest) {
-        if (sourceMode == LibraryViewMode.Servers) serverShelves = loadServerShelves()
+        if (sourceMode == LibraryViewMode.Servers) serverShelves = loadServerShelves(graph.serverCatalog)
     }
 
     ScreenActivityEffect(sourceMode, cloudSettings.cloudLibraryEnabled, cloudSettings.providerApiKeys) { screenActive ->
@@ -535,6 +536,7 @@ fun LibraryScreen(
                         }
                         when (displaySettings.layoutMode) {
                             LibraryLayoutMode.HORIZONTAL -> librarySections(
+                                graph.watchingState,
                                 displaySections = librarySectionsDisplay,
                                 watchedKeys = watchedUiState.watchedKeys,
                                 fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
@@ -1076,6 +1078,7 @@ private fun CloudLibraryFileRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val screenGraph = com.nuvio.app.LocalGraph.current
     Surface(
         modifier = modifier
             .fillMaxWidth()
@@ -1116,7 +1119,7 @@ private fun CloudLibraryFileRow(
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Text(
-                    text = file.sizeBytes?.let { size -> formatCloudBytes(size) }.orEmpty(),
+                    text = file.sizeBytes?.let { size -> formatCloudBytes(screenGraph.ports.messages, size) }.orEmpty(),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
@@ -1144,6 +1147,7 @@ private fun cloudLibrarySubtitle(item: CloudLibraryItem): String {
 
 @Composable
 private fun cloudLibraryStatusLine(item: CloudLibraryItem): String {
+    val screenGraph = com.nuvio.app.LocalGraph.current
     val fallback = if (item.playableFiles.isEmpty()) {
         stringResource(Res.string.cloud_library_no_playable_files)
     } else {
@@ -1151,7 +1155,7 @@ private fun cloudLibraryStatusLine(item: CloudLibraryItem): String {
     }
     return listOfNotNull(
         item.status?.toDisplayStatus(),
-        item.sizeBytes?.let(::formatCloudBytes),
+        item.sizeBytes?.let({ formatCloudBytes(screenGraph.ports.messages, it) }),
         item.progressFraction?.let { "${(it * 100f).toInt()}%" },
     ).joinToString(" • ").ifBlank { fallback }
 }
@@ -1165,17 +1169,17 @@ private fun cloudLibraryTypeLabel(type: CloudLibraryItemType): String =
         CloudLibraryItemType.File -> stringResource(Res.string.cloud_library_type_files)
     }
 
-private fun formatCloudBytes(bytes: Long): String {
-    if (bytes <= 0L) return "0 ${localizedByteUnit("B")}"
+private fun formatCloudBytes(messages: Messages, bytes: Long): String {
+    if (bytes <= 0L) return "0 ${localizedByteUnit(messages, "B")}"
     val kib = 1024.0
     val mib = kib * 1024.0
     val gib = mib * 1024.0
     val value = bytes.toDouble()
     return when {
-        value >= gib -> "${((value / gib) * 10.0).toInt() / 10.0} ${localizedByteUnit("GB")}"
-        value >= mib -> "${((value / mib) * 10.0).toInt() / 10.0} ${localizedByteUnit("MB")}"
-        value >= kib -> "${((value / kib) * 10.0).toInt() / 10.0} ${localizedByteUnit("KB")}"
-        else -> "$bytes ${localizedByteUnit("B")}"
+        value >= gib -> "${((value / gib) * 10.0).toInt() / 10.0} ${localizedByteUnit(messages, "GB")}"
+        value >= mib -> "${((value / mib) * 10.0).toInt() / 10.0} ${localizedByteUnit(messages, "MB")}"
+        value >= kib -> "${((value / kib) * 10.0).toInt() / 10.0} ${localizedByteUnit(messages, "KB")}"
+        else -> "$bytes ${localizedByteUnit(messages, "B")}"
     }
 }
 
@@ -1258,6 +1262,7 @@ private enum class LibraryViewMode {
 }
 
 private fun LazyListScope.librarySections(
+    watchingState: WatchingStateWorkflow,
     displaySections: List<LibraryDisplaySection>,
     watchedKeys: Set<String>,
     fullyWatchedSeriesKeys: Set<String>,
@@ -1298,7 +1303,7 @@ private fun LazyListScope.librarySections(
             ) {
                 HomePosterCard(
                     item = posterItem,
-                    isWatched = WatchingState.isPosterWatched(
+                    isWatched = watchingState.isPosterWatched(
                         watchedKeys = watchedKeys,
                         item = posterItem,
                         fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,

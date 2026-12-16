@@ -1,28 +1,22 @@
 package com.nuvio.app.features.settings
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Checkbox
-import com.nuvio.app.core.ui.DialogButton
-import com.nuvio.app.core.ui.DialogButtons
-import com.nuvio.app.core.ui.DialogButtonStyle
-import com.nuvio.app.core.ui.DialogOption
-import com.nuvio.app.core.ui.DialogSurface
-import com.nuvio.app.core.ui.NuvioLoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -31,21 +25,24 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.nuvio.app.core.ui.DialogButton
+import com.nuvio.app.core.ui.DialogButtonStyle
+import com.nuvio.app.core.ui.DialogButtons
+import com.nuvio.app.core.ui.DialogOption
+import com.nuvio.app.core.ui.DialogSurface
+import com.nuvio.app.core.ui.NuvioLoadingIndicator
 import com.nuvio.app.features.debrid.DEBRID_PREPARE_INSTANT_PLAYBACK_DEFAULT_LIMIT
 import com.nuvio.app.features.debrid.DebridDeviceAuthorization
 import com.nuvio.app.features.debrid.DebridDeviceAuthorizationTokenResult
@@ -53,12 +50,12 @@ import com.nuvio.app.features.debrid.DebridProvider
 import com.nuvio.app.features.debrid.DebridProviderAuthMethod
 import com.nuvio.app.features.debrid.DebridProviders
 import com.nuvio.app.features.debrid.DebridSettings
-import com.nuvio.app.features.debrid.DebridSettingsRepository
-import com.nuvio.app.features.debrid.DebridSettingsStorage
-import com.nuvio.app.features.debrid.DebridStreamFormatterDefaults
+import com.nuvio.app.features.debrid.DebridSettingsRepositoryWorkflow
+import com.nuvio.app.features.debrid.DebridSettingsStore
 import com.nuvio.app.features.debrid.DebridStreamAudioChannel
 import com.nuvio.app.features.debrid.DebridStreamAudioTag
 import com.nuvio.app.features.debrid.DebridStreamEncode
+import com.nuvio.app.features.debrid.DebridStreamFormatterDefaults
 import com.nuvio.app.features.debrid.DebridStreamLanguage
 import com.nuvio.app.features.debrid.DebridStreamPreferences
 import com.nuvio.app.features.debrid.DebridStreamQuality
@@ -70,25 +67,26 @@ import com.nuvio.app.features.debrid.DebridStreamVisualTag
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.TimeSource
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.action_cancel
 import nuvio.composeapp.generated.resources.action_clear
-import nuvio.composeapp.generated.resources.action_delete
-import nuvio.composeapp.generated.resources.action_retry
 import nuvio.composeapp.generated.resources.action_reset
+import nuvio.composeapp.generated.resources.action_retry
 import nuvio.composeapp.generated.resources.action_save
 import nuvio.composeapp.generated.resources.action_saving
 import nuvio.composeapp.generated.resources.settings_debrid_add_key_first
 import nuvio.composeapp.generated.resources.settings_debrid_cloud_library
 import nuvio.composeapp.generated.resources.settings_debrid_cloud_library_description
-import nuvio.composeapp.generated.resources.settings_debrid_connected
 import nuvio.composeapp.generated.resources.settings_debrid_connect_provider
-import nuvio.composeapp.generated.resources.settings_debrid_disconnect_provider
+import nuvio.composeapp.generated.resources.settings_debrid_connected
+import nuvio.composeapp.generated.resources.settings_debrid_description_template
+import nuvio.composeapp.generated.resources.settings_debrid_description_template_description
 import nuvio.composeapp.generated.resources.settings_debrid_device_auth_code_copied
 import nuvio.composeapp.generated.resources.settings_debrid_device_auth_connected
 import nuvio.composeapp.generated.resources.settings_debrid_device_auth_expired
@@ -102,108 +100,106 @@ import nuvio.composeapp.generated.resources.settings_debrid_dialog_placeholder
 import nuvio.composeapp.generated.resources.settings_debrid_dialog_subtitle
 import nuvio.composeapp.generated.resources.settings_debrid_dialog_title
 import nuvio.composeapp.generated.resources.settings_debrid_disconnect
+import nuvio.composeapp.generated.resources.settings_debrid_disconnect_provider
 import nuvio.composeapp.generated.resources.settings_debrid_enable
 import nuvio.composeapp.generated.resources.settings_debrid_enable_description
 import nuvio.composeapp.generated.resources.settings_debrid_experimental_notice
-import nuvio.composeapp.generated.resources.settings_debrid_description_template
-import nuvio.composeapp.generated.resources.settings_debrid_description_template_description
 import nuvio.composeapp.generated.resources.settings_debrid_formatter_reset_subtitle
 import nuvio.composeapp.generated.resources.settings_debrid_formatter_reset_title
+import nuvio.composeapp.generated.resources.settings_debrid_key_invalid
+import nuvio.composeapp.generated.resources.settings_debrid_learn_more
+import nuvio.composeapp.generated.resources.settings_debrid_max_results
+import nuvio.composeapp.generated.resources.settings_debrid_max_results_desc
+import nuvio.composeapp.generated.resources.settings_debrid_name_template
+import nuvio.composeapp.generated.resources.settings_debrid_name_template_description
+import nuvio.composeapp.generated.resources.settings_debrid_not_set
+import nuvio.composeapp.generated.resources.settings_debrid_per_quality_limit
+import nuvio.composeapp.generated.resources.settings_debrid_per_quality_limit_desc
+import nuvio.composeapp.generated.resources.settings_debrid_per_resolution_limit
+import nuvio.composeapp.generated.resources.settings_debrid_per_resolution_limit_desc
 import nuvio.composeapp.generated.resources.settings_debrid_prepare_count_many
 import nuvio.composeapp.generated.resources.settings_debrid_prepare_count_one
 import nuvio.composeapp.generated.resources.settings_debrid_prepare_instant_playback
 import nuvio.composeapp.generated.resources.settings_debrid_prepare_instant_playback_description
 import nuvio.composeapp.generated.resources.settings_debrid_prepare_stream_count
 import nuvio.composeapp.generated.resources.settings_debrid_prepare_stream_count_warning
-import nuvio.composeapp.generated.resources.settings_debrid_key_invalid
-import nuvio.composeapp.generated.resources.settings_debrid_name_template
-import nuvio.composeapp.generated.resources.settings_debrid_name_template_description
-import nuvio.composeapp.generated.resources.settings_debrid_not_set
 import nuvio.composeapp.generated.resources.settings_debrid_provider_description
 import nuvio.composeapp.generated.resources.settings_debrid_provider_device_description
+import nuvio.composeapp.generated.resources.settings_debrid_release_groups_hint
 import nuvio.composeapp.generated.resources.settings_debrid_resolve_with
 import nuvio.composeapp.generated.resources.settings_debrid_resolve_with_description
-import nuvio.composeapp.generated.resources.settings_debrid_section_instant_playback
-import nuvio.composeapp.generated.resources.settings_debrid_section_formatting
-import nuvio.composeapp.generated.resources.settings_debrid_section_providers
-import nuvio.composeapp.generated.resources.settings_debrid_section_result_management
-import nuvio.composeapp.generated.resources.settings_debrid_section_title
-import nuvio.composeapp.generated.resources.settings_debrid_max_results
-import nuvio.composeapp.generated.resources.settings_debrid_max_results_desc
-import nuvio.composeapp.generated.resources.settings_debrid_sort_results
-import nuvio.composeapp.generated.resources.settings_debrid_sort_results_desc
-import nuvio.composeapp.generated.resources.settings_debrid_per_resolution_limit
-import nuvio.composeapp.generated.resources.settings_debrid_per_resolution_limit_desc
-import nuvio.composeapp.generated.resources.settings_debrid_per_quality_limit
-import nuvio.composeapp.generated.resources.settings_debrid_per_quality_limit_desc
-import nuvio.composeapp.generated.resources.settings_debrid_size_range
-import nuvio.composeapp.generated.resources.settings_debrid_size_range_desc
-import nuvio.composeapp.generated.resources.settings_debrid_learn_more
-import nuvio.composeapp.generated.resources.settings_debrid_template_default_format
-import nuvio.composeapp.generated.resources.settings_debrid_template_original_format
-import nuvio.composeapp.generated.resources.settings_debrid_release_groups_hint
-import nuvio.composeapp.generated.resources.settings_debrid_sort_best_quality
-import nuvio.composeapp.generated.resources.settings_debrid_sort_largest
-import nuvio.composeapp.generated.resources.settings_debrid_sort_original
-import nuvio.composeapp.generated.resources.settings_debrid_sort_smallest
-import nuvio.composeapp.generated.resources.settings_debrid_sort_best_audio
-import nuvio.composeapp.generated.resources.settings_debrid_sort_language
-import nuvio.composeapp.generated.resources.settings_debrid_selection_any
-import nuvio.composeapp.generated.resources.settings_debrid_selection_count
 import nuvio.composeapp.generated.resources.settings_debrid_results_all
 import nuvio.composeapp.generated.resources.settings_debrid_results_count
-import nuvio.composeapp.generated.resources.settings_debrid_size_up_to
-import nuvio.composeapp.generated.resources.settings_debrid_size_min
-import nuvio.composeapp.generated.resources.settings_debrid_size_range_value
-import nuvio.composeapp.generated.resources.settings_debrid_rule_preferred_resolutions
-import nuvio.composeapp.generated.resources.settings_debrid_rule_preferred_resolutions_desc
-import nuvio.composeapp.generated.resources.settings_debrid_rule_required_resolutions
-import nuvio.composeapp.generated.resources.settings_debrid_rule_required_resolutions_desc
-import nuvio.composeapp.generated.resources.settings_debrid_rule_excluded_resolutions
-import nuvio.composeapp.generated.resources.settings_debrid_rule_excluded_resolutions_desc
-import nuvio.composeapp.generated.resources.settings_debrid_rule_preferred_qualities
-import nuvio.composeapp.generated.resources.settings_debrid_rule_preferred_qualities_desc
-import nuvio.composeapp.generated.resources.settings_debrid_rule_required_qualities
-import nuvio.composeapp.generated.resources.settings_debrid_rule_required_qualities_desc
+import nuvio.composeapp.generated.resources.settings_debrid_rule_excluded_audio_tags
+import nuvio.composeapp.generated.resources.settings_debrid_rule_excluded_audio_tags_desc
+import nuvio.composeapp.generated.resources.settings_debrid_rule_excluded_channels
+import nuvio.composeapp.generated.resources.settings_debrid_rule_excluded_channels_desc
+import nuvio.composeapp.generated.resources.settings_debrid_rule_excluded_encodes
+import nuvio.composeapp.generated.resources.settings_debrid_rule_excluded_encodes_desc
+import nuvio.composeapp.generated.resources.settings_debrid_rule_excluded_languages
+import nuvio.composeapp.generated.resources.settings_debrid_rule_excluded_languages_desc
 import nuvio.composeapp.generated.resources.settings_debrid_rule_excluded_qualities
 import nuvio.composeapp.generated.resources.settings_debrid_rule_excluded_qualities_desc
-import nuvio.composeapp.generated.resources.settings_debrid_rule_preferred_visual_tags
-import nuvio.composeapp.generated.resources.settings_debrid_rule_preferred_visual_tags_desc
-import nuvio.composeapp.generated.resources.settings_debrid_rule_required_visual_tags
-import nuvio.composeapp.generated.resources.settings_debrid_rule_required_visual_tags_desc
+import nuvio.composeapp.generated.resources.settings_debrid_rule_excluded_release_groups
+import nuvio.composeapp.generated.resources.settings_debrid_rule_excluded_release_groups_desc
+import nuvio.composeapp.generated.resources.settings_debrid_rule_excluded_resolutions
+import nuvio.composeapp.generated.resources.settings_debrid_rule_excluded_resolutions_desc
 import nuvio.composeapp.generated.resources.settings_debrid_rule_excluded_visual_tags
 import nuvio.composeapp.generated.resources.settings_debrid_rule_excluded_visual_tags_desc
 import nuvio.composeapp.generated.resources.settings_debrid_rule_preferred_audio_tags
 import nuvio.composeapp.generated.resources.settings_debrid_rule_preferred_audio_tags_desc
-import nuvio.composeapp.generated.resources.settings_debrid_rule_required_audio_tags
-import nuvio.composeapp.generated.resources.settings_debrid_rule_required_audio_tags_desc
-import nuvio.composeapp.generated.resources.settings_debrid_rule_excluded_audio_tags
-import nuvio.composeapp.generated.resources.settings_debrid_rule_excluded_audio_tags_desc
 import nuvio.composeapp.generated.resources.settings_debrid_rule_preferred_channels
 import nuvio.composeapp.generated.resources.settings_debrid_rule_preferred_channels_desc
-import nuvio.composeapp.generated.resources.settings_debrid_rule_required_channels
-import nuvio.composeapp.generated.resources.settings_debrid_rule_required_channels_desc
-import nuvio.composeapp.generated.resources.settings_debrid_rule_excluded_channels
-import nuvio.composeapp.generated.resources.settings_debrid_rule_excluded_channels_desc
 import nuvio.composeapp.generated.resources.settings_debrid_rule_preferred_encodes
 import nuvio.composeapp.generated.resources.settings_debrid_rule_preferred_encodes_desc
-import nuvio.composeapp.generated.resources.settings_debrid_rule_required_encodes
-import nuvio.composeapp.generated.resources.settings_debrid_rule_required_encodes_desc
-import nuvio.composeapp.generated.resources.settings_debrid_rule_excluded_encodes
-import nuvio.composeapp.generated.resources.settings_debrid_rule_excluded_encodes_desc
 import nuvio.composeapp.generated.resources.settings_debrid_rule_preferred_languages
 import nuvio.composeapp.generated.resources.settings_debrid_rule_preferred_languages_desc
+import nuvio.composeapp.generated.resources.settings_debrid_rule_preferred_qualities
+import nuvio.composeapp.generated.resources.settings_debrid_rule_preferred_qualities_desc
+import nuvio.composeapp.generated.resources.settings_debrid_rule_preferred_resolutions
+import nuvio.composeapp.generated.resources.settings_debrid_rule_preferred_resolutions_desc
+import nuvio.composeapp.generated.resources.settings_debrid_rule_preferred_visual_tags
+import nuvio.composeapp.generated.resources.settings_debrid_rule_preferred_visual_tags_desc
+import nuvio.composeapp.generated.resources.settings_debrid_rule_required_audio_tags
+import nuvio.composeapp.generated.resources.settings_debrid_rule_required_audio_tags_desc
+import nuvio.composeapp.generated.resources.settings_debrid_rule_required_channels
+import nuvio.composeapp.generated.resources.settings_debrid_rule_required_channels_desc
+import nuvio.composeapp.generated.resources.settings_debrid_rule_required_encodes
+import nuvio.composeapp.generated.resources.settings_debrid_rule_required_encodes_desc
 import nuvio.composeapp.generated.resources.settings_debrid_rule_required_languages
 import nuvio.composeapp.generated.resources.settings_debrid_rule_required_languages_desc
-import nuvio.composeapp.generated.resources.settings_debrid_rule_excluded_languages
-import nuvio.composeapp.generated.resources.settings_debrid_rule_excluded_languages_desc
+import nuvio.composeapp.generated.resources.settings_debrid_rule_required_qualities
+import nuvio.composeapp.generated.resources.settings_debrid_rule_required_qualities_desc
 import nuvio.composeapp.generated.resources.settings_debrid_rule_required_release_groups
 import nuvio.composeapp.generated.resources.settings_debrid_rule_required_release_groups_desc
-import nuvio.composeapp.generated.resources.settings_debrid_rule_excluded_release_groups
-import nuvio.composeapp.generated.resources.settings_debrid_rule_excluded_release_groups_desc
+import nuvio.composeapp.generated.resources.settings_debrid_rule_required_resolutions
+import nuvio.composeapp.generated.resources.settings_debrid_rule_required_resolutions_desc
+import nuvio.composeapp.generated.resources.settings_debrid_rule_required_visual_tags
+import nuvio.composeapp.generated.resources.settings_debrid_rule_required_visual_tags_desc
+import nuvio.composeapp.generated.resources.settings_debrid_section_formatting
+import nuvio.composeapp.generated.resources.settings_debrid_section_instant_playback
+import nuvio.composeapp.generated.resources.settings_debrid_section_providers
+import nuvio.composeapp.generated.resources.settings_debrid_section_result_management
+import nuvio.composeapp.generated.resources.settings_debrid_section_title
+import nuvio.composeapp.generated.resources.settings_debrid_selection_any
+import nuvio.composeapp.generated.resources.settings_debrid_selection_count
+import nuvio.composeapp.generated.resources.settings_debrid_size_min
+import nuvio.composeapp.generated.resources.settings_debrid_size_range
+import nuvio.composeapp.generated.resources.settings_debrid_size_range_desc
+import nuvio.composeapp.generated.resources.settings_debrid_size_range_value
+import nuvio.composeapp.generated.resources.settings_debrid_size_up_to
+import nuvio.composeapp.generated.resources.settings_debrid_sort_best_audio
+import nuvio.composeapp.generated.resources.settings_debrid_sort_best_quality
+import nuvio.composeapp.generated.resources.settings_debrid_sort_language
+import nuvio.composeapp.generated.resources.settings_debrid_sort_largest
+import nuvio.composeapp.generated.resources.settings_debrid_sort_original
+import nuvio.composeapp.generated.resources.settings_debrid_sort_results
+import nuvio.composeapp.generated.resources.settings_debrid_sort_results_desc
+import nuvio.composeapp.generated.resources.settings_debrid_sort_smallest
+import nuvio.composeapp.generated.resources.settings_debrid_template_default_format
+import nuvio.composeapp.generated.resources.settings_debrid_template_original_format
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
-import kotlinx.coroutines.runBlocking
 
 private const val CLOUD_SERVICES_FAQ_URL = "https://nuvio.tv/faq#common-cloud-library-and-connected-accounts"
 
@@ -213,6 +209,7 @@ private const val CLOUD_SERVICES_FAQ_URL = "https://nuvio.tv/faq#common-cloud-li
 private val DEVICE_AUTH_MAX_POLL_DURATION = 15.minutes
 
 internal fun LazyListScope.debridSettingsContent(
+    debridSettingsRepository: DebridSettingsRepositoryWorkflow,
     isTablet: Boolean,
     settings: DebridSettings,
 ) {
@@ -236,7 +233,7 @@ internal fun LazyListScope.debridSettingsContent(
                     checked = settings.canUseCloudLibrary,
                     enabled = settings.hasCloudLibraryProvider,
                     isTablet = isTablet,
-                    onCheckedChange = DebridSettingsRepository::setCloudLibraryEnabled,
+                    onCheckedChange = debridSettingsRepository::setCloudLibraryEnabled,
                 )
                 SettingsGroupDivider(isTablet = isTablet)
                 SettingsSwitchRow(
@@ -245,7 +242,7 @@ internal fun LazyListScope.debridSettingsContent(
                     checked = settings.canResolvePlayableLinks,
                     enabled = settings.hasResolverProvider,
                     isTablet = isTablet,
-                    onCheckedChange = DebridSettingsRepository::setLinkResolvingEnabled,
+                    onCheckedChange = debridSettingsRepository::setLinkResolvingEnabled,
                 )
                 if (settings.canResolvePlayableLinks && resolverProviders.size > 1 && activeResolverProvider != null) {
                     SettingsGroupDivider(isTablet = isTablet)
@@ -274,7 +271,7 @@ internal fun LazyListScope.debridSettingsContent(
                 selectedValue = activeResolverProvider,
                 options = resolverProviders,
                 label = { provider -> provider.displayName },
-                onSelected = { provider -> DebridSettingsRepository.setPreferredResolverProviderId(provider.id) },
+                onSelected = { provider -> debridSettingsRepository.setPreferredResolverProviderId(provider.id) },
                 onDismiss = { showResolverProviderDialog = false },
             )
         }
@@ -328,8 +325,8 @@ internal fun LazyListScope.debridSettingsContent(
                 DebridDeviceAuthDialog(
                     provider = provider,
                     currentValue = settings.apiKeyFor(provider.id),
-                    onConnected = { token -> DebridSettingsRepository.setProviderApiKey(provider.id, token) },
-                    onDisconnect = { DebridSettingsRepository.setProviderApiKey(provider.id, "") },
+                    onConnected = { token -> debridSettingsRepository.setProviderApiKey(provider.id, token) },
+                    onDisconnect = { debridSettingsRepository.setProviderApiKey(provider.id, "") },
                     onDismiss = { activeDeviceAuthProviderId = null },
                 )
             }
@@ -343,7 +340,7 @@ internal fun LazyListScope.debridSettingsContent(
                     subtitle = stringResource(Res.string.settings_debrid_dialog_subtitle, provider.displayName),
                     placeholder = stringResource(Res.string.settings_debrid_dialog_placeholder, provider.displayName),
                     currentValue = settings.apiKeyFor(provider.id),
-                    onSave = { apiKey -> DebridSettingsRepository.setProviderApiKey(provider.id, apiKey) },
+                    onSave = { apiKey -> debridSettingsRepository.setProviderApiKey(provider.id, apiKey) },
                     onDismiss = { activeApiKeyProviderId = null },
                 )
             }
@@ -371,7 +368,7 @@ internal fun LazyListScope.debridSettingsContent(
                     enabled = settings.canResolvePlayableLinks,
                     isTablet = isTablet,
                     onCheckedChange = { enabled ->
-                        DebridSettingsRepository.setInstantPlaybackPreparationLimit(
+                        debridSettingsRepository.setInstantPlaybackPreparationLimit(
                             if (enabled) DEBRID_PREPARE_INSTANT_PLAYBACK_DEFAULT_LIMIT else 0,
                         )
                     },
@@ -392,7 +389,7 @@ internal fun LazyListScope.debridSettingsContent(
             DebridPrepareCountDialog(
                 selectedLimit = prepareLimit,
                 onLimitSelected = { limit ->
-                    DebridSettingsRepository.setInstantPlaybackPreparationLimit(limit)
+                    debridSettingsRepository.setInstantPlaybackPreparationLimit(limit)
                     showPrepareCountDialog = false
                 },
                 onDismiss = { showPrepareCountDialog = false },
@@ -472,7 +469,7 @@ internal fun LazyListScope.debridSettingsContent(
             DebridStreamPreferenceDialog(
                 picker = picker,
                 preferences = preferences,
-                onPreferencesChanged = DebridSettingsRepository::setStreamPreferences,
+                onPreferencesChanged = debridSettingsRepository::setStreamPreferences,
                 onDismiss = { activeStreamPicker = null },
             )
         }
@@ -516,7 +513,7 @@ internal fun LazyListScope.debridSettingsContent(
                     description = stringResource(Res.string.settings_debrid_formatter_reset_subtitle),
                     value = stringResource(Res.string.action_reset),
                     enabled = settings.canResolvePlayableLinks,
-                    onClick = DebridSettingsRepository::resetStreamTemplates,
+                    onClick = debridSettingsRepository::resetStreamTemplates,
                 )
             }
         }
@@ -527,7 +524,7 @@ internal fun LazyListScope.debridSettingsContent(
                 description = stringResource(Res.string.settings_debrid_name_template_description),
                 currentValue = settings.streamNameTemplate,
                 defaultValue = DebridStreamFormatterDefaults.NAME_TEMPLATE,
-                onSave = DebridSettingsRepository::setStreamNameTemplate,
+                onSave = debridSettingsRepository::setStreamNameTemplate,
                 onDismiss = { activeTemplateField = null },
             )
             DebridTemplateField.DESCRIPTION -> DebridTemplateDialog(
@@ -535,7 +532,7 @@ internal fun LazyListScope.debridSettingsContent(
                 description = stringResource(Res.string.settings_debrid_description_template_description),
                 currentValue = settings.streamDescriptionTemplate,
                 defaultValue = DebridStreamFormatterDefaults.DESCRIPTION_TEMPLATE,
-                onSave = DebridSettingsRepository::setStreamDescriptionTemplate,
+                onSave = debridSettingsRepository::setStreamDescriptionTemplate,
                 onDismiss = { activeTemplateField = null },
             )
             null -> Unit
@@ -1331,7 +1328,7 @@ private fun DebridDeviceAuthDialog(
         isPolling = false
         statusMessage = null
         if (restartNonce == 0) {
-            loadPendingDeviceAuthorization(provider.id)?.let { pendingSession ->
+            loadPendingDeviceAuthorization(graph.stores.debridSettingsStore, provider.id)?.let { pendingSession ->
                 session = pendingSession
                 isStarting = false
                 statusMessage = waitingMessage
@@ -1344,7 +1341,7 @@ private fun DebridDeviceAuthDialog(
             if (error is CancellationException) throw error
         }
         session = startResult.getOrNull()
-        session?.let(::savePendingDeviceAuthorization)
+        session?.let({ savePendingDeviceAuthorization(graph.stores.debridSettingsStore, it) })
         isStarting = false
         statusMessage = if (session == null) {
             startResult.exceptionOrNull()?.message?.takeIf { it.contains("PREMIUMIZE_CLIENT_ID") }
@@ -1388,7 +1385,7 @@ private fun DebridDeviceAuthDialog(
             isPolling = false
             when (result) {
                 is DebridDeviceAuthorizationTokenResult.Authorized -> {
-                    clearPendingDeviceAuthorization(provider.id)
+                    clearPendingDeviceAuthorization(graph.stores.debridSettingsStore, provider.id)
                     onConnected(result.accessToken)
                     onDismiss()
                     return@LaunchedEffect
@@ -1399,19 +1396,19 @@ private fun DebridDeviceAuthDialog(
                 }
 
                 DebridDeviceAuthorizationTokenResult.Expired -> {
-                    clearPendingDeviceAuthorization(provider.id)
+                    clearPendingDeviceAuthorization(graph.stores.debridSettingsStore, provider.id)
                     statusMessage = expiredMessage
                     return@LaunchedEffect
                 }
 
                 is DebridDeviceAuthorizationTokenResult.Failed -> {
-                    clearPendingDeviceAuthorization(provider.id)
+                    clearPendingDeviceAuthorization(graph.stores.debridSettingsStore, provider.id)
                     statusMessage = result.message.toDeviceAuthStatusMessage(failedMessage)
                     return@LaunchedEffect
                 }
 
                 DebridDeviceAuthorizationTokenResult.Unsupported -> {
-                    clearPendingDeviceAuthorization(provider.id)
+                    clearPendingDeviceAuthorization(graph.stores.debridSettingsStore, provider.id)
                     statusMessage = failedMessage
                     return@LaunchedEffect
                 }
@@ -1508,7 +1505,7 @@ private fun DebridDeviceAuthDialog(
                 DialogButton(
                     text = stringResource(Res.string.settings_debrid_disconnect),
                     onClick = {
-                        clearPendingDeviceAuthorization(provider.id)
+                        clearPendingDeviceAuthorization(graph.stores.debridSettingsStore, provider.id)
                         onDisconnect()
                         onDismiss()
                     },
@@ -1519,7 +1516,7 @@ private fun DebridDeviceAuthDialog(
                 DialogButton(
                     text = stringResource(Res.string.action_retry),
                     onClick = {
-                        clearPendingDeviceAuthorization(provider.id)
+                        clearPendingDeviceAuthorization(graph.stores.debridSettingsStore, provider.id)
                         restartNonce += 1
                     },
                 )
@@ -1544,8 +1541,8 @@ private val debridDeviceAuthorizationJson = Json {
     encodeDefaults = true
 }
 
-private fun loadPendingDeviceAuthorization(providerId: String): DebridDeviceAuthorization? =
-    DebridSettingsStorage.loadPendingDeviceAuthorization(providerId)
+private fun loadPendingDeviceAuthorization(debridSettingsStore: DebridSettingsStore, providerId: String): DebridDeviceAuthorization? =
+    debridSettingsStore.loadPendingDeviceAuthorization(providerId)
         .orEmpty()
         .trim()
         .takeIf { it.isNotBlank() }
@@ -1556,15 +1553,15 @@ private fun loadPendingDeviceAuthorization(providerId: String): DebridDeviceAuth
         }
         ?.takeIf { it.providerId == providerId }
 
-private fun savePendingDeviceAuthorization(session: DebridDeviceAuthorization) {
-    DebridSettingsStorage.savePendingDeviceAuthorization(
+private fun savePendingDeviceAuthorization(debridSettingsStore: DebridSettingsStore, session: DebridDeviceAuthorization) {
+    debridSettingsStore.savePendingDeviceAuthorization(
         providerId = session.providerId,
         payload = debridDeviceAuthorizationJson.encodeToString(session),
     )
 }
 
-private fun clearPendingDeviceAuthorization(providerId: String) {
-    DebridSettingsStorage.clearPendingDeviceAuthorization(providerId)
+private fun clearPendingDeviceAuthorization(debridSettingsStore: DebridSettingsStore, providerId: String) {
+    debridSettingsStore.clearPendingDeviceAuthorization(providerId)
 }
 
 private fun String?.toDeviceAuthStatusMessage(fallback: String): String {

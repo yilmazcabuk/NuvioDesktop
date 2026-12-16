@@ -1,13 +1,12 @@
 package com.nuvio.app.features.streams
 
-import com.nuvio.app.text.MessageKey
-import com.nuvio.app.text.messageText
-
 import com.nuvio.app.features.addons.AddonManifest
 import com.nuvio.app.features.addons.ManagedAddon
 import com.nuvio.app.features.plugins.PluginRepositoryItem
 import com.nuvio.app.features.plugins.PluginRuntimeResult
 import com.nuvio.app.features.plugins.PluginScraper
+import com.nuvio.app.text.MessageKey
+import com.nuvio.app.text.Messages
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 
@@ -38,6 +37,7 @@ sealed interface StreamLoadCompletion {
 }
 
 fun List<PluginScraper>.toPluginProviderGroups(
+    messages: Messages,
     repositories: List<PluginRepositoryItem>,
     groupByRepository: Boolean,
 ): List<PluginProviderGroup> {
@@ -56,7 +56,7 @@ fun List<PluginScraper>.toPluginProviderGroups(
         .map { (repositoryUrl, scrapers) ->
             PluginProviderGroup(
                 addonId = "plugin-repo:${repositoryUrl.lowercase()}",
-                addonName = repoNameByUrl[repositoryUrl].orEmpty().ifBlank { repositoryUrl.fallbackRepositoryLabel() },
+                addonName = repoNameByUrl[repositoryUrl].orEmpty().ifBlank { repositoryUrl.fallbackRepositoryLabel(messages) },
                 scrapers = scrapers.sortedBy { it.name.lowercase() },
             )
         }
@@ -147,13 +147,13 @@ fun List<StreamItem>.sortedForGroupedDisplay(): List<StreamItem> =
         ),
     )
 
-private fun String.fallbackRepositoryLabel(): String {
+private fun String.fallbackRepositoryLabel(messages: Messages): String {
     val withoutQuery = substringBefore("?")
     val withoutManifest = withoutQuery.removeSuffix("/manifest.json")
     val host = withoutManifest.substringAfter("://", withoutManifest).substringBefore('/')
     return host.ifBlank {
         withoutManifest.substringAfterLast('/').ifBlank {
-            runBlocking { messageText(MessageKey.streams_plugin_repository_fallback) }
+            runBlocking { messages.resolve(MessageKey.streams_plugin_repository_fallback) }
         }
     }
 }

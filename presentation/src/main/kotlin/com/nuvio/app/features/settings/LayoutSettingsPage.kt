@@ -1,18 +1,11 @@
 package com.nuvio.app.features.settings
 
-import com.nuvio.app.text.resource
-
-import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.nuvio.app.core.ui.SolarIcons
-import com.nuvio.app.core.ui.labelRes
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -20,43 +13,50 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.core.ui.NuvioBottomSheetActionRow
 import com.nuvio.app.core.ui.NuvioBottomSheetDivider
 import com.nuvio.app.core.ui.NuvioModalBottomSheet
+import com.nuvio.app.core.ui.SolarIcons
 import com.nuvio.app.core.ui.dismissNuvioBottomSheet
+import com.nuvio.app.core.ui.labelRes
+import com.nuvio.app.text.resource
 import kotlinx.coroutines.launch
-import nuvio.composeapp.generated.resources.cd_selected
-import nuvio.composeapp.generated.resources.compose_settings_page_hover_preview
-import nuvio.composeapp.generated.resources.settings_appearance_desktop_navigation
-import nuvio.composeapp.generated.resources.settings_appearance_desktop_navigation_sheet_title
-import nuvio.composeapp.generated.resources.settings_appearance_desktop_navigation_top_bar
-import nuvio.composeapp.generated.resources.settings_appearance_hover_preview_description
-import nuvio.composeapp.generated.resources.settings_appearance_sidebar_style
-import nuvio.composeapp.generated.resources.settings_appearance_sidebar_style_sheet_title
-import nuvio.composeapp.generated.resources.settings_appearance_top_bar_style
-import nuvio.composeapp.generated.resources.settings_appearance_top_bar_style_sheet_title
 import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.cd_selected
 import nuvio.composeapp.generated.resources.compose_settings_page_continue_watching
 import nuvio.composeapp.generated.resources.compose_settings_page_homescreen
+import nuvio.composeapp.generated.resources.compose_settings_page_hover_preview
 import nuvio.composeapp.generated.resources.compose_settings_page_meta_screen
 import nuvio.composeapp.generated.resources.compose_settings_page_poster_customization
 import nuvio.composeapp.generated.resources.compose_settings_page_streams
 import nuvio.composeapp.generated.resources.compose_settings_root_streams_description
 import nuvio.composeapp.generated.resources.settings_appearance_continue_watching_description
+import nuvio.composeapp.generated.resources.settings_appearance_desktop_navigation
+import nuvio.composeapp.generated.resources.settings_appearance_desktop_navigation_sheet_title
+import nuvio.composeapp.generated.resources.settings_appearance_desktop_navigation_top_bar
+import nuvio.composeapp.generated.resources.settings_appearance_hover_preview_description
 import nuvio.composeapp.generated.resources.settings_appearance_nav_bar_style
 import nuvio.composeapp.generated.resources.settings_appearance_poster_customization_description
 import nuvio.composeapp.generated.resources.settings_appearance_section_detail_page
 import nuvio.composeapp.generated.resources.settings_appearance_section_home
 import nuvio.composeapp.generated.resources.settings_appearance_section_streams
+import nuvio.composeapp.generated.resources.settings_appearance_sidebar_style
+import nuvio.composeapp.generated.resources.settings_appearance_sidebar_style_sheet_title
+import nuvio.composeapp.generated.resources.settings_appearance_top_bar_style
+import nuvio.composeapp.generated.resources.settings_appearance_top_bar_style_sheet_title
 import nuvio.composeapp.generated.resources.settings_content_discovery_homescreen_description
 import nuvio.composeapp.generated.resources.settings_content_discovery_meta_screen_description
 import org.jetbrains.compose.resources.stringResource
 
 internal fun LazyListScope.layoutSettingsContent(
+    themeSettingsRepository: ThemeSettingsRepositoryWorkflow,
     isTablet: Boolean,
     onHomescreenClick: () -> Unit,
     onMetaScreenClick: () -> Unit,
@@ -135,10 +135,10 @@ internal fun LazyListScope.layoutSettingsContent(
         var showNavBarStyleSheet by remember { mutableStateOf(false) }
         var showDesktopNavigationSheet by remember { mutableStateOf(false) }
         val desktopNavigationLayout by remember {
-            ThemeSettingsRepository.ensureLoaded()
-            ThemeSettingsRepository.desktopNavigationLayout
+            themeSettingsRepository.ensureLoaded()
+            themeSettingsRepository.desktopNavigationLayout
         }.collectAsStateWithLifecycle()
-        val selectedNavBarStyle by ThemeSettingsRepository.navBarStyle.collectAsStateWithLifecycle()
+        val selectedNavBarStyle by themeSettingsRepository.navBarStyle.collectAsStateWithLifecycle()
         SettingsSection(
             title = stringResource(Res.string.settings_appearance_nav_bar_style),
             isTablet = isTablet,
@@ -178,7 +178,7 @@ internal fun LazyListScope.layoutSettingsContent(
             DesktopNavigationLayoutBottomSheet(
                 selectedLayout = desktopNavigationLayout,
                 onLayoutSelected = {
-                    ThemeSettingsRepository.setDesktopNavigationLayout(it)
+                    themeSettingsRepository.setDesktopNavigationLayout(it)
                     showDesktopNavigationSheet = false
                 },
                 onDismiss = { showDesktopNavigationSheet = false },
@@ -190,7 +190,7 @@ internal fun LazyListScope.layoutSettingsContent(
                 isTablet = isTablet,
                 desktopNavigationLayout = desktopNavigationLayout,
                 onStyleSelected = {
-                    ThemeSettingsRepository.setNavBarStyle(it)
+                    themeSettingsRepository.setNavBarStyle(it)
                     showNavBarStyleSheet = false
                 },
                 onDismiss = { showNavBarStyleSheet = false },

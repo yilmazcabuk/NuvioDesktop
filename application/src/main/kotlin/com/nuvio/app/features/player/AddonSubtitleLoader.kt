@@ -1,16 +1,15 @@
 package com.nuvio.app.features.player
 
-import com.nuvio.app.text.MessageKey
-import com.nuvio.app.text.messageText
-
-import com.nuvio.app.features.addons.AddonRepository
+import com.nuvio.app.features.addons.AddonHttp
+import com.nuvio.app.features.addons.AddonRepositoryWorkflow
 import com.nuvio.app.features.addons.AddonResource
 import com.nuvio.app.features.addons.buildAddonResourceUrl
 import com.nuvio.app.features.addons.enabledAddons
 import com.nuvio.app.features.addons.encodeAddonPathSegment
-import com.nuvio.app.features.addons.fetchAddonResponseText
 import com.nuvio.app.features.servers.ServerItemRef
 import com.nuvio.app.features.streams.StreamBehaviorHints
+import com.nuvio.app.text.MessageKey
+import com.nuvio.app.text.Messages
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -88,13 +87,15 @@ fun buildSubtitleRequestUrl(
 )
 
 fun addonSubtitleRequests(
+    addonRepository: AddonRepositoryWorkflow,
+    messages: Messages,
     type: String,
     videoId: String,
     extras: SubtitleRequestExtras? = null,
 ): List<SubtitleAddonRequest> {
     if (ServerItemRef.isServerId(videoId)) return emptyList()
     val requestType = canonicalSubtitleType(type)
-    return AddonRepository.uiState.value.addons.enabledAddons().mapNotNull { addon ->
+    return addonRepository.uiState.value.addons.enabledAddons().mapNotNull { addon ->
         val manifest = addon.manifest ?: return@mapNotNull null
         if (manifest.resources.none { resource ->
                 (resource.name.equals("subtitles", true) || resource.name.equals("subtitle", true)) &&
@@ -103,12 +104,14 @@ fun addonSubtitleRequests(
         SubtitleAddonRequest(
             url = buildSubtitleRequestUrl(manifest.transportUrl, requestType, videoId, extras),
             addonId = manifest.id,
-            addonName = addon.displayTitle,
+            addonName = addon.displayTitle(messages),
         )
     }
 }
 
 suspend fun loadAddonSubtitles(
+    addonHttp: AddonHttp,
+    messages: Messages,
     requests: List<SubtitleAddonRequest>,
     onLoaded: (SubtitleAddonRequest, List<AddonSubtitle>) -> Unit = { _, _ -> },
 ): List<AddonSubtitle> = supervisorScope {
@@ -116,7 +119,7 @@ suspend fun loadAddonSubtitles(
         async {
             val subtitles = try {
                 withTimeoutOrNull(10_000L) {
-                    parseAddonSubtitles(fetchAddonResponseText(request.url), request)
+                    parseAddonSubtitles(messages, addonHttp.fetchAddonResponseText(request.url), request)
                 }.orEmpty()
             } catch (error: Exception) {
                 if (error is CancellationException) throw error
@@ -129,7 +132,7 @@ suspend fun loadAddonSubtitles(
     }.awaitAll().flatten()
 }
 
-private suspend fun parseAddonSubtitles(response: String, request: SubtitleAddonRequest): List<AddonSubtitle> {
+private suspend fun parseAddonSubtitles(messages: Messages, response: String, request: SubtitleAddonRequest): List<AddonSubtitle> {
     val subtitles = Json.parseToJsonElement(response).jsonObject["subtitles"]?.jsonArray.orEmpty()
     return subtitles.mapIndexedNotNull { index, element ->
         val obj = element as? JsonObject ?: return@mapIndexedNotNull null
@@ -141,9 +144,9 @@ private suspend fun parseAddonSubtitles(response: String, request: SubtitleAddon
             id = addonProvidedId ?: "${request.addonId}_$index",
             url = url,
             language = normalizeLanguageCode(language) ?: language,
-            display = messageText(
+            display = messages.resolve(
                 MessageKey.player_addon_subtitle_display_format,
-                getLanguageLabelForCode(language),
+                getLanguageLabelForCode(messages, language),
                 request.addonName,
             ),
             addonName = request.addonName,

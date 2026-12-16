@@ -1,16 +1,18 @@
 package com.nuvio.app.features.cloud
 
 import com.nuvio.app.features.debrid.DebridProviders
-import com.nuvio.app.features.debrid.PremiumizeApiClient
+import com.nuvio.app.features.debrid.PremiumizeApiClientWorkflow
 import com.nuvio.app.features.debrid.PremiumizeCloudFileDto
 import kotlinx.coroutines.CancellationException
 
-class PremiumizeCloudLibraryProviderApi : CloudLibraryProviderApi {
+class PremiumizeCloudLibraryProviderApi(
+    private val premiumizeApiClientRef: Lazy<PremiumizeApiClientWorkflow>,
+) : CloudLibraryProviderApi {
     override val provider = DebridProviders.Premiumize
 
     override suspend fun listItems(apiKey: String): Result<List<CloudLibraryItem>> =
         runCatching {
-            val response = PremiumizeApiClient.listAllItems(apiKey)
+            val response = premiumizeApiClientRef.value.listAllItems(apiKey)
             if (!response.isSuccessful || response.body?.status.equals("error", ignoreCase = true)) {
                 throw IllegalStateException(response.body?.message ?: response.body?.code ?: response.rawBody.takeIf { it.isNotBlank() })
             }
@@ -37,7 +39,7 @@ class PremiumizeCloudLibraryProviderApi : CloudLibraryProviderApi {
 
         val fileId = file.id?.takeIf { it.isNotBlank() } ?: return CloudLibraryPlaybackResult.Failed()
         return try {
-            val response = PremiumizeApiClient.itemDetails(apiKey = apiKey, itemId = fileId)
+            val response = premiumizeApiClientRef.value.itemDetails(apiKey = apiKey, itemId = fileId)
             if (!response.isSuccessful || response.body?.status.equals("error", ignoreCase = true)) {
                 return CloudLibraryPlaybackResult.Failed(response.body?.message ?: response.body?.code)
             }

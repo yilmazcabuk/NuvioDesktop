@@ -2,15 +2,14 @@ package com.nuvio.app.features.watched
 
 import co.touchlab.kermit.Logger
 import com.nuvio.app.core.media.isEpisodicType
-import com.nuvio.app.features.details.MetaDetailsRepository
-import com.nuvio.app.features.simkl.toSimklShowIdSiblings
-import com.nuvio.app.features.tracking.TrackingProviderId
-import com.nuvio.app.features.tracking.TrackingSettingsRepository
+import com.nuvio.app.features.details.MetaDetailsRepositoryWorkflow
+import com.nuvio.app.features.simkl.SimklAnimeWatchedFallbackWorkflow
+import com.nuvio.app.features.tracking.TrackingProviders
+import com.nuvio.app.features.tracking.TrackingSettingsRepositoryWorkflow
 import com.nuvio.app.features.tracking.effectiveWatchProgressSource
 import com.nuvio.app.features.tracking.providerId
 import com.nuvio.app.features.watchprogress.CurrentDateProvider
 import com.nuvio.app.features.watchprogress.WatchProgressEntry
-import com.nuvio.app.features.watchprogress.WatchProgressRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -26,6 +25,11 @@ private const val AMBIGUOUS_MARKER = "__ambiguous__"
 private val log = Logger.withTag("WatchedBadgeBulk")
 
 suspend fun resolveWatchedBadgesBulk(
+    metaDetailsRepository: MetaDetailsRepositoryWorkflow,
+    simklAnimeWatchedFallback: SimklAnimeWatchedFallbackWorkflow,
+    trackingProviders: TrackingProviders,
+    trackingSettingsRepository: TrackingSettingsRepositoryWorkflow,
+    watchedRepository: WatchedRepositoryWorkflow,
     watchedItems: List<WatchedItem>,
     progressEntries: List<WatchProgressEntry>,
     todayIsoDate: String = CurrentDateProvider.todayIsoDate(),
@@ -45,13 +49,13 @@ suspend fun resolveWatchedBadgesBulk(
                 add(entry.parentMetaId)
             }
         }
-        WatchedRepository.baseFullyWatchedSeriesKeys().mapNotNullTo(this, ::extractContentIdFromWatchedKey)
+        watchedRepository.baseFullyWatchedSeriesKeys().mapNotNullTo(this, ::extractContentIdFromWatchedKey)
     }
     if (touchedSeriesIds.isEmpty()) return@withContext true
 
     // Use the full watchedKeys from UI state which includes extra keys from
     // provider alternate IDs (e.g. Simkl anime alternate MAL/Kitsu keys).
-    val watchedKeys = WatchedRepository.uiState.value.watchedKeys
+    val watchedKeys = watchedRepository.uiState.value.watchedKeys
 
     log.i { "Bulk badge resolution starting: ${touchedSeriesIds.size} series candidates" }
 
@@ -61,14 +65,14 @@ suspend fun resolveWatchedBadgesBulk(
             async {
                 semaphore.withPermit {
                     val meta = try {
-                        MetaDetailsRepository.fetch(type = "series", id = contentId, cacheResult = false)
+                        metaDetailsRepository.fetch(type = "series", id = contentId, cacheResult = false)
                     } catch (e: CancellationException) {
                         throw e
                     } catch (_: Throwable) {
                         null
                     }
                     if (meta == null || !meta.type.isEpisodicType() || meta.videos.isEmpty()) return@withPermit null
-                    val isFullyWatched = WatchedRepository.calculateFullyWatchedSeriesState(
+                    val isFullyWatched = watchedRepository.calculateFullyWatchedSeriesState(
                         meta = meta,
                         todayIsoDate = todayIsoDate,
                         isEpisodeWatched = { episode ->
@@ -78,7 +82,7 @@ suspend fun resolveWatchedBadgesBulk(
                             } else {
                                 val episodeNumber = episode.episode
                                 if (episodeNumber != null) {
-                                    com.nuvio.app.features.simkl.SimklAnimeWatchedFallback.isWatched(episode.id, episodeNumber)
+                                    simklAnimeWatchedFallback.isWatched(episode.id, episodeNumber)
                                 } else {
                                     false
                                 }
@@ -95,24 +99,24 @@ suspend fun resolveWatchedBadgesBulk(
     }.awaitAll()
     val resolvedStates = resolutions.filterNotNull().toMap(linkedMapOf())
 
-    WatchedRepository.updateFullyWatchedSeriesStates(resolvedStates)
+    watchedRepository.updateFullyWatchedSeriesStates(resolvedStates)
     log.i { "Bulk badge resolution complete: resolved ${resolutions.count { it != null }}/${touchedSeriesIds.size}" }
 
-    expandFullyWatchedWithSiblings()
+    expandFullyWatchedWithSiblings(trackingProviders, trackingSettingsRepository, watchedRepository)
     resolutions.count { it != null } == touchedSeriesIds.size
 }
 
-fun expandFullyWatchedWithSiblings() {
-    val siblingMap = getActiveProviderSiblingMap()
+fun expandFullyWatchedWithSiblings(trackingProviders: TrackingProviders, trackingSettingsRepository: TrackingSettingsRepositoryWorkflow, watchedRepository: WatchedRepositoryWorkflow) {
+    val siblingMap = getActiveProviderSiblingMap(trackingProviders, trackingSettingsRepository)
     if (siblingMap.isEmpty()) {
-        WatchedRepository.setExpandedFullyWatchedSeriesKeys(emptySet())
+        watchedRepository.setExpandedFullyWatchedSeriesKeys(emptySet())
         return
     }
 
     // Use base keys (without previous sibling expansion) to avoid feedback loops
-    val baseKeys = WatchedRepository.baseFullyWatchedSeriesKeys()
+    val baseKeys = watchedRepository.baseFullyWatchedSeriesKeys()
     if (baseKeys.isEmpty()) {
-        WatchedRepository.setExpandedFullyWatchedSeriesKeys(emptySet())
+        watchedRepository.setExpandedFullyWatchedSeriesKeys(emptySet())
         return
     }
 
@@ -130,22 +134,22 @@ fun expandFullyWatchedWithSiblings() {
         }
     }
 
-    if (siblingKeys != WatchedRepository.currentExpandedSiblingKeys()) {
+    if (siblingKeys != watchedRepository.currentExpandedSiblingKeys()) {
         log.i { "Sibling expansion: ${baseKeys.size} base keys -> +${siblingKeys.size} sibling keys" }
-        WatchedRepository.setExpandedFullyWatchedSeriesKeys(siblingKeys)
+        watchedRepository.setExpandedFullyWatchedSeriesKeys(siblingKeys)
     }
 }
 
-private fun getActiveProviderSiblingMap(): Map<String, Set<String>> {
-    val source = TrackingSettingsRepository.uiState.value.watchProgressSource
+private fun getActiveProviderSiblingMap(trackingProviders: TrackingProviders, trackingSettingsRepository: TrackingSettingsRepositoryWorkflow): Map<String, Set<String>> {
+    val source = trackingSettingsRepository.uiState.value.watchProgressSource
     val effectiveSource = effectiveWatchProgressSource(
         requestedSource = source,
         isProviderAuthenticated = { providerId ->
-            com.nuvio.app.features.tracking.TrackingProviderRegistry.isAuthenticated(providerId)
+            trackingProviders.isAuthenticated(providerId)
         },
     )
     return effectiveSource.providerId?.let {
-        com.nuvio.app.features.tracking.TrackingProviderRegistry.progressProvider(it)?.showIdSiblings()
+        trackingProviders.progressProvider(it)?.showIdSiblings()
     }.orEmpty()
 }
 

@@ -1,14 +1,18 @@
 package com.nuvio.app.features.simkl
 
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
+import com.nuvio.app.TestRemoteServices
+import com.nuvio.app.WindowsAdapters
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 
 class SimklPlaybackReconciliationTest {
+    private val testApp by lazy { WindowsAdapters(::TestRemoteServices) }
+
     @Test
     fun `newer watched episode discards stale playback`() {
         val snapshot = episodeSnapshot(
@@ -16,7 +20,7 @@ class SimklPlaybackReconciliationTest {
             pausedAt = "2024-04-30T22:13:00Z",
         )
 
-        assertTrue(snapshot.reconcileWatchedPlayback().playback.isEmpty())
+        assertTrue(snapshot.reconcileWatchedPlayback(testApp.graph.trackingSettingsRepository).playback.isEmpty())
     }
 
     @Test
@@ -26,7 +30,7 @@ class SimklPlaybackReconciliationTest {
             pausedAt = "2024-04-30T22:13:00Z",
         )
 
-        assertTrue(snapshot.reconcileWatchedPlayback().playback.isEmpty())
+        assertTrue(snapshot.reconcileWatchedPlayback(testApp.graph.trackingSettingsRepository).playback.isEmpty())
     }
 
     @Test
@@ -36,7 +40,7 @@ class SimklPlaybackReconciliationTest {
             pausedAt = "2024-04-30T22:14:00Z",
         )
 
-        assertEquals(snapshot.playback, snapshot.reconcileWatchedPlayback().playback)
+        assertEquals(snapshot.playback, snapshot.reconcileWatchedPlayback(testApp.graph.trackingSettingsRepository).playback)
     }
 
     @Test
@@ -60,7 +64,7 @@ class SimklPlaybackReconciliationTest {
             ),
         )
 
-        assertEquals(snapshot.playback, snapshot.reconcileWatchedPlayback().playback)
+        assertEquals(snapshot.playback, snapshot.reconcileWatchedPlayback(testApp.graph.trackingSettingsRepository).playback)
     }
 
     @Test
@@ -84,8 +88,8 @@ class SimklPlaybackReconciliationTest {
             ),
         )
 
-        assertEquals("tvdb:305288", snapshot.playback.single().toWatchProgressEntry()?.parentMetaId)
-        assertTrue(snapshot.reconcileWatchedPlayback().playback.isEmpty())
+        assertEquals("tvdb:305288", snapshot.playback.single().toWatchProgressEntry(testApp.graph.trackingSettingsRepository)?.parentMetaId)
+        assertTrue(snapshot.reconcileWatchedPlayback(testApp.graph.trackingSettingsRepository).playback.isEmpty())
     }
 
     @Test
@@ -128,7 +132,7 @@ class SimklPlaybackReconciliationTest {
             ),
         )
 
-        assertTrue(snapshot.reconcileWatchedPlayback().playback.isEmpty())
+        assertTrue(snapshot.reconcileWatchedPlayback(testApp.graph.trackingSettingsRepository).playback.isEmpty())
     }
 
     @Test
@@ -154,7 +158,7 @@ class SimklPlaybackReconciliationTest {
             ),
         )
 
-        assertTrue(snapshot.reconcileWatchedPlayback().playback.isEmpty())
+        assertTrue(snapshot.reconcileWatchedPlayback(testApp.graph.trackingSettingsRepository).playback.isEmpty())
     }
 
     @Test
@@ -180,7 +184,7 @@ class SimklPlaybackReconciliationTest {
             ),
         )
 
-        assertEquals(snapshot.playback, snapshot.reconcileWatchedPlayback().playback)
+        assertEquals(snapshot.playback, snapshot.reconcileWatchedPlayback(testApp.graph.trackingSettingsRepository).playback)
     }
 
     @Test
@@ -205,7 +209,7 @@ class SimklPlaybackReconciliationTest {
             ),
         )
 
-        assertTrue(snapshot.reconcileWatchedPlayback().playback.isEmpty())
+        assertTrue(snapshot.reconcileWatchedPlayback(testApp.graph.trackingSettingsRepository).playback.isEmpty())
     }
 
     @Test
@@ -230,7 +234,7 @@ class SimklPlaybackReconciliationTest {
             ),
         )
 
-        assertEquals(snapshot.playback, snapshot.reconcileWatchedPlayback().playback)
+        assertEquals(snapshot.playback, snapshot.reconcileWatchedPlayback(testApp.graph.trackingSettingsRepository).playback)
     }
 
     @Test
@@ -253,11 +257,11 @@ class SimklPlaybackReconciliationTest {
             ),
         )
 
-        assertTrue(snapshot.reconcileWatchedPlayback().playback.isEmpty())
-        assertTrue(snapshot.isHiddenFromContinueWatching("tt4574334"))
+        assertTrue(snapshot.reconcileWatchedPlayback(testApp.graph.trackingSettingsRepository).playback.isEmpty())
+        assertTrue(snapshot.isHiddenFromContinueWatching(testApp.graph.trackingSettingsRepository, "tt4574334"))
         assertEquals(
             setOf("tt4574334"),
-            snapshot.hiddenFromContinueWatchingContentIds(),
+            snapshot.hiddenFromContinueWatchingContentIds(testApp.graph.trackingSettingsRepository),
         )
     }
 
@@ -281,11 +285,11 @@ class SimklPlaybackReconciliationTest {
             ),
         )
 
-        assertTrue(snapshot.reconcileWatchedPlayback().playback.isEmpty())
-        assertTrue(snapshot.isHiddenFromContinueWatching("tt4574334"))
+        assertTrue(snapshot.reconcileWatchedPlayback(testApp.graph.trackingSettingsRepository).playback.isEmpty())
+        assertTrue(snapshot.isHiddenFromContinueWatching(testApp.graph.trackingSettingsRepository, "tt4574334"))
         assertEquals(
             setOf("tt4574334"),
-            snapshot.hiddenFromContinueWatchingContentIds(),
+            snapshot.hiddenFromContinueWatchingContentIds(testApp.graph.trackingSettingsRepository),
         )
     }
 
@@ -309,11 +313,11 @@ class SimklPlaybackReconciliationTest {
             ),
         )
 
-        assertEquals(snapshot.playback, snapshot.reconcileWatchedPlayback().playback)
-        assertFalse(snapshot.isHiddenFromContinueWatching("tt4574334"))
+        assertEquals(snapshot.playback, snapshot.reconcileWatchedPlayback(testApp.graph.trackingSettingsRepository).playback)
+        assertFalse(snapshot.isHiddenFromContinueWatching(testApp.graph.trackingSettingsRepository, "tt4574334"))
         assertEquals(
             setOf("tt1111111"),
-            snapshot.hiddenFromContinueWatchingContentIds(),
+            snapshot.hiddenFromContinueWatchingContentIds(testApp.graph.trackingSettingsRepository),
         )
     }
 
@@ -321,7 +325,7 @@ class SimklPlaybackReconciliationTest {
     fun `snapshot without a conflict is returned unchanged`() {
         val snapshot = SimklSyncSnapshot(playback = listOf(episodePlayback()))
 
-        assertSame(snapshot, snapshot.reconcileWatchedPlayback())
+        assertSame(snapshot, snapshot.reconcileWatchedPlayback(testApp.graph.trackingSettingsRepository))
     }
 
     private fun episodeSnapshot(watchedAt: String, pausedAt: String): SimklSyncSnapshot {

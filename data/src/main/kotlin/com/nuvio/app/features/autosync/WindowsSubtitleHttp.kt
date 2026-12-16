@@ -2,9 +2,11 @@ package com.nuvio.app.features.autosync
 
 import com.nuvio.app.features.addons.RawHttpResponse
 
-object WindowsSubtitleHttp : SubtitleHttp {
-    private const val READ_BUFFER_BYTES = 32 * 1024
-    private const val TRUNCATION_SUFFIX = "\n...[truncated]"
+class WindowsSubtitleHttp(
+    private val autoSyncTransport: AutoSyncTransport,
+) : SubtitleHttp {
+    private val READ_BUFFER_BYTES = 32 * 1024
+    private val TRUNCATION_SUFFIX = "\n...[truncated]"
 
     override suspend fun get(
         url: String,
@@ -16,7 +18,7 @@ object WindowsSubtitleHttp : SubtitleHttp {
         // compression instead of forwarding caller-provided Accept-Encoding.
         val requestHeaders = headers.filterKeys { !it.equals("Accept-Encoding", ignoreCase = true) }
 
-        return autoSyncHttpGet(
+        return autoSyncTransport.autoSyncHttpGet(
             url = url,
             headers = requestHeaders,
             kind = AutoSyncHttpClientKind.SUBTITLE,

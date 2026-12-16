@@ -8,8 +8,12 @@ import com.nuvio.app.features.shuffle.ShuffleSurface
 import com.nuvio.app.features.shuffle.shuffleEpisodeProgress
 import com.nuvio.app.features.shuffle.watchedShuffleEpisodes
 import com.nuvio.app.features.watched.WatchedRepositoryWorkflow
+import com.nuvio.app.features.watching.application.WatchingStateWorkflow
+import com.nuvio.app.text.Messages
 
 class ResumePromptRepositoryWorkflow(
+    private val messages: Messages,
+    private val watchingStateRef: Lazy<WatchingStateWorkflow>,
     episodeShuffleRepositoryRef: Lazy<EpisodeShuffleRepositoryWorkflow>,
     metaDetailsRepositoryRef: Lazy<MetaDetailsRepositoryWorkflow>,
     profileRepositoryRef: Lazy<ProfileRepositoryWorkflow>,
@@ -22,7 +26,6 @@ class ResumePromptRepositoryWorkflow(
     private val profileRepository by profileRepositoryRef
     private val watchProgressRepository by watchProgressRepositoryRef
     private val watchedRepository by watchedRepositoryRef
-
 
     fun markPlayerEntered(videoId: String) {
         resumePromptStorage.saveWasInPlayer(true)
@@ -48,7 +51,7 @@ class ResumePromptRepositoryWorkflow(
         val entry = watchProgressRepository.progressForVideo(videoId) ?: return null
 
         if (entry.isResumable) {
-            return entry.toContinueWatchingItem()
+            return entry.toContinueWatchingItem(messages)
         }
 
         if (!entry.isEpisode) return null
@@ -64,7 +67,7 @@ class ResumePromptRepositoryWorkflow(
             watchedRepository.ensureLoaded()
             episodeShuffleRepository.shuffle.select(
                 profileRepository.activeProfileId, meta.id, meta.videos, settings.includeWatched,
-                watchedShuffleEpisodes(meta.id, meta.type, meta.videos, watchedRepository.uiState.value.watchedKeys),
+                watchedShuffleEpisodes(watchingStateRef.value, meta.id, meta.type, meta.videos, watchedRepository.uiState.value.watchedKeys),
                 shuffleEpisodeProgress(meta.id, watchProgressRepository.uiState.value.entries),
                 ShuffleSurface.PLAYBACK, current = entry.seasonNumber!! to entry.episodeNumber!!,
             )
@@ -75,11 +78,9 @@ class ResumePromptRepositoryWorkflow(
         )
         if (nextEpisode == null) return null
 
-        return entry.toUpNextContinueWatchingItem(nextEpisode).let { item ->
+        return entry.toUpNextContinueWatchingItem(messages, nextEpisode).let { item ->
             if (settings.enabled) item.copy(shufflePlayback = true, isReleaseAlert = false, isNewSeasonRelease = false)
             else item
         }
     }
 }
-
-val ResumePromptRepository: ResumePromptRepositoryWorkflow get() = com.nuvio.app.workflows.resumePromptRepository

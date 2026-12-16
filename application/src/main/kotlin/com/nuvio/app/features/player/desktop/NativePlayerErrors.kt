@@ -1,12 +1,11 @@
 package com.nuvio.app.features.player.desktop
 
-import com.nuvio.app.text.MessageKey
-import com.nuvio.app.text.messageText
-
 import com.nuvio.app.features.player.httpStatusExplanationText
 import com.nuvio.app.features.player.mpvErrorMessage
 import com.nuvio.app.features.player.mpvHttpStatusCode
 import com.nuvio.app.features.player.mpvNonHttpExplanationText
+import com.nuvio.app.text.MessageKey
+import com.nuvio.app.text.Messages
 import kotlinx.coroutines.runBlocking
 
 fun mpvErrorText(code: Int): String = when (code) {
@@ -21,7 +20,7 @@ fun mpvErrorText(code: Int): String = when (code) {
     else -> "mpv error $code"
 }
 
-fun mpvEndFileErrorMessage(errorCode: Int, logLine: String?): String {
+fun mpvEndFileErrorMessage(messages: Messages, errorCode: Int, logLine: String?): String {
     val fileError = mpvErrorText(errorCode)
     return runCatching {
         runBlocking {
@@ -30,9 +29,9 @@ fun mpvEndFileErrorMessage(errorCode: Int, logLine: String?): String {
                 fileError = fileError,
                 logLine = logLine,
                 codecContext = null,
-                fallback = messageText(MessageKey.player_unable_to_play_stream),
-                httpExplanation = httpCode?.let { httpStatusExplanationText(it) }.orEmpty(),
-                statusExplanation = if (httpCode == null) mpvNonHttpExplanationText(fileError, logLine) else "",
+                fallback = messages.resolve(MessageKey.player_unable_to_play_stream),
+                httpExplanation = httpCode?.let { httpStatusExplanationText(messages, it) }.orEmpty(),
+                statusExplanation = if (httpCode == null) mpvNonHttpExplanationText(messages, fileError, logLine) else "",
             )
         }
     }.getOrElse { "Playback failed (mpv error $errorCode)." }

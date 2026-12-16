@@ -1,38 +1,38 @@
 package com.nuvio.app.features.player
 
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.core.format.formatLocalTime
-import com.nuvio.app.features.party.PartyChat
 import com.nuvio.app.features.party.PartyChatStatus
 import com.nuvio.app.features.party.PartyMember
-import com.nuvio.app.features.party.PartyRepository
-import com.nuvio.app.features.party.partyChatRows
 import com.nuvio.app.features.party.behindMs
 import com.nuvio.app.features.party.displayTitle
 import com.nuvio.app.features.party.formatPartyCode
+import com.nuvio.app.features.party.partyChatRows
 import com.nuvio.app.features.party.partyInviteLink
 import com.nuvio.app.features.party.presenceState
 import com.nuvio.app.features.party.rememberProfileAvatar
 import com.nuvio.app.features.party.statusRes
+import kotlin.io.encoding.Base64
+import kotlin.io.encoding.ExperimentalEncodingApi
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.action_cancel
 import nuvio.composeapp.generated.resources.action_close
 import nuvio.composeapp.generated.resources.action_remove
 import nuvio.composeapp.generated.resources.party_behind
 import nuvio.composeapp.generated.resources.party_behind_title
+import nuvio.composeapp.generated.resources.party_catch_up
 import nuvio.composeapp.generated.resources.party_chat_empty_message
 import nuvio.composeapp.generated.resources.party_chat_empty_title
 import nuvio.composeapp.generated.resources.party_chat_new_messages
 import nuvio.composeapp.generated.resources.party_chat_not_sent
 import nuvio.composeapp.generated.resources.party_chat_placeholder
 import nuvio.composeapp.generated.resources.party_chat_send
-import nuvio.composeapp.generated.resources.party_catch_up
 import nuvio.composeapp.generated.resources.party_code_label
 import nuvio.composeapp.generated.resources.party_copy_invite
 import nuvio.composeapp.generated.resources.party_end
@@ -70,8 +70,6 @@ import nuvio.composeapp.generated.resources.party_unavailable
 import nuvio.composeapp.generated.resources.party_watch_with_party
 import nuvio.composeapp.generated.resources.party_you
 import org.jetbrains.compose.resources.stringResource
-import kotlin.io.encoding.Base64
-import kotlin.io.encoding.ExperimentalEncodingApi
 
 @Composable
 internal fun PlayerScreenRuntime.rememberPartyControlsState(): PlayerControlPartyState {
@@ -84,7 +82,7 @@ internal fun PlayerScreenRuntime.rememberPartyControlsState(): PlayerControlPart
     val clipboard = LocalClipboardManager.current
     val party = partyState.party
     val invite = party?.let {
-        stringResource(Res.string.party_invite_message, formatPartyCode(it.code), partyInviteLink(it.code))
+        stringResource(Res.string.party_invite_message, formatPartyCode(it.code), partyInviteLink(services.serverConfigurationRepository, it.code))
     }
     val copiedLabel = stringResource(Res.string.party_invite_copied)
     SideEffect {
@@ -217,26 +215,26 @@ internal fun PlayerScreenRuntime.handlePartyControlsEvent(type: String, value: D
                 .decode(type.removePrefix(CHAT_SEND_EVENT))
                 .decodeToString()
         }.getOrNull()
-        if (text != null) PartyChat.send(text)
+        if (text != null) services.partyChat.send(text)
         return true
     }
     if (type.startsWith(CHAT_RETRY_EVENT)) {
-        PartyChat.retry(type.removePrefix(CHAT_RETRY_EVENT))
+        services.partyChat.retry(type.removePrefix(CHAT_RETRY_EVENT))
         return true
     }
     if (type.startsWith(REMOVE_MEMBER_EVENT)) {
         val memberId = type.removePrefix(REMOVE_MEMBER_EVENT)
-        val party = PartyRepository.state.value.party
+        val party = services.partyRepository.state.value.party
         if (party != null && party.isHost && memberId != party.memberId && party.members.any { it.id == memberId }) {
-            PartyRepository.removeMember(memberId)
+            services.partyRepository.removeMember(memberId)
         }
         return true
     }
     when (type) {
         "partyStart" -> startParty()
         "partyCopyInvite" -> copyPartyInvite()
-        "partyHostOnly" -> PartyRepository.setHostOnly(value >= 0.5)
-        "partySharing" -> PartyRepository.setSharing(value >= 0.5)
+        "partyHostOnly" -> services.partyRepository.setHostOnly(value >= 0.5)
+        "partySharing" -> services.partyRepository.setSharing(value >= 0.5)
         "partyWatch" -> watchWithParty()
         "partySwitch" -> switchPartyMedia()
         "partyCatchUp" -> catchUpWithParty()

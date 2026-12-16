@@ -4,9 +4,11 @@ import com.nuvio.app.core.network.SupabaseProvider
 import io.github.jan.supabase.postgrest.postgrest
 import kotlinx.serialization.Serializable
 
-object WindowsMemberAccessSource : MemberAccessSource {
+class WindowsMemberAccessSource(
+    private val supabaseProviderRef: Lazy<SupabaseProvider>,
+) : MemberAccessSource {
     override suspend fun getMemberAccess(): MemberAccess {
-        val remote = SupabaseProvider.client.postgrest
+        val remote = supabaseProviderRef.value.client.postgrest
             .rpc("get_my_member_access")
             .decodeList<MemberAccessResponse>()
             .firstOrNull()

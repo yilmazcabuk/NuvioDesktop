@@ -1,5 +1,12 @@
 package com.nuvio.app.features.collection
 
+import com.nuvio.app.TestRemoteServices
+import com.nuvio.app.WindowsAdapters
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -7,13 +14,10 @@ import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertFalse
-import kotlin.test.assertNotNull
-import kotlin.test.assertTrue
 
 class CollectionSourceSerializationTest {
+    private val testApp by lazy { WindowsAdapters(::TestRemoteServices) }
+
     private val json = Json {
         ignoreUnknownKeys = true
         encodeDefaults = true
@@ -94,7 +98,7 @@ class CollectionSourceSerializationTest {
             .single()
         assertEquals(filters, decodedSource.filters)
 
-        val query = TmdbCollectionSourceResolver.buildDiscoverQuery(
+        val query = testApp.graph.tmdbCollectionSourceResolver.buildDiscoverQuery(
             source = decodedSource,
             sourceType = TmdbCollectionSourceType.DISCOVER,
             mediaType = TmdbCollectionMediaType.MOVIE,

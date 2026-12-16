@@ -1,12 +1,12 @@
 package com.nuvio.app.features.addons
 
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.features.usenet.BuiltInUsenetOrder
-import com.nuvio.app.features.usenet.UsenetRepository
+import com.nuvio.app.features.usenet.UsenetRepositoryWorkflow
 import com.nuvio.app.features.usenet.UsenetSourceConfiguration
 import kotlin.math.abs
 
@@ -61,9 +61,9 @@ internal fun rememberAddonListRows(): List<AddonListRow> {
 internal fun isAddonListRowKey(key: String): Boolean =
     key == BUILT_IN_USENET_ROW_KEY || key.startsWith(ADDON_ROW_KEY_PREFIX)
 
-internal fun moveAddonListRow(fromKey: Any, toKey: Any): Boolean {
+internal fun moveAddonListRow(addonRepository: AddonRepositoryWorkflow, usenetRepository: UsenetRepositoryWorkflow, fromKey: Any, toKey: Any): Boolean {
     if (fromKey !is String || toKey !is String) return false
-    val keys = currentAddonListRows().map { it.reorderKey }
+    val keys = currentAddonListRows(addonRepository, usenetRepository).map { it.reorderKey }
     val fromIndex = keys.indexOf(fromKey)
     val toIndex = keys.indexOf(toKey)
     if (fromIndex < 0 || toIndex < 0 || fromIndex == toIndex) return false
@@ -71,34 +71,34 @@ internal fun moveAddonListRow(fromKey: Any, toKey: Any): Boolean {
     val direction = if (toIndex > fromIndex) 1 else -1
     var moved = false
     repeat(abs(toIndex - fromIndex)) {
-        if (!moveAddonListRowStep(url, direction)) return moved
+        if (!moveAddonListRowStep(addonRepository, usenetRepository, url, direction)) return moved
         moved = true
     }
     return moved
 }
 
-private fun currentUsenetSources(): UsenetSourceConfiguration? {
-    if (!UsenetRepository.isSupported) return null
-    val usenetState = UsenetRepository.uiState.value
+private fun currentUsenetSources(usenetRepository: UsenetRepositoryWorkflow): UsenetSourceConfiguration? {
+    if (!usenetRepository.isSupported) return null
+    val usenetState = usenetRepository.uiState.value
     return usenetState.sources.takeIf { usenetState.loaded && it.configured }
 }
 
-private fun currentAddonListRows(): List<AddonListRow> =
-    buildAddonListRows(AddonRepository.uiState.value.addons, currentUsenetSources())
+private fun currentAddonListRows(addonRepository: AddonRepositoryWorkflow, usenetRepository: UsenetRepositoryWorkflow): List<AddonListRow> =
+    buildAddonListRows(addonRepository.uiState.value.addons, currentUsenetSources(usenetRepository))
 
 /** Moves an addon, or built-in Usenet when [url] is null, in the list that shows both. */
-private fun moveAddonListRowStep(url: String?, direction: Int): Boolean {
-    val addonUrls = AddonRepository.uiState.value.addons.map { it.manifestUrl }
-    val usenetSources = currentUsenetSources()
+private fun moveAddonListRowStep(addonRepository: AddonRepositoryWorkflow, usenetRepository: UsenetRepositoryWorkflow, url: String?, direction: Int): Boolean {
+    val addonUrls = addonRepository.uiState.value.addons.map { it.manifestUrl }
+    val usenetSources = currentUsenetSources(usenetRepository)
     val usenetIndex = usenetSources?.let { BuiltInUsenetOrder.index(addonUrls, it.addonsAbove) }
     val from = url?.let(addonUrls::indexOf) ?: -1
     val moved = usenetIndex?.let { BuiltInUsenetOrder.move(addonUrls, it, url, direction) }
     return when {
-        usenetIndex == null -> from >= 0 && AddonRepository.moveAddon(from, from + direction)
+        usenetIndex == null -> from >= 0 && addonRepository.moveAddon(from, from + direction)
         moved == null -> false
         // Two addons swapped places: that is the synced addon order.
-        moved.addonUrls != addonUrls -> from >= 0 && AddonRepository.moveAddon(from, from + direction)
+        moved.addonUrls != addonUrls -> from >= 0 && addonRepository.moveAddon(from, from + direction)
         // Built-in Usenet and an addon swapped: only its place, kept on this device, changes.
-        else -> UsenetRepository.updateSources { it.copy(addonsAbove = moved.addonsAbove) }.isSuccess
+        else -> usenetRepository.updateSources { it.copy(addonsAbove = moved.addonsAbove) }.isSuccess
     }
 }

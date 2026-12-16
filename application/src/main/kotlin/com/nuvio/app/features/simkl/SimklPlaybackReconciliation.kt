@@ -1,33 +1,33 @@
 package com.nuvio.app.features.simkl
 
-import com.nuvio.app.features.tracking.TrackingSettingsRepository
+import com.nuvio.app.features.tracking.TrackingSettingsRepositoryWorkflow
 import com.nuvio.app.features.tracking.parseTrackingExternalIds
 import com.nuvio.app.features.watched.WatchedItem
 import com.nuvio.app.features.watchprogress.WatchProgressEntry
 import kotlinx.atomicfu.atomic
 
-fun SimklSyncSnapshot.reconcileWatchedPlayback(): SimklSyncSnapshot {
+fun SimklSyncSnapshot.reconcileWatchedPlayback(trackingSettingsRepository: TrackingSettingsRepositoryWorkflow): SimklSyncSnapshot {
     if (playback.isEmpty()) return this
-    val watchedItems = toSimklWatchedProjection().items
+    val watchedItems = toSimklWatchedProjection(trackingSettingsRepository).items
     val retainedPlayback = playback.filterNot { session ->
-        session.toWatchProgressEntry(entries)?.let { progress ->
-            entries.any { entry -> entry.hidesPlayback(progress) } ||
+        session.toWatchProgressEntry(trackingSettingsRepository, entries)?.let { progress ->
+            entries.any { entry -> entry.hidesPlayback(trackingSettingsRepository, progress) } ||
                 watchedItems.any { watched -> watched.supersedes(progress) }
         } == true
     }
     return if (retainedPlayback.size == playback.size) this else copy(playback = retainedPlayback)
 }
 
-fun SimklSyncSnapshot.isHiddenFromContinueWatching(contentId: String): Boolean =
-    hiddenContentIndex().contains(contentId)
+fun SimklSyncSnapshot.isHiddenFromContinueWatching(trackingSettingsRepository: TrackingSettingsRepositoryWorkflow, contentId: String): Boolean =
+    hiddenContentIndex(trackingSettingsRepository).contains(contentId)
 
-fun SimklSyncSnapshot.hiddenFromContinueWatchingContentIds(): Set<String> =
-    hiddenContentIndex().canonicalContentIds
+fun SimklSyncSnapshot.hiddenFromContinueWatchingContentIds(trackingSettingsRepository: TrackingSettingsRepositoryWorkflow): Set<String> =
+    hiddenContentIndex(trackingSettingsRepository).canonicalContentIds
 
 private val hiddenContentIndexCache = atomic<SimklHiddenContentIndex?>(null)
 
-private fun SimklSyncSnapshot.hiddenContentIndex(): SimklHiddenContentIndex {
-    val animeIdPreference = TrackingSettingsRepository.uiState.value.simklAnimeIdPreference
+private fun SimklSyncSnapshot.hiddenContentIndex(trackingSettingsRepository: TrackingSettingsRepositoryWorkflow): SimklHiddenContentIndex {
+    val animeIdPreference = trackingSettingsRepository.uiState.value.simklAnimeIdPreference
     hiddenContentIndexCache.value?.let { cached ->
         if (cached.snapshot === this && cached.animeIdPreference == animeIdPreference) return cached
     }
@@ -36,7 +36,7 @@ private fun SimklSyncSnapshot.hiddenContentIndex(): SimklHiddenContentIndex {
     entries.forEach { entry ->
         if (!entry.status.hidesContinueWatching()) return@forEach
         val media = entry.media ?: return@forEach
-        media.canonicalContentId(animeIdPreference)?.let(canonicalContentIds::add)
+        media.canonicalContentId(trackingSettingsRepository, animeIdPreference)?.let(canonicalContentIds::add)
         val ids = media.toTrackingExternalIds()
         ids.simkl?.let { externalIdentityKeys.add("simkl:$it") }
         ids.imdb?.takeIf(String::isNotBlank)?.let { externalIdentityKeys.add("imdb:${it.caseInsensitiveIdentity()}") }
@@ -102,9 +102,10 @@ private fun WatchedItem.supersedes(progress: WatchProgressEntry): Boolean {
     return (sameProviderItem || sameContent) && markedAtEpochMs >= progress.lastUpdatedEpochMs
 }
 
-private fun SimklLibraryEntry.hidesPlayback(progress: WatchProgressEntry): Boolean {
+private fun SimklLibraryEntry.hidesPlayback(trackingSettingsRepository: TrackingSettingsRepositoryWorkflow, progress: WatchProgressEntry): Boolean {
     if (
         !matchesContent(
+            trackingSettingsRepository,
             contentId = progress.parentMetaId,
             trackingProviderItemId = progress.trackingProviderItemId,
         )
@@ -122,11 +123,12 @@ private fun SimklLibraryEntry.hidesPlayback(progress: WatchProgressEntry): Boole
 }
 
 private fun SimklLibraryEntry.matchesContent(
+    trackingSettingsRepository: TrackingSettingsRepositoryWorkflow,
     contentId: String,
     trackingProviderItemId: String?,
 ): Boolean {
     val providerItemId = media?.simklTrackingProviderItemId()
     val sameProviderItem = providerItemId != null &&
         providerItemId.equals(trackingProviderItemId, ignoreCase = true)
-    return sameProviderItem || matchesContentId(contentId)
+    return sameProviderItem || matchesContentId(trackingSettingsRepository, contentId)
 }

@@ -1,5 +1,7 @@
 package com.nuvio.app.features.home
 
+import com.nuvio.app.setWindowContent
+
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
@@ -56,7 +58,7 @@ class HomeBackdropTest {
 
     private fun showHome() {
         val items = listOf(hero("red", 0xC63B30), hero("blue", 0x226BC2))
-        compose.setContent {
+        compose.setWindowContent() {
             NuvioTheme {
                 backdrop = rememberHomeBackdrop(items, mode)
                 NuvioScreen(
@@ -111,7 +113,7 @@ class HomeBackdropTest {
     @Test
     fun lateImageKeepsThePreviousBackdropUntilItsColorAndBlurAreReady() {
         val items = listOf("red", "blue").map { MetaPreview(it, "movie", it, banner = it) }
-        compose.setContent {
+        compose.setWindowContent() {
             NuvioTheme {
                 backdrop = rememberHomeBackdrop(items, MetaScreenBackgroundMode.Cinematic)
                 Box(Modifier.size(900.dp, 700.dp).testTag("home")) {

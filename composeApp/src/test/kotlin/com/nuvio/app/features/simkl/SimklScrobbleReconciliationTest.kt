@@ -1,12 +1,16 @@
 package com.nuvio.app.features.simkl
 
-import kotlinx.serialization.json.JsonPrimitive
+import com.nuvio.app.TestRemoteServices
+import com.nuvio.app.WindowsAdapters
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.serialization.json.JsonPrimitive
 
 class SimklScrobbleReconciliationTest {
+    private val testApp by lazy { WindowsAdapters(::TestRemoteServices) }
+
     @Test
     fun `pause replaces local playback without advancing the sync watermark`() {
         val media = showMedia(simklId = 2090L, imdb = "tt1520211")
@@ -33,6 +37,7 @@ class SimklScrobbleReconciliationTest {
         )
 
         val updated = snapshot.applyScrobbleResult(
+            testApp.graph.trackingSettingsRepository,
             result = SimklScrobbleResult(
                 outcome = SimklScrobbleOutcome.PAUSE,
                 playbackId = 8L,
@@ -49,7 +54,7 @@ class SimklScrobbleReconciliationTest {
         assertEquals(8L, updated.playback.single().id)
         assertEquals(45.0, updated.playback.single().progress)
         assertEquals("2023-11-14T22:13:20Z", updated.playback.single().pausedAt)
-        assertTrue(updated.toSimklWatchedProjection().items.isEmpty())
+        assertTrue(updated.toSimklWatchedProjection(testApp.graph.trackingSettingsRepository).items.isEmpty())
     }
 
     @Test
@@ -84,6 +89,7 @@ class SimklScrobbleReconciliationTest {
         )
 
         val updated = snapshot.applyScrobbleResult(
+            testApp.graph.trackingSettingsRepository,
             result = SimklScrobbleResult(
                 outcome = SimklScrobbleOutcome.SCROBBLE,
                 playbackId = 9L,
@@ -98,7 +104,7 @@ class SimklScrobbleReconciliationTest {
         assertEquals("v1", updated.watermark)
         assertTrue(updated.playback.isEmpty())
         assertEquals(1, updated.entries.single().watchedEpisodesCount)
-        val watched = updated.toSimklWatchedProjection().items.single()
+        val watched = updated.toSimklWatchedProjection(testApp.graph.trackingSettingsRepository).items.single()
         assertEquals(1, watched.season)
         assertEquals(2, watched.episode)
         assertEquals(1_700_000_000_000L, watched.markedAtEpochMs)
@@ -116,6 +122,7 @@ class SimklScrobbleReconciliationTest {
         )
 
         val updated = snapshot.applyScrobbleResult(
+            testApp.graph.trackingSettingsRepository,
             result = SimklScrobbleResult(
                 outcome = SimklScrobbleOutcome.SCROBBLE,
                 playbackId = 12L,
@@ -139,7 +146,7 @@ class SimklScrobbleReconciliationTest {
             "2023-11-14T22:13:20Z",
             second.seasons.single().episodes.single().watchedAt,
         )
-        val watched = updated.toSimklWatchedProjection().items.single()
+        val watched = updated.toSimklWatchedProjection(testApp.graph.trackingSettingsRepository).items.single()
         assertEquals(2, watched.season)
         assertEquals(3, watched.episode)
     }
@@ -156,6 +163,7 @@ class SimklScrobbleReconciliationTest {
         )
 
         val updated = SimklSyncSnapshot().applyScrobbleResult(
+            testApp.graph.trackingSettingsRepository,
             result = SimklScrobbleResult(
                 outcome = SimklScrobbleOutcome.SCROBBLE,
                 playbackId = 15L,
@@ -170,7 +178,7 @@ class SimklScrobbleReconciliationTest {
 
         assertEquals(SimklListStatus.COMPLETED, updated.entries.single().status)
         assertEquals("2023-11-14T21:00:00Z", updated.entries.single().lastWatchedAt)
-        assertEquals("tt1375666", updated.toSimklWatchedProjection().items.single().id)
+        assertEquals("tt1375666", updated.toSimklWatchedProjection(testApp.graph.trackingSettingsRepository).items.single().id)
     }
 
     private fun showMedia(simklId: Long, imdb: String) = SimklMedia(

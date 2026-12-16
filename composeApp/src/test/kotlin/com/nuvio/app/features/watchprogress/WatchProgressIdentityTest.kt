@@ -1,16 +1,20 @@
 package com.nuvio.app.features.watchprogress
 
+import com.nuvio.app.TestRemoteServices
+import com.nuvio.app.WindowsAdapters
 import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.tracking.TrackingProgressSnapshot
 import com.nuvio.app.features.tracking.WatchProgressSource
-import com.nuvio.app.features.watching.sync.ProgressSyncRecord
 import com.nuvio.app.features.watching.sync.ProgressDeltaEvent
+import com.nuvio.app.features.watching.sync.ProgressSyncRecord
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
 class WatchProgressIdentityTest {
+    private val testApp by lazy { WindowsAdapters(::TestRemoteServices) }
+
     @Test
     fun `provider hidden content changes progress ui state without changing entries`() {
         val entry = entry(
@@ -304,7 +308,7 @@ class WatchProgressIdentityTest {
 
     @Test
     fun `snapshot keeps distinct keys that share a playback video id`() {
-        val merged = WatchProgressRepository.mergeWatchProgressEntriesPreservingUnsynced(
+        val merged = testApp.graph.watchProgressRepository.mergeWatchProgressEntriesPreservingUnsynced(
             serverEntries = listOf(
                 record(contentId = "show-a", progressKey = "opaque-a", lastWatched = 10L),
                 record(contentId = "show-b", progressKey = "opaque-b", lastWatched = 20L),
@@ -341,7 +345,7 @@ class WatchProgressIdentityTest {
 
     @Test
     fun `snapshot preserves unsynced local position when timestamps tie`() {
-        val merged = WatchProgressRepository.mergeWatchProgressEntriesPreservingUnsynced(
+        val merged = testApp.graph.watchProgressRepository.mergeWatchProgressEntriesPreservingUnsynced(
             serverEntries = listOf(
                 record(
                     contentId = "show",
@@ -377,7 +381,7 @@ class WatchProgressIdentityTest {
             position = 200L,
         )
 
-        val decision = WatchProgressRepository.decideWatchProgressDeltaEvent(
+        val decision = testApp.graph.watchProgressRepository.decideWatchProgressDeltaEvent(
             current = current,
             event = event,
             isLocalDirty = false,
@@ -389,7 +393,7 @@ class WatchProgressIdentityTest {
 
     @Test
     fun `delta delete preserves a local update made during the pull`() {
-        val decision = WatchProgressRepository.decideWatchProgressDeltaEvent(
+        val decision = testApp.graph.watchProgressRepository.decideWatchProgressDeltaEvent(
             current = entry(progressKey = "opaque", lastUpdatedEpochMs = 300L),
             event = ProgressDeltaEvent(
                 eventId = 1L,
@@ -404,7 +408,7 @@ class WatchProgressIdentityTest {
 
     @Test
     fun `delta delete removes a clean remote-loaded entry even without a push watermark`() {
-        val decision = WatchProgressRepository.decideWatchProgressDeltaEvent(
+        val decision = testApp.graph.watchProgressRepository.decideWatchProgressDeltaEvent(
             current = entry(progressKey = "opaque", lastUpdatedEpochMs = 100L),
             event = ProgressDeltaEvent(
                 eventId = 1L,
@@ -419,7 +423,7 @@ class WatchProgressIdentityTest {
 
     @Test
     fun `causally newer clean delta applies an authoritative rewind`() {
-        val decision = WatchProgressRepository.decideWatchProgressDeltaEvent(
+        val decision = testApp.graph.watchProgressRepository.decideWatchProgressDeltaEvent(
             current = entry(
                 progressKey = "opaque",
                 lastUpdatedEpochMs = 200L,
@@ -441,7 +445,7 @@ class WatchProgressIdentityTest {
 
     @Test
     fun `authoritative snapshot drops a clean cached row when watermark is zero`() {
-        val merged = WatchProgressRepository.mergeWatchProgressEntriesPreservingUnsynced(
+        val merged = testApp.graph.watchProgressRepository.mergeWatchProgressEntriesPreservingUnsynced(
             serverEntries = emptyList(),
             localEntries = listOf(entry(progressKey = "opaque")),
             dirtyProgressKeys = emptySet(),
@@ -452,7 +456,7 @@ class WatchProgressIdentityTest {
 
     @Test
     fun `snapshot migrates dirty legacy identity to sole opaque server key`() {
-        val merged = WatchProgressRepository.mergeWatchProgressEntriesPreservingUnsynced(
+        val merged = testApp.graph.watchProgressRepository.mergeWatchProgressEntriesPreservingUnsynced(
             serverEntries = listOf(
                 record(
                     contentId = "show",
@@ -475,7 +479,7 @@ class WatchProgressIdentityTest {
     }
 
     private fun mergeSnapshot(records: List<ProgressSyncRecord>): Map<String, WatchProgressEntry> =
-        WatchProgressRepository.mergeWatchProgressEntriesPreservingUnsynced(
+        testApp.graph.watchProgressRepository.mergeWatchProgressEntriesPreservingUnsynced(
             serverEntries = records,
             localEntries = emptyList(),
             dirtyProgressKeys = emptySet(),

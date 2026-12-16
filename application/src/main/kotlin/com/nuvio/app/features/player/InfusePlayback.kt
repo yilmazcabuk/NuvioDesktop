@@ -88,11 +88,6 @@ class InfusePlaybackCallbacks(
     }
 }
 
-val infusePlaybackCallbacks = InfusePlaybackCallbacks(
-    load = PlayerSettingsStorage::loadPendingExternalPlayback,
-    save = PlayerSettingsStorage::savePendingExternalPlayback,
-)
-
 fun buildInfusePlaybackUrl(request: ExternalPlayerPlaybackRequest, sessionId: String): String = buildString {
     append("infuse://x-callback-url/play?url=")
     append(request.sourceUrl.encodeURLParameter())

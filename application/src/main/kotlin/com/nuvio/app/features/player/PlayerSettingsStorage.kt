@@ -1,6 +1,5 @@
 package com.nuvio.app.features.player
 
-import com.nuvio.app.workflows
 import kotlinx.serialization.json.JsonObject
 
 interface PlayerSettingsStore {
@@ -165,5 +164,3 @@ interface PlayerSettingsStore {
     fun exportToSyncPayload(): JsonObject
     fun replaceFromSyncPayload(payload: JsonObject)
 }
-
-val PlayerSettingsStorage: PlayerSettingsStore get() = workflows.stores.playerSettingsStore

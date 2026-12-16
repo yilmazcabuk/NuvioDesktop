@@ -1,14 +1,18 @@
 package com.nuvio.app.features.simkl
 
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
+import com.nuvio.app.TestRemoteServices
+import com.nuvio.app.WindowsAdapters
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 
 class SimklHiddenContentIndexTest {
+    private val testApp by lazy { WindowsAdapters(::TestRemoteServices) }
+
     @Test
     fun `hidden index preserves scan matching for every status and external id alias`() {
         val media = SimklMedia(
@@ -46,15 +50,15 @@ class SimklHiddenContentIndexTest {
             val hidden = status == SimklListStatus.ON_HOLD || status == SimklListStatus.DROPPED
             for (contentId in matchingIds + unmatchedIds) {
                 val scanned = snapshot.entries.any { entry ->
-                    entry.status.hidesContinueWatching() && entry.matchesContentId(contentId)
+                    entry.status.hidesContinueWatching() && entry.matchesContentId(testApp.graph.trackingSettingsRepository, contentId)
                 }
-                assertEquals(scanned, snapshot.isHiddenFromContinueWatching(contentId), "$status: $contentId")
+                assertEquals(scanned, snapshot.isHiddenFromContinueWatching(testApp.graph.trackingSettingsRepository, contentId), "$status: $contentId")
             }
             matchingIds.forEach { contentId ->
-                assertEquals(hidden, snapshot.isHiddenFromContinueWatching(contentId), "$status: $contentId")
+                assertEquals(hidden, snapshot.isHiddenFromContinueWatching(testApp.graph.trackingSettingsRepository, contentId), "$status: $contentId")
             }
             unmatchedIds.forEach { contentId ->
-                assertFalse(snapshot.isHiddenFromContinueWatching(contentId), "$status: $contentId")
+                assertFalse(snapshot.isHiddenFromContinueWatching(testApp.graph.trackingSettingsRepository, contentId), "$status: $contentId")
             }
         }
     }
@@ -80,32 +84,32 @@ class SimklHiddenContentIndexTest {
 
         contentIds.forEach { contentId ->
             val scanned = snapshot.entries.any { entry ->
-                entry.status.hidesContinueWatching() && entry.matchesContentId(contentId)
+                entry.status.hidesContinueWatching() && entry.matchesContentId(testApp.graph.trackingSettingsRepository, contentId)
             }
-            assertEquals(scanned, snapshot.isHiddenFromContinueWatching(contentId), contentId)
+            assertEquals(scanned, snapshot.isHiddenFromContinueWatching(testApp.graph.trackingSettingsRepository, contentId), contentId)
         }
-        assertTrue(snapshot.isHiddenFromContinueWatching("TMDB:INVALID-ID"))
-        assertFalse(snapshot.isHiddenFromContinueWatching("imdb:tt7654321:custom"))
+        assertTrue(snapshot.isHiddenFromContinueWatching(testApp.graph.trackingSettingsRepository, "TMDB:INVALID-ID"))
+        assertFalse(snapshot.isHiddenFromContinueWatching(testApp.graph.trackingSettingsRepository, "imdb:tt7654321:custom"))
     }
 
     @Test
     fun `new snapshots replace hidden status and profile identities`() {
         val dropped = SimklSyncSnapshot(entries = listOf(hiddenEntry("tt1234567")))
-        assertTrue(dropped.isHiddenFromContinueWatching("tt1234567"))
-        val cachedIds = dropped.hiddenFromContinueWatchingContentIds()
-        assertSame(cachedIds, dropped.hiddenFromContinueWatchingContentIds())
+        assertTrue(dropped.isHiddenFromContinueWatching(testApp.graph.trackingSettingsRepository, "tt1234567"))
+        val cachedIds = dropped.hiddenFromContinueWatchingContentIds(testApp.graph.trackingSettingsRepository)
+        assertSame(cachedIds, dropped.hiddenFromContinueWatchingContentIds(testApp.graph.trackingSettingsRepository))
 
         val watching = dropped.copy(entries = dropped.entries.map { it.copy(status = SimklListStatus.WATCHING) })
-        assertFalse(watching.isHiddenFromContinueWatching("tt1234567"))
-        assertTrue(watching.hiddenFromContinueWatchingContentIds().isEmpty())
+        assertFalse(watching.isHiddenFromContinueWatching(testApp.graph.trackingSettingsRepository, "tt1234567"))
+        assertTrue(watching.hiddenFromContinueWatchingContentIds(testApp.graph.trackingSettingsRepository).isEmpty())
 
         val onHold = watching.copy(entries = watching.entries.map { it.copy(status = SimklListStatus.ON_HOLD) })
-        assertTrue(onHold.isHiddenFromContinueWatching("tt1234567"))
+        assertTrue(onHold.isHiddenFromContinueWatching(testApp.graph.trackingSettingsRepository, "tt1234567"))
 
         val otherProfile = SimklSyncSnapshot(entries = listOf(hiddenEntry("tt7654321")))
-        assertFalse(otherProfile.isHiddenFromContinueWatching("tt1234567"))
-        assertTrue(otherProfile.isHiddenFromContinueWatching("tt7654321"))
-        assertFalse(SimklSyncSnapshot().isHiddenFromContinueWatching("tt7654321"))
+        assertFalse(otherProfile.isHiddenFromContinueWatching(testApp.graph.trackingSettingsRepository, "tt1234567"))
+        assertTrue(otherProfile.isHiddenFromContinueWatching(testApp.graph.trackingSettingsRepository, "tt7654321"))
+        assertFalse(SimklSyncSnapshot().isHiddenFromContinueWatching(testApp.graph.trackingSettingsRepository, "tt7654321"))
     }
 
     @Test
@@ -121,18 +125,18 @@ class SimklHiddenContentIndexTest {
             }
         }
         val snapshot = SimklSyncSnapshot(entries = entries)
-        val initialIds = snapshot.hiddenFromContinueWatchingContentIds()
+        val initialIds = snapshot.hiddenFromContinueWatchingContentIds(testApp.graph.trackingSettingsRepository)
         val initialReads = entryReads
 
         for (id in 1..2_000) {
-            assertTrue(snapshot.isHiddenFromContinueWatching("IMDB:TT$id:1:2"))
-            assertFalse(snapshot.isHiddenFromContinueWatching("mal:$id"))
+            assertTrue(snapshot.isHiddenFromContinueWatching(testApp.graph.trackingSettingsRepository, "IMDB:TT$id:1:2"))
+            assertFalse(snapshot.isHiddenFromContinueWatching(testApp.graph.trackingSettingsRepository, "mal:$id"))
         }
-        assertSame(initialIds, snapshot.hiddenFromContinueWatchingContentIds())
+        assertSame(initialIds, snapshot.hiddenFromContinueWatchingContentIds(testApp.graph.trackingSettingsRepository))
         assertEquals(2_000, initialReads)
         assertEquals(initialReads, entryReads)
 
-        assertTrue(snapshot.copy().isHiddenFromContinueWatching("tt1"))
+        assertTrue(snapshot.copy().isHiddenFromContinueWatching(testApp.graph.trackingSettingsRepository, "tt1"))
         assertEquals(initialReads * 2, entryReads)
     }
 

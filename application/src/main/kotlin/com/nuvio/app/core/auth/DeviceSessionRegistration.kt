@@ -4,7 +4,6 @@ import co.touchlab.kermit.Logger
 import com.nuvio.app.core.build.AppVersionConfig
 import com.nuvio.app.core.sync.AccountSync
 import com.nuvio.app.core.sync.SyncClientIdentityWorkflow
-import com.nuvio.app.core.sync.accountSync
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.TimeMark
 import kotlin.time.TimeSource
@@ -91,5 +90,3 @@ fun formatDeviceName(
         else -> "$normalizedManufacturer $normalizedModel"
     }
 }
-
-val DeviceSessionRegistration: DeviceSessionRegistrationWorkflow get() = com.nuvio.app.workflows.deviceSessionRegistration

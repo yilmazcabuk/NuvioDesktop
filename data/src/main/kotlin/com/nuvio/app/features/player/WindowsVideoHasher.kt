@@ -1,30 +1,32 @@
 package com.nuvio.app.features.player
 
-import com.nuvio.app.features.addons.desktopHttpClient
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import okhttp3.Request
+import com.nuvio.app.features.addons.WindowsAddonTransport
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import okhttp3.Request
 
 private const val ChunkSize = 65536L
 
-private val hashClient = desktopHttpClient.newBuilder()
-    .connectTimeout(5, TimeUnit.SECONDS)
-    .readTimeout(5, TimeUnit.SECONDS)
-    .build()
+class WindowsVideoHasher(
+    private val windowsAddonTransportRef: Lazy<WindowsAddonTransport>,
+) : VideoHasher {
+    private val hashClient = windowsAddonTransportRef.value.client.newBuilder()
+        .connectTimeout(5, TimeUnit.SECONDS)
+        .readTimeout(5, TimeUnit.SECONDS)
+        .build()
 
-object WindowsVideoHasher : VideoHasher {
     override suspend fun computeVideoHash(
         url: String,
         headers: Map<String, String>,
     ): Pair<String, Long>? = withContext(Dispatchers.IO) {
         runCatching {
-            val fileSize = contentLength(url, headers) ?: return@runCatching null
+            val fileSize = contentLength(hashClient, url, headers) ?: return@runCatching null
             if (fileSize < ChunkSize * 2) return@runCatching null
-            val head = chunkSum(url, headers, 0) ?: return@runCatching null
-            val tail = chunkSum(url, headers, fileSize - ChunkSize) ?: return@runCatching null
+            val head = chunkSum(hashClient, url, headers, 0) ?: return@runCatching null
+            val tail = chunkSum(hashClient, url, headers, fileSize - ChunkSize) ?: return@runCatching null
             "%016x".format(fileSize + head + tail) to fileSize
         }.getOrNull()
     }
@@ -36,7 +38,7 @@ private fun Request.Builder.withHeaders(headers: Map<String, String>): Request.B
     return this
 }
 
-private fun contentLength(url: String, headers: Map<String, String>): Long? {
+private fun contentLength(hashClient: okhttp3.OkHttpClient, url: String, headers: Map<String, String>): Long? {
     val request = Request.Builder().url(url).head().withHeaders(headers).build()
     hashClient.newCall(request).execute().use { response ->
         if (!response.isSuccessful) return null
@@ -45,7 +47,7 @@ private fun contentLength(url: String, headers: Map<String, String>): Long? {
     }
 }
 
-private fun chunkSum(url: String, headers: Map<String, String>, offset: Long): Long? {
+private fun chunkSum(hashClient: okhttp3.OkHttpClient, url: String, headers: Map<String, String>, offset: Long): Long? {
     val request = Request.Builder()
         .url(url)
         .withHeaders(headers)

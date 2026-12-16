@@ -1,20 +1,22 @@
 package com.nuvio.app.features.cloud
 
 import com.nuvio.app.features.debrid.DebridProviders
-import com.nuvio.app.features.debrid.TorboxApiClient
+import com.nuvio.app.features.debrid.TorboxApiClientWorkflow
 import com.nuvio.app.features.debrid.TorboxCloudFileDto
 import com.nuvio.app.features.debrid.TorboxCloudItemDto
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.JsonPrimitive
 
-class TorboxCloudLibraryProviderApi : CloudLibraryProviderApi {
+class TorboxCloudLibraryProviderApi(
+    private val torboxApiClientRef: Lazy<TorboxApiClientWorkflow>,
+) : CloudLibraryProviderApi {
     override val provider = DebridProviders.Torbox
 
     override suspend fun listItems(apiKey: String): Result<List<CloudLibraryItem>> =
         runCatching {
-            val torrents = TorboxApiClient.listCloudTorrents(apiKey).itemsOrThrow(CloudLibraryItemType.Torrent)
-            val usenet = TorboxApiClient.listCloudUsenet(apiKey).itemsOrThrow(CloudLibraryItemType.Usenet)
-            val web = TorboxApiClient.listCloudWebDownloads(apiKey).itemsOrThrow(CloudLibraryItemType.WebDownload)
+            val torrents = torboxApiClientRef.value.listCloudTorrents(apiKey).itemsOrThrow(CloudLibraryItemType.Torrent)
+            val usenet = torboxApiClientRef.value.listCloudUsenet(apiKey).itemsOrThrow(CloudLibraryItemType.Usenet)
+            val web = torboxApiClientRef.value.listCloudWebDownloads(apiKey).itemsOrThrow(CloudLibraryItemType.WebDownload)
             torrents + usenet + web
         }
 
@@ -27,17 +29,17 @@ class TorboxCloudLibraryProviderApi : CloudLibraryProviderApi {
 
         return try {
             val response = when (item.type) {
-                CloudLibraryItemType.Torrent -> TorboxApiClient.requestCloudTorrentDownloadLink(
+                CloudLibraryItemType.Torrent -> torboxApiClientRef.value.requestCloudTorrentDownloadLink(
                     apiKey = apiKey,
                     torrentId = item.id,
                     fileId = file.id,
                 )
-                CloudLibraryItemType.Usenet -> TorboxApiClient.requestCloudUsenetDownloadLink(
+                CloudLibraryItemType.Usenet -> torboxApiClientRef.value.requestCloudUsenetDownloadLink(
                     apiKey = apiKey,
                     usenetId = item.id,
                     fileId = file.id,
                 )
-                CloudLibraryItemType.WebDownload -> TorboxApiClient.requestCloudWebDownloadLink(
+                CloudLibraryItemType.WebDownload -> torboxApiClientRef.value.requestCloudWebDownloadLink(
                     apiKey = apiKey,
                     webId = item.id,
                     fileId = file.id,

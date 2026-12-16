@@ -1,7 +1,7 @@
 package com.nuvio.app.features.settings
 
-import com.nuvio.app.text.resource
-
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,18 +17,16 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.nuvio.app.core.ui.SolarIcons
 import com.nuvio.app.core.ui.NuvioModalBottomSheet
 import com.nuvio.app.core.ui.NuvioTokens
+import com.nuvio.app.core.ui.SolarIcons
 import com.nuvio.app.core.ui.dismissNuvioBottomSheet
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.features.servers.ServerConnection
@@ -39,6 +37,7 @@ import com.nuvio.app.features.servers.plex.PlexHomeUser
 import com.nuvio.app.features.servers.plex.PlexMediaServer
 import com.nuvio.app.features.servers.plex.PlexReach
 import com.nuvio.app.features.servers.plex.PlexServer
+import com.nuvio.app.text.resource
 import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.action_back
@@ -80,11 +79,12 @@ internal fun PlexSignInSheet(
     onConnected: (ServerConnection) -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val screenGraph = com.nuvio.app.LocalGraph.current
     val tokens = MaterialTheme.nuvio
     val scope = rememberCoroutineScope()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val flow = remember(provider) {
-        PlexSignInFlow(provider, scope, onConnected = { connection ->
+        PlexSignInFlow(lazy { screenGraph.serverRepository }, screenGraph.stores.serverStore, provider, scope, onConnected = { connection ->
             scope.launch { dismissNuvioBottomSheet(sheetState) { onConnected(connection) } }
         })
     }

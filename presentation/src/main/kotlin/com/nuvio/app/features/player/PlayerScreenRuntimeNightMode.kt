@@ -16,6 +16,6 @@ internal fun PlayerScreenRuntime.BindNightModeEffects() {
 }
 
 internal fun PlayerScreenRuntime.setNightMode(mode: NightMode) {
-    PlayerSettingsRepository.setNightMode(mode)
+    services.playerSettingsRepository.setNightMode(mode)
     playerController?.setNightMode(mode)
 }

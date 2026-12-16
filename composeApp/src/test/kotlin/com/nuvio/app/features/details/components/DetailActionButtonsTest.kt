@@ -1,5 +1,7 @@
 package com.nuvio.app.features.details.components
 
+import com.nuvio.app.setWindowContent
+
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -24,7 +26,7 @@ class DetailActionButtonsTest {
     @Test
     fun controllerNavigationDismissesVisibleTooltips() {
         var navigating by mutableStateOf(false)
-        compose.setContent {
+        compose.setWindowContent() {
             NuvioTheme {
                 CompositionLocalProvider(LocalIsControllerNavigationActive provides navigating) {
                     DetailActionButtons(
@@ -45,7 +47,7 @@ class DetailActionButtonsTest {
     @Test
     fun hoverNamesActionsWithoutTriggeringThemAndClicksStillWork() {
         var clicks = 0
-        compose.setContent {
+        compose.setWindowContent() {
             NuvioTheme {
                 DetailActionButtons(
                     actionsMenuLabel = "More actions",

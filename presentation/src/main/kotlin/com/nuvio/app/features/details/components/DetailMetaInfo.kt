@@ -1,5 +1,6 @@
 package com.nuvio.app.features.details.components
 
+import androidx.compose.runtime.getValue
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.expandVertically
@@ -20,15 +21,14 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -42,21 +42,23 @@ import androidx.compose.ui.unit.sp
 import com.nuvio.app.core.build.AppFeaturePolicy
 import com.nuvio.app.core.ui.nuvioDesktopDragScroll
 import com.nuvio.app.core.ui.nuvioHorizontalScrollBleed
-import com.nuvio.app.isDesktop
 import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.details.MetaExternalRating
-import com.nuvio.app.features.details.formatRuntimeForDisplay
 import com.nuvio.app.features.details.formatMetaReleaseLineForDetails
+import com.nuvio.app.features.details.formatRuntimeForDisplay
 import com.nuvio.app.features.mdblist.RatingProviders.PROVIDER_AUDIENCE
 import com.nuvio.app.features.mdblist.RatingProviders.PROVIDER_IMDB
 import com.nuvio.app.features.mdblist.RatingProviders.PROVIDER_LETTERBOXD
-import com.nuvio.app.features.mdblist.RatingProviders.PROVIDER_METACRITIC
 import com.nuvio.app.features.mdblist.RatingProviders.PROVIDER_MAL
+import com.nuvio.app.features.mdblist.RatingProviders.PROVIDER_METACRITIC
 import com.nuvio.app.features.mdblist.RatingProviders.PROVIDER_TMDB
 import com.nuvio.app.features.mdblist.RatingProviders.PROVIDER_TOMATOES
 import com.nuvio.app.features.mdblist.RatingProviders.PROVIDER_TRAKT
 import com.nuvio.app.features.mdblist.RottenTomatoesStatus
 import com.nuvio.app.features.mdblist.rottenTomatoesStatus
+import kotlin.math.absoluteValue
+import kotlin.math.roundToInt
+import kotlinx.coroutines.runBlocking
 import nuvio.composeapp.generated.resources.*
 import nuvio.composeapp.generated.resources.rating_audience_score
 import nuvio.composeapp.generated.resources.rating_imdb
@@ -69,9 +71,6 @@ import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
-import kotlinx.coroutines.runBlocking
-import kotlin.math.absoluteValue
-import kotlin.math.roundToInt
 
 @Composable
 fun DetailMetaInfo(
@@ -81,6 +80,7 @@ fun DetailMetaInfo(
     showOverallRatings: Boolean = true,
     isMdbListActive: Boolean = false,
 ) {
+    val screenGraph = com.nuvio.app.LocalGraph.current
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -88,7 +88,7 @@ fun DetailMetaInfo(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         val releaseLine = formatMetaReleaseLineForDetails(meta)
-        val runtimeText = formatRuntimeForDisplay(meta.runtime)
+        val runtimeText = formatRuntimeForDisplay(screenGraph.ports.messages, meta.runtime)
         val ageBadge = meta.ageRating?.trim()?.takeIf { it.isNotBlank() }
         val validImdbRating = meta.imdbRating
             ?.takeIf { showOverallRatings && !isMdbListActive }

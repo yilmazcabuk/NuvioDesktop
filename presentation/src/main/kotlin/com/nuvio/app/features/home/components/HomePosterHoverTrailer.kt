@@ -1,21 +1,21 @@
 package com.nuvio.app.features.home.components
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
-import com.nuvio.app.features.details.MetaDetailsRepository
+import com.nuvio.app.features.details.MetaDetailsRepositoryWorkflow
 import com.nuvio.app.features.details.components.HeroTrailerPlayerSurface
 import com.nuvio.app.features.details.selectHeroTrailer
 import com.nuvio.app.features.details.youtubePlaybackUrl
 import com.nuvio.app.features.home.MetaPreview
-import com.nuvio.app.features.trailer.TrailerPlaybackResolver
+import com.nuvio.app.features.trailer.TrailerPlaybackResolverWorkflow
 import com.nuvio.app.features.trailer.TrailerPlaybackSource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -76,14 +76,16 @@ internal fun HomePosterHoverTrailer(
 }
 
 internal suspend fun resolveHomePosterHoverTrailerPlaybackSource(
+    metaDetailsRepository: MetaDetailsRepositoryWorkflow,
+    trailerPlaybackResolver: TrailerPlaybackResolverWorkflow,
     item: MetaPreview,
 ): TrailerPlaybackSource? {
-    val meta = MetaDetailsRepository.peek(type = item.type, id = item.id)
-        ?: MetaDetailsRepository.fetch(type = item.type, id = item.id)
+    val meta = metaDetailsRepository.peek(type = item.type, id = item.id)
+        ?: metaDetailsRepository.fetch(type = item.type, id = item.id)
     val trailer = selectHeroTrailer(meta?.trailers.orEmpty())
         ?: return null
     return try {
-        TrailerPlaybackResolver.resolveFromYouTubeUrl(trailer.youtubePlaybackUrl())
+        trailerPlaybackResolver.resolveFromYouTubeUrl(trailer.youtubePlaybackUrl())
     } catch (cancellation: CancellationException) {
         throw cancellation
     } catch (_: Throwable) {

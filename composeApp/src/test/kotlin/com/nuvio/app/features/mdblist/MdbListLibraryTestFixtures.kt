@@ -19,6 +19,7 @@ internal fun mdbListLibrarySnapshot(now: Long) = MdbListLibrarySnapshot(
 )
 
 internal fun MdbListSyncTestHarness.libraryService(coroutineScope: CoroutineScope) = MdbListLibraryService(
+    testApp.graph.ports.messages,
     http.api, repository, http.store, activeProfile, coroutineScope, { http.now }
 )
 

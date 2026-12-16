@@ -1,5 +1,7 @@
 package com.nuvio.app.features.player
 
+import com.nuvio.app.TestRemoteServices
+import com.nuvio.app.WindowsAdapters
 import com.nuvio.app.features.streams.StreamBehaviorHints
 import com.nuvio.app.features.streams.StreamItem
 import kotlin.test.Test
@@ -7,6 +9,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 class CachedSourceRefreshCandidateTest {
+    private val testApp by lazy { WindowsAdapters(::TestRemoteServices) }
+
     private val failedUrl = "https://cdn.example.com/dld/old?token=expired"
 
     @Test
@@ -72,6 +76,7 @@ class CachedSourceRefreshCandidateTest {
         expectedInfoHash: String? = null,
         expectedFilename: String? = null,
     ) = findCredentialRefreshCandidate(
+        testApp.graph.directDebridPlaybackResolver,
         streams = streams,
         failedUrl = failedUrl,
         expectedProviderAddonId = "addon:torrents",

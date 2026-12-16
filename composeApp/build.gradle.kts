@@ -373,7 +373,7 @@ dependencies {
     testImplementation("io.coil-kt.coil3:coil-svg:${libs.versions.coil.get()}")
     testImplementation(compose.desktop.uiTestJUnit4)
     testImplementation(kotlin("test-junit"))
-    testImplementation("org.junit.platform:junit-platform-launcher:1.12.2")
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher:1.12.2")
     testRuntimeOnly("org.junit.vintage:junit-vintage-engine:5.12.2")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:${libs.versions.kotlinx.coroutines.get()}")
     testImplementation("io.ktor:ktor-client-mock:${libs.versions.ktor.get()}")

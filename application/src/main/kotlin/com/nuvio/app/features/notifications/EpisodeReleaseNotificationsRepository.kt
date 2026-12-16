@@ -279,6 +279,7 @@ class EpisodeReleaseNotificationsRepositoryWorkflow(
                     ),
                     notificationTitle = show.name.ifBlank { show.contentId },
                     notificationBody = buildEpisodeReleaseNotificationBody(
+                        messages,
                         seasonNumber = episode.season,
                         episodeNumber = episode.episode,
                         episodeTitle = episode.title,
@@ -294,5 +295,3 @@ class EpisodeReleaseNotificationsRepositoryWorkflow(
         }.sortedBy { it.releaseDateIso }
     }
 }
-
-val EpisodeReleaseNotificationsRepository: EpisodeReleaseNotificationsRepositoryWorkflow get() = com.nuvio.app.workflows.episodeReleaseNotificationsRepository

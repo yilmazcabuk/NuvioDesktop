@@ -8,5 +8,3 @@ interface AutoSyncMpvPlatform {
      */
     suspend fun writeSubtitleFile(fileName: String, stalePrefix: String, content: String): String?
 }
-
-val DesktopAutoSyncMpvPlatform: AutoSyncMpvPlatform get() = com.nuvio.app.adapters.subtitleFiles

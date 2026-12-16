@@ -1,5 +1,6 @@
 package com.nuvio.app.features.settings
 
+import androidx.compose.runtime.getValue
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -11,7 +12,6 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -23,7 +23,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.core.ui.NuvioTokens
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.features.usenet.UsenetPlatform
-import com.nuvio.app.features.usenet.UsenetPlayback
+import com.nuvio.app.features.usenet.UsenetPlaybackWorkflow
 import com.nuvio.app.features.usenet.UsenetStartupReport
 import com.nuvio.app.features.usenet.UsenetStartupReport.NzbLookup
 import com.nuvio.app.features.usenet.UsenetStartupReport.NzbWrite
@@ -94,9 +94,9 @@ import org.jetbrains.compose.resources.stringResource
  * The last Usenet startup's timings, as NuvioTV's diagnostics cards show them: a summary, the
  * engine's stages, the NZB's stages, and the caches. Nothing in it names a release or provider.
  */
-internal fun LazyListScope.usenetDiagnosticsContent(isTablet: Boolean) {
+internal fun LazyListScope.usenetDiagnosticsContent(usenetPlayback: UsenetPlaybackWorkflow, isTablet: Boolean) {
     item {
-        val latest by UsenetPlayback.lastStartupReport.collectAsStateWithLifecycle()
+        val latest by usenetPlayback.lastStartupReport.collectAsStateWithLifecycle()
         val report = remember(latest) { UsenetStartupReport.parse(latest) }
         if (report == null) {
             SettingsSection(title = stringResource(Res.string.usenet_last_startup), isTablet = isTablet) {

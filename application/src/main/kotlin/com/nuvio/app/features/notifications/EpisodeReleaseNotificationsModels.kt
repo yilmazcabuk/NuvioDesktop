@@ -1,12 +1,11 @@
 package com.nuvio.app.features.notifications
 
-import com.nuvio.app.text.MessageKey
-import com.nuvio.app.text.messageText
-
 import com.nuvio.app.core.time.parseEpisodeReleaseLocalDate
+import com.nuvio.app.text.MessageKey
+import com.nuvio.app.text.Messages
+import kotlin.math.abs
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.Serializable
-import kotlin.math.abs
 
 data class EpisodeReleaseNotificationsUiState(
     val isEnabled: Boolean = false,
@@ -61,27 +60,28 @@ fun buildEpisodeReleaseNotificationId(
 }
 
 fun buildEpisodeReleaseNotificationBody(
+    messages: Messages,
     seasonNumber: Int?,
     episodeNumber: Int?,
     episodeTitle: String?,
 ): String = runBlocking {
     val code = when {
         seasonNumber != null && episodeNumber != null ->
-            messageText(MessageKey.compose_player_episode_code_full, seasonNumber, episodeNumber)
+            messages.resolve(MessageKey.compose_player_episode_code_full, seasonNumber, episodeNumber)
         episodeNumber != null ->
-            messageText(MessageKey.compose_player_episode_code_episode_only, episodeNumber)
+            messages.resolve(MessageKey.compose_player_episode_code_episode_only, episodeNumber)
         else -> ""
     }
     val title = episodeTitle?.trim().takeUnless { it.isNullOrBlank() }
 
     when {
         code.isNotBlank() && title != null ->
-            messageText(MessageKey.notifications_episode_release_body_code_title, code, title)
+            messages.resolve(MessageKey.notifications_episode_release_body_code_title, code, title)
         code.isNotBlank() ->
-            messageText(MessageKey.notifications_episode_release_body_code, code)
+            messages.resolve(MessageKey.notifications_episode_release_body_code, code)
         title != null ->
-            messageText(MessageKey.notifications_episode_release_body_title, title)
+            messages.resolve(MessageKey.notifications_episode_release_body_title, title)
         else ->
-            messageText(MessageKey.notifications_episode_release_body_generic)
+            messages.resolve(MessageKey.notifications_episode_release_body_generic)
     }
 }

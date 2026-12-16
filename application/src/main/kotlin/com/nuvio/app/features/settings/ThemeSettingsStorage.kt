@@ -1,8 +1,7 @@
 package com.nuvio.app.features.settings
 
-import com.nuvio.app.features.profiles.ProfileRepository
-import kotlinx.serialization.json.JsonObject
 import java.util.Locale
+import kotlinx.serialization.json.JsonObject
 
 fun resolveDesktopAppLocale(
     languageCode: String,
@@ -14,9 +13,9 @@ fun resolveDesktopAppLocale(
 }
 
 interface ThemeSettingsStore {
-    fun loadSelectedTheme(profileId: Int = ProfileRepository.activeProfileId): String?
+    fun loadSelectedTheme(profileId: Int): String?
     fun saveSelectedTheme(themeName: String)
-    fun loadCustomThemeColors(profileId: Int = ProfileRepository.activeProfileId): String?
+    fun loadCustomThemeColors(profileId: Int): String?
     fun saveCustomThemeColors(colors: String)
     fun loadAmoledEnabled(): Boolean?
     fun saveAmoledEnabled(enabled: Boolean)

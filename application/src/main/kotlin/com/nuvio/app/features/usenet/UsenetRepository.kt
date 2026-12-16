@@ -119,5 +119,3 @@ class UsenetRepositoryWorkflow(
         )
     }
 }
-
-val UsenetRepository: UsenetRepositoryWorkflow get() = com.nuvio.app.workflows.usenetRepository

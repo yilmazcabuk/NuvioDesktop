@@ -265,5 +265,3 @@ private fun Double.formatOneDecimal(): String {
 
 private fun Double.formatNoDecimal(): String =
     kotlin.math.round(this).toInt().toString()
-
-val P2pSettingsRepository: P2pSettingsRepositoryWorkflow get() = com.nuvio.app.workflows.p2pSettingsRepository

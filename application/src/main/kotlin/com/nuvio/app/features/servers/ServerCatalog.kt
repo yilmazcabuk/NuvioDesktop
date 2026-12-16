@@ -1,7 +1,7 @@
 package com.nuvio.app.features.servers
 
 import com.nuvio.app.features.addons.AddonManifest
-import com.nuvio.app.features.addons.AddonRepository
+import com.nuvio.app.features.addons.AddonRepositoryWorkflow
 import com.nuvio.app.features.addons.enabledAddons
 import com.nuvio.app.features.addons.supportsResource
 import com.nuvio.app.features.catalog.CatalogPage
@@ -25,12 +25,12 @@ fun ServerTitle.catalogPreview(manifests: List<AddonManifest>): MetaPreview {
     return preview.copy(id = id)
 }
 
-private fun metaManifests(): List<AddonManifest> =
-    AddonRepository.uiState.value.addons.enabledAddons().mapNotNull { it.manifest }
+private fun metaManifests(addonRepository: AddonRepositoryWorkflow): List<AddonManifest> =
+    addonRepository.uiState.value.addons.enabledAddons().mapNotNull { it.manifest }
 
-private fun ServerConnection.presenter(): (ServerTitle) -> MetaPreview {
+private fun ServerConnection.presenter(addonRepository: AddonRepositoryWorkflow): (ServerTitle) -> MetaPreview {
     if (!useCatalogMetadata) return ServerTitle::preview
-    val manifests = metaManifests()
+    val manifests = metaManifests(addonRepository)
     return { title -> title.catalogPreview(manifests) }
 }
 
@@ -51,6 +51,7 @@ data class ServerSearchRef(
 )
 
 class ServerCatalogWorkflow(
+    private val addonRepositoryRef: Lazy<AddonRepositoryWorkflow>,
     serverRepositoryRef: Lazy<ServerRepositoryWorkflow>,
     private val messages: Messages,
 ) {
@@ -123,7 +124,7 @@ class ServerCatalogWorkflow(
         if (!useCatalogMetadata) {
             ""
         } else {
-            metaManifests().joinToString(",") { manifest ->
+            metaManifests(addonRepositoryRef.value).joinToString(",") { manifest ->
                 manifest.id + manifest.resources.filter { it.name == "meta" }.joinToString("") { "${it.types}${it.idPrefixes}" }
             }
         }
@@ -144,7 +145,7 @@ class ServerCatalogWorkflow(
                 emptyList()
             } else {
                 serverRepository.call(target.connectionId) { provider, session -> provider.resumeItems(session, limit) }
-            }.map(connection.presenter())
+            }.map(connection.presenter(addonRepositoryRef.value))
             return CatalogPage(items = items, rawItemCount = items.size, nextSkip = null)
         }
         val library = connection.libraries.firstOrNull { it.id == target.libraryId }
@@ -166,7 +167,7 @@ class ServerCatalogWorkflow(
         val loaded = skip + page.items.size
         val hasMore = page.items.isNotEmpty() && (page.totalCount?.let { loaded < it } ?: (page.items.size >= limit))
         return CatalogPage(
-            items = page.items.map(connection.presenter()),
+            items = page.items.map(connection.presenter(addonRepositoryRef.value)),
             rawItemCount = page.items.size,
             nextSkip = loaded.takeIf { hasMore },
         )
@@ -191,7 +192,7 @@ class ServerCatalogWorkflow(
         serverRepository.call(ref.connection.id) { provider, session ->
             if (!provider.supports(ServerCapability.SEARCH)) throw ServerException(ServerFailure.UNSUPPORTED)
             provider.search(session, ref.kind, ref.connection.selectedLibraries(ref.kind), query, SERVER_SEARCH_LIMIT)
-        }.map(ref.connection.presenter())
+        }.map(ref.connection.presenter(addonRepositoryRef.value))
 
     suspend fun searchSection(ref: ServerSearchRef, query: String): HomeCatalogSection {
         val items = search(ref, query)
@@ -219,5 +220,3 @@ class ServerCatalogWorkflow(
     private val SEARCH_PREFIX = "search."
     private val SEARCH_KINDS = listOf(ServerMediaKind.MOVIE, ServerMediaKind.SERIES)
 }
-
-val ServerCatalog: ServerCatalogWorkflow get() = com.nuvio.app.workflows.serverCatalog

@@ -1,5 +1,6 @@
 package com.nuvio.app.features.party
 
+import androidx.compose.runtime.getValue
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
@@ -21,7 +22,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -310,7 +310,7 @@ internal fun rememberProfileAvatar(): ProfileAvatar {
     val avatar = profile?.avatarId?.let { id -> avatars.firstOrNull { it.id == id } }
     return ProfileAvatar(
         name = profile?.name.orEmpty(),
-        imageUrl = profile?.let { profileAvatarImageUrl(it, avatar) },
+        imageUrl = profile?.let { profileAvatarImageUrl(graph.serverConfigurationRepository, it, avatar) },
         color = profile?.avatarColorHex,
     )
 }
