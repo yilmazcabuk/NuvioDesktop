@@ -10,18 +10,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CloudDownload
-import androidx.compose.material.icons.filled.CollectionsBookmark
-import androidx.compose.material.icons.filled.People
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -32,6 +22,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nuvio.app.core.ui.NuvioSearchField
+import com.nuvio.app.core.ui.SolarIcons
 import com.nuvio.app.controller.audio.ControllerSoundSettings
 import com.nuvio.app.core.ui.NuvioTokens
 import com.nuvio.app.core.ui.nuvio
@@ -54,9 +46,9 @@ internal sealed class SettingsSearchTarget {
 internal val SettingsSearchTarget.icon: ImageVector
     get() = when (this) {
         is SettingsSearchTarget.Page -> page.icon
-        SettingsSearchTarget.Collections -> Icons.Default.CollectionsBookmark
-        SettingsSearchTarget.SwitchProfile -> Icons.Default.People
-        SettingsSearchTarget.CheckForUpdates -> Icons.Default.CloudDownload
+        SettingsSearchTarget.Collections -> SolarIcons.Library
+        SettingsSearchTarget.SwitchProfile -> SolarIcons.People
+        SettingsSearchTarget.CheckForUpdates -> SolarIcons.CloudArrowDown
     }
 
 internal data class SettingsSearchEntry(
@@ -1147,7 +1139,7 @@ internal fun LazyListScope.settingsSearchRootContent(
     onQueryChange: (String) -> Unit,
     onTargetClick: (SettingsSearchTarget) -> Unit,
 ) {
-    if (showSearchField || query.isNotBlank()) {
+    if (showSearchField) {
         item(key = "settings-search-field") {
             SettingsSearchRevealItem(animate = animateSearchField) {
                 SettingsSearchField(
@@ -1227,48 +1219,10 @@ private fun SettingsSearchField(
     query: String,
     onQueryChange: (String) -> Unit,
 ) {
-    val tokens = MaterialTheme.nuvio
-    OutlinedTextField(
+    NuvioSearchField(
         value = query,
         onValueChange = onQueryChange,
-        modifier = Modifier.fillMaxWidth(),
-        singleLine = true,
-        shape = RoundedCornerShape(NuvioTokens.Radius.xl),
-        leadingIcon = {
-            Icon(
-                imageVector = Icons.Rounded.Search,
-                contentDescription = null,
-                tint = tokens.colors.textMuted,
-            )
-        },
-        trailingIcon = if (query.isNotBlank()) {
-            {
-                IconButton(onClick = { onQueryChange("") }) {
-                    Icon(
-                        imageVector = Icons.Rounded.Close,
-                        contentDescription = stringResource(Res.string.compose_search_clear),
-                        tint = tokens.colors.textMuted,
-                    )
-                }
-            }
-        } else {
-            null
-        },
-        placeholder = {
-            Text(
-                text = stringResource(Res.string.settings_search_placeholder),
-                color = tokens.colors.textMuted,
-                style = MaterialTheme.typography.bodyLarge,
-            )
-        },
-        textStyle = MaterialTheme.typography.bodyLarge.copy(color = tokens.colors.textPrimary),
-        colors = OutlinedTextFieldDefaults.colors(
-            focusedBorderColor = tokens.colors.borderFocus,
-            unfocusedBorderColor = tokens.colors.borderDefault,
-            focusedContainerColor = tokens.colors.surfaceCard,
-            unfocusedContainerColor = tokens.colors.surfaceCard,
-            cursorColor = tokens.colors.accent,
-        ),
+        placeholder = stringResource(Res.string.settings_search_placeholder),
     )
 }
 
