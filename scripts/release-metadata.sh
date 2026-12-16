@@ -2,9 +2,9 @@
 
 set -euo pipefail
 
-version_file="${VERSION_FILE:-iosApp/Configuration/Version.xcconfig}"
-version_key="${VERSION_KEY:-MARKETING_VERSION}"
-build_key="${VERSION_BUILD_KEY:-CURRENT_PROJECT_VERSION}"
+version_file="${VERSION_FILE:-composeApp/Configuration/DesktopVersion.properties}"
+version_key="${VERSION_KEY:-VERSION_NAME}"
+build_key="${VERSION_BUILD_KEY:-VERSION_CODE}"
 first_parent="${VERSION_FIRST_PARENT:-false}"
 target_ref="${1:-HEAD}"
 
