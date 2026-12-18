@@ -356,8 +356,13 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
         }
     }
 
-    LaunchedEffect(playbackSnapshot.isLoading, playerController, playerControllerSourceUrl, activeSourceUrl) {
-        if (!playbackSnapshot.isLoading) loadChaptersIfNeeded()
+    LaunchedEffect(playbackSnapshot.isLoading, playerController, playerControllerSourceUrl, activeSourceUrl,
+        playerSettingsUiState.chaptersEnabled, playbackSnapshot.durationMs > 0L, activeVideoId) {
+        if (!playerSettingsUiState.chaptersEnabled) {
+            chaptersLoadedForSourceUrl = null
+            chapters = emptyList()
+            showChaptersPanel = false
+        } else if (!playbackSnapshot.isLoading) loadChaptersIfNeeded()
     }
 
     LaunchedEffect(
@@ -629,7 +634,7 @@ private fun PlayerScreenRuntime.BindPlayerMetadataAndSkipEffects() {
         if (!playerSettingsUiState.showParentalGuide) return@LaunchedEffect
         if (networkCondition != NetworkCondition.Online) return@LaunchedEffect
 
-        val imdbId = resolveParentalGuideImdbId() ?: return@LaunchedEffect
+        val imdbId = resolvePlaybackImdbId() ?: return@LaunchedEffect
         val guide = graph.parentalGuideRepository.getParentalGuide(imdbId) ?: return@LaunchedEffect
         parentalWarnings = buildParentalWarnings(guide, parentalGuideLabels)
 

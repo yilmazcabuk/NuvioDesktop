@@ -349,7 +349,7 @@ internal fun PlayerScreenRuntime.tryShowParentalGuide() {
     }
 }
 
-internal suspend fun PlayerScreenRuntime.resolveParentalGuideImdbId(): String? {
+internal suspend fun PlayerScreenRuntime.resolvePlaybackImdbId(): String? {
     val candidates = listOf(parentMetaId, activeVideoId)
     candidates.firstNotNullOfOrNull(::extractParentalGuideImdbId)?.let { return it }
     // Fallback: use imdb_id from addon meta response

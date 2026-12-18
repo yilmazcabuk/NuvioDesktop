@@ -1,6 +1,8 @@
 package com.nuvio.app.features.player
 
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.withTimeoutOrNull
 
 private const val CHAPTER_RETRIES = 8
 
@@ -22,9 +24,39 @@ internal suspend fun PlayerScreenRuntime.loadChaptersIfNeeded() {
         attempts++
     }
     if (playerControllerSourceUrl != sourceUrl || playerController !== controller) return
+    if (loaded.isEmpty() && playbackSnapshot.durationMs <= 0) return
+    val fallback = if (loaded.isEmpty() && !isNetworkOffline(services.networkStatusRepository)) {
+        loadChaptersDb()
+    } else emptyList()
+    if (playerControllerSourceUrl != sourceUrl || playerController !== controller) return
+    if (loaded.isEmpty()) loaded = PlayerChapters.normalize(controller.getChapters())
     chaptersLoadedForSourceUrl = sourceUrl
-    chapters = if (playerSettingsUiState.chaptersEnabled) loaded else emptyList()
+    chapters = loaded.ifEmpty { fallback }
+    // Community timestamps are for navigation only. Never auto-skip based on another release.
     onChaptersLoaded(loaded)
+}
+
+private suspend fun PlayerScreenRuntime.loadChaptersDb(): List<PlayerChapter> {
+    val meta = (metaUiState.meta ?: playerMeta)?.takeIf { it.id == parentMetaId }
+    val movie = (contentType ?: parentMetaType).equals("movie", ignoreCase = true)
+    if (!movie && !isSeries) return emptyList()
+    return try {
+        withTimeoutOrNull(10_000) {
+            ChaptersDb(services.addonHttp::httpGetText).lookup(
+                imdbId = resolvePlaybackImdbId(),
+                title = meta?.name,
+                year = meta?.releaseInfo?.let { Regex("[0-9]{4}").find(it)?.value },
+                movie = movie,
+                season = activeSeasonNumber,
+                episode = activeEpisodeNumber,
+                durationMs = playbackSnapshot.durationMs,
+            )
+        }.orEmpty()
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        emptyList()
+    }
 }
 
 internal fun PlayerScreenRuntime.openChaptersPanel() {
