@@ -1,8 +1,14 @@
 package com.nuvio.app
 
+import com.nuvio.app.core.auth.AccountSession
+import com.nuvio.app.core.auth.DeviceLinkSession
+import com.nuvio.app.core.auth.NuvioApiAccountSession
+import com.nuvio.app.core.auth.NuvioApiDeviceLinkSession
 import com.nuvio.app.core.auth.SupabaseAccountSession
 import com.nuvio.app.core.auth.SupabaseDeviceLinkSession
+import com.nuvio.app.core.network.NuvioApiClient
 import com.nuvio.app.core.network.SupabaseProvider
+import com.nuvio.app.core.sync.NuvioApiAccountSync
 import com.nuvio.app.core.sync.SupabaseAccountSync
 import com.nuvio.app.features.addons.WindowsAddonTransport
 import com.nuvio.app.features.audiosync.DesktopAsrModel
@@ -17,6 +23,7 @@ import com.nuvio.app.features.debrid.debridAdapters
 import com.nuvio.app.features.details.WindowsEpisodeRatingsSource
 import com.nuvio.app.features.downloads.WindowsDownloads
 import com.nuvio.app.features.home.components.WindowsCollectionImageSource
+import com.nuvio.app.features.library.sync.NuvioApiLibrarySyncAdapter
 import com.nuvio.app.features.library.sync.SupabaseLibrarySyncAdapter
 import com.nuvio.app.features.mdblist.MdbListConfiguration
 import com.nuvio.app.features.mdblist.MdbListNetworkEngine
@@ -37,6 +44,7 @@ import com.nuvio.app.features.servers.jellyfin.JellyfinProvider
 import com.nuvio.app.features.servers.plex.PlexProvider
 import com.nuvio.app.features.servers.silo.SiloProvider
 import com.nuvio.app.features.updater.WindowsUpdateInstaller
+import com.nuvio.app.features.watching.sync.NuvioApiProgressSyncAdapter
 import com.nuvio.app.features.watching.sync.SupabaseProgressSyncAdapter
 import com.nuvio.app.features.watching.sync.SupabaseWatchedSyncAdapter
 
@@ -196,17 +204,63 @@ class WindowsRemoteServices(private val graph: ApplicationGraph) : RemoteService
         )
     }
 
+    val nuvioApiClient: NuvioApiClient by lazy {
+        NuvioApiClient(
+            serverConfigurationRepositoryRef = lazy { graph.serverConfigurationRepository },
+            storage = graph.ports.storage,
+        )
+    }
+
+    val nuvioApiAccountSession: NuvioApiAccountSession by lazy {
+        NuvioApiAccountSession(
+            apiClientRef = lazy { this.nuvioApiClient },
+            localAccountDataCleanerRef = lazy { graph.localAccountDataCleaner },
+            messages = graph.ports.messages,
+            authStore = graph.stores.authStore,
+        )
+    }
+
+    val nuvioApiDeviceLinkSession: NuvioApiDeviceLinkSession by lazy {
+        NuvioApiDeviceLinkSession(
+            apiClientRef = lazy { this.nuvioApiClient },
+            serverConfigurationRepositoryRef = lazy { graph.serverConfigurationRepository },
+        )
+    }
+
+    val nuvioApiAccountSync: NuvioApiAccountSync by lazy {
+        NuvioApiAccountSync(apiClientRef = lazy { this.nuvioApiClient })
+    }
+
+    val nuvioApiLibrarySyncAdapter: NuvioApiLibrarySyncAdapter by lazy {
+        NuvioApiLibrarySyncAdapter(apiClientRef = lazy { this.nuvioApiClient })
+    }
+
+    val nuvioApiProgressSyncAdapter: NuvioApiProgressSyncAdapter by lazy {
+        NuvioApiProgressSyncAdapter(apiClientRef = lazy { this.nuvioApiClient })
+    }
+
     val supabaseAccountSync: SupabaseAccountSync by lazy {
         SupabaseAccountSync(supabaseProviderRef = lazy { this.supabaseProvider })
     }
 
-    override suspend fun resetConnection() = this.supabaseProvider.reset()
+    private val useNativeApi: Boolean
+        get() = graph.serverConfigurationRepository.active.value.isNativeApi
+
+    val activeAccountSession: AccountSession
+        get() = if (useNativeApi) this.nuvioApiAccountSession else this.supabaseAccountSession
+
+    val activeDeviceLinkSession: DeviceLinkSession
+        get() = if (useNativeApi) this.nuvioApiDeviceLinkSession else this.supabaseDeviceLinkSession
+
+    override suspend fun resetConnection() {
+        this.supabaseProvider.reset()
+    }
     override fun partyChannel(partyId: String, memberId: String, events: List<String>) =
         SupabasePartyChannel(lazy { this.supabaseProvider }, partyId, memberId, events)
-    override val accounts get() = this.supabaseAccountSync
-    override val librarySync get() = this.supabaseLibrarySyncAdapter
+    override val accounts get() = if (useNativeApi) this.nuvioApiAccountSync else this.supabaseAccountSync
+    override val librarySync get() = if (useNativeApi) this.nuvioApiLibrarySyncAdapter else this.supabaseLibrarySyncAdapter
     override val watchedSync get() = this.supabaseWatchedSyncAdapter
-    override val progressSync get() = this.supabaseProgressSyncAdapter
+    override val progressSync get() = if (useNativeApi) this.nuvioApiProgressSyncAdapter else this.supabaseProgressSyncAdapter
     override fun servers() = listOf(JellyfinProvider(lazy { graph.serverRepository }, lazy { graph.syncClientIdentity }), EmbyProvider(lazy { graph.serverRepository }, lazy { graph.syncClientIdentity }), PlexProvider(lazy { graph.syncClientIdentity }), SiloProvider(lazy { graph.syncClientIdentity }))
     override fun cloudProviders() = listOf(TorboxCloudLibraryProviderApi(lazy { graph.torboxApiClient }), PremiumizeCloudLibraryProviderApi(lazy { graph.premiumizeApiClient }))
     override fun debridProviders() = debridAdapters(graph.premiumizeApiClient, graph.realDebridApiClient, graph.torboxApiClient)

@@ -29,8 +29,8 @@ class WindowsAdapters(
     override val pluginExecutor get() = dataServices.quickJsPluginExecutor
     override fun initializeSpeechModel() = dataServices.desktopAsrModel.initialize()
     override fun discord(clientId: String) = DiscordIpcClient(clientId)
-    override val session get() = dataServices.supabaseAccountSession
-    override val deviceLink get() = dataServices.supabaseDeviceLinkSession
+    override val session get() = dataServices.activeAccountSession
+    override val deviceLink get() = dataServices.activeDeviceLinkSession
     override val mdbListPersistence by lazy { PlatformMdbListAuthPersistence(storage) }
     override val downloads get() = dataServices.windowsDownloads
     override val trailers get() = WindowsTrailerExtraction
