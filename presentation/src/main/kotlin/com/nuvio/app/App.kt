@@ -22,6 +22,7 @@ import com.nuvio.app.controller.LocalIsControllerNavigationActive
 import com.nuvio.app.core.poster.CustomPosterFallbackInterceptor
 import com.nuvio.app.core.ui.LocalCardDepthStyleUiState
 import com.nuvio.app.core.ui.LocalPosterCardStyleUiState
+import com.nuvio.app.core.ui.LocalWindowFonts
 import com.nuvio.app.core.ui.NuvioTheme
 import com.nuvio.app.core.ui.PlatformKeyboardNavigationHost
 import com.nuvio.app.core.ui.addPlatformDecoders
@@ -102,6 +103,7 @@ internal fun WindowDependencies(
     CompositionLocalProvider(
         LocalGraph provides graph,
         LocalDesktop provides desktopServices,
+        LocalWindowFonts provides desktopServices.windowFonts,
         LocalImages provides images,
         LocalImageLoader provides loader,
         content = content,

@@ -2,6 +2,7 @@ package com.nuvio.app.features.player.desktop
 
 import co.touchlab.kermit.Logger
 import com.nuvio.app.core.storage.ResourceCache
+import com.nuvio.app.core.ui.WindowFonts
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -10,7 +11,8 @@ interface NativePlayerEventSink {
     fun onPlayerLog(prefix: String, level: Int, text: String)
 }
 
-class NativePlayerBridge(
+class NativePlayerBridge internal constructor(
+    private val fonts: WindowFonts,
     private val resourceCache: ResourceCache,
 ) {
     private val windowsNativeRuntimeDependencyNames = listOf(
@@ -270,7 +272,7 @@ class NativePlayerBridge(
         val files = linkedMapOf(
             "controls.html" to readResourceBytes("/player-ui/controls.html"),
             "controls.css" to readTextResource("/player-ui/controls.css")
-                .replace("/* __NUVIO_PLAYER_FONT_FACES__ */", nativePlayerFontFaces())
+                .replace("/* __NUVIO_PLAYER_FONT_FACES__ */", nativePlayerFontFaces() + "\n" + fonts.playerCss())
                 .toByteArray(Charsets.UTF_8),
             "controls.js" to readResourceBytes("/player-ui/controls.js"),
             "party.css" to readResourceBytes("/player-ui/party.css"),
@@ -286,6 +288,7 @@ class NativePlayerBridge(
                 "/composeResources/nuvio.composeapp.generated.resources/font/jetbrains_sans_bold.ttf",
             ),
         )
+        files.putAll(fonts.playerAssets())
         val root = resourceCache.installVersionedFiles("player-ui", files).toFile()
         return ControlsPageAssets(
             url = root.resolve("controls.html").toURI().toASCIIString(),

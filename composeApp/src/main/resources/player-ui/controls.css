@@ -126,7 +126,7 @@ body,
   overscroll-behavior: none !important;
   background: transparent;
   color: var(--theme-control-foreground);
-  font-family: "Nuvio JetBrains Sans", "JetBrains Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-family: "Nuvio SF Pro Display", "Nuvio JetBrains Sans", "JetBrains Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   letter-spacing: 0;
   user-select: none;
 }
@@ -1779,6 +1779,13 @@ button:disabled {
 
 .chapter-row.current .chapter-row-name {
   color: var(--theme-accent);
+}
+
+.chapter-row-time,
+.time-label,
+.stepper-value,
+.sync-time {
+  font-family: "Nuvio SF Mono", "Nuvio JetBrains Sans", "Segoe UI", sans-serif;
 }
 
 .chapter-row-time {

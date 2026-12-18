@@ -15,6 +15,7 @@ import com.nuvio.app.core.ui.PosterZoomAnchorHolder
 import com.nuvio.app.core.ui.PosterZoomOverlayCoordinator
 import com.nuvio.app.core.ui.RailEntry
 import com.nuvio.app.core.ui.TopBarFocus
+import com.nuvio.app.core.ui.WindowFonts
 import com.nuvio.app.features.audiosync.LibmpvSpotReader
 import com.nuvio.app.features.autosync.AutoSyncSyncedSubtitle
 import com.nuvio.app.features.home.components.HomeHeroTrailerSources
@@ -30,6 +31,8 @@ import com.nuvio.app.features.settings.MediaServerSelection
 import com.nuvio.app.features.settings.SupportersContributorsRepository
 
 class DesktopServices(private val graph: ApplicationGraph) {
+    internal val windowFonts by lazy { WindowFonts(graph.ports.storage.rootDir.resolve("ui-fonts")) }
+
     internal val catalogLaunchStore: CatalogLaunchStore by lazy {
         CatalogLaunchStore()
     }
@@ -188,7 +191,7 @@ class DesktopServices(private val graph: ApplicationGraph) {
     }
 
     val nativePlayerBridge: NativePlayerBridge by lazy {
-        NativePlayerBridge(resourceCache = graph.ports.cache)
+        NativePlayerBridge(resourceCache = graph.ports.cache, fonts = windowFonts)
     }
 
     internal val homeHeroTrailerSources: HomeHeroTrailerSources by lazy {

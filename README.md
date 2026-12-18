@@ -20,6 +20,15 @@ its own shortcuts, `%APPDATA%\Nuvio Custom` profile and
 Nuvio installation and its local data untouched. Install a newer custom MSI
 to upgrade this build. The upstream in-app updater is disabled.
 
+## Local interface fonts
+
+Nuvio Custom checks `%APPDATA%\Nuvio Custom\ui-fonts` at startup. Copy the
+SF Pro Display and SF Mono OpenType files there, keeping the original names
+such as `SFPRODISPLAYREGULAR.OTF` and `SF-Mono-Regular.otf`. Each family needs
+its regular face. The UI and player use the available weights and fall back
+to the bundled or system fonts when a family is missing. Subtitle choices
+stay independent. The MSI does not include these optional fonts.
+
 ## Build on Windows x64
 
 Install JDK 25, Git LFS, Visual Studio Build Tools with Desktop development with C++, and the Microsoft WebView2 SDK. The app uses the WebView2 Runtime for playback controls.

@@ -1,5 +1,7 @@
 package com.nuvio.app.features.settings
 
+import com.nuvio.app.core.ui.LocalWindowFonts
+
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -227,7 +229,7 @@ internal fun LazyListScope.posterCustomizationSettingsContent(
                             )
                         },
                         textStyle = MaterialTheme.typography.bodySmall.copy(
-                            fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                            fontFamily = LocalWindowFonts.current?.mono ?: androidx.compose.ui.text.font.FontFamily.Monospace,
                         ),
                         singleLine = false,
                         maxLines = 4,

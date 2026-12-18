@@ -1,5 +1,7 @@
 package com.nuvio.app.features.settings
 
+import com.nuvio.app.core.ui.LocalWindowFonts
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -413,7 +415,7 @@ internal fun LazyListScope.usenetSortingContent(
                         modifier = Modifier.fillMaxWidth(),
                         label = { Text(stringResource(Res.string.usenet_ranking_samples)) },
                         minLines = 6,
-                        textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                        textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = LocalWindowFonts.current?.mono ?: FontFamily.Monospace),
                         keyboardOptions = KeyboardOptions(autoCorrectEnabled = false),
                         shape = MaterialTheme.nuvio.shapes.button,
                         colors = sheetFieldColors(),
