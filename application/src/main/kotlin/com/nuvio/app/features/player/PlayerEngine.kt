@@ -106,7 +106,10 @@ data class PlayerControlSubtitleFont(
 data class PlayerControlChapter(
     val startMs: Long,
     val title: String,
+    val numberLabel: String,
 )
+
+data class PlayerControlSegment(val startMs: Long, val endMs: Long, val label: String)
 
 data class PlayerControlInfoItem(
     val label: String,
@@ -330,6 +333,7 @@ data class PlayerControlsState(
     val party: PlayerControlPartyState = PlayerControlPartyState(),
     val badges: List<StreamBadge> = emptyList(),
     val chapters: List<PlayerControlChapter> = emptyList(),
+    val timelineSegments: List<PlayerControlSegment> = emptyList(),
     val chapterTitleEnabled: Boolean = true,
     val chaptersLabel: String = "Chapters",
     val chaptersPanelTitle: String = "Chapters",

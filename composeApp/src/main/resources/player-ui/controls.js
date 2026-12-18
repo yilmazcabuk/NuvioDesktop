@@ -1,7 +1,8 @@
 const root = document.getElementById("playerRoot");
 const seek = document.getElementById("seek");
 const positionLabel = document.getElementById("position");
-const durationLabel = document.getElementById("duration");
+const moreButton = document.getElementById("moreButton");
+const morePanel = document.getElementById("morePanel");
 const timeLabel = document.getElementById("timeLabel");
 const volumeControl = document.getElementById("volumeControl");
 const volumeButton = document.getElementById("volumeButton");
@@ -27,6 +28,7 @@ const nextEpisodeButton = document.getElementById("nextEpisodeButton");
 const nextEpisodeButtonLabel = document.getElementById("nextEpisodeButtonLabel");
 const fullscreenButton = document.getElementById("fullscreenButton");
 const externalPlayerButton = document.getElementById("externalPlayerButton");
+const exitPipButton = document.getElementById("exitPipButton");
 const pipButton = document.getElementById("pipButton");
 const fullscreenIcon = document.getElementById("fullscreenIcon");
 const title = document.getElementById("title");
@@ -47,8 +49,6 @@ const backButton = document.getElementById("backButton");
 const openingOverlay = document.getElementById("openingOverlay");
 const openingArtwork = document.getElementById("openingArtwork");
 const openingBackButton = document.getElementById("openingBackButton");
-const openingFullscreenButton = document.getElementById("openingFullscreenButton");
-const openingFullscreenIcon = document.getElementById("openingFullscreenIcon");
 const openingLogoSlot = document.getElementById("openingLogoSlot");
 const openingLogoBase = document.getElementById("openingLogoBase");
 const openingLogoFillClip = document.getElementById("openingLogoFillClip");
@@ -477,7 +477,7 @@ let playerToastTimer = 0;
 let playerToastToken = 0;
 let pendingSettingToastCommand = "";
 let pendingSettingToastToken = 0;
-let timeLabelShowRemaining = false;
+let timeMode = "remaining";
 let isPipLocked = false;
 const pipLockButton = document.getElementById("pipLockButton");
 const pipLockOverlay = document.getElementById("pipLockOverlay");
@@ -560,14 +560,12 @@ const send = (type, value = 0) => {
   if (webViewBridge) webViewBridge.postMessage({ type, value });
 };
 
-const syncFullscreenButtons = () => {
+const syncFullscreenButton = () => {
   const isFullscreen = Boolean(state.isFullscreen);
   const icon = isFullscreen ? "#icon-fullscreen-exit" : "#icon-fullscreen";
   const label = isFullscreen ? "Exit fullscreen" : "Enter fullscreen";
   if (fullscreenIcon) setAttr(fullscreenIcon, "href", icon);
-  if (openingFullscreenIcon) setAttr(openingFullscreenIcon, "href", icon);
   if (fullscreenButton) setAttr(fullscreenButton, "aria-label", label);
-  if (openingFullscreenButton) setAttr(openingFullscreenButton, "aria-label", label);
 };
 
 const togglePlayerFullscreen = (fromEscape = false) => {
@@ -870,23 +868,62 @@ const formatTime = milliseconds => {
 
 const setProgress = (positionMs, durationMs, bufferedPositionMs) => {
   const percent = durationMs > 0 ? Math.max(0, Math.min(100, positionMs / durationMs * 100)) : 0;
-  const bufferPercent = bufferedPositionMs > 0 ?
+  const bufferPercent = durationMs > 0 && bufferedPositionMs > 0 ?
     Math.max(0, Math.min(100, bufferedPositionMs / durationMs * 100)) : 0;
+  renderTimeline(positionMs, durationMs);
   seek.value = Math.round(percent * 10);
-  seek.style.setProperty("--progress", `${percent}%`);
-  seek.style.setProperty("--bufferProgress", `${bufferPercent}%`);
+  setAttr(seek, "aria-valuetext", formatTime(positionMs) + " / " + formatTime(durationMs));
+  timeline.style.setProperty("--bufferProgress", `${bufferPercent}%`);
+  if (!canAnimateTimeline()) paintTimeline(positionMs, durationMs);
   setTextContent(positionLabel, formatTime(positionMs));
-  setTextContent(durationLabel, formatTime(durationMs));
-  if (timeLabel) {
-    durationMs = durationMs - (durationMs % 1000);
-    if (timeLabelShowRemaining) {
-      let remainingTimeMs = durationMs - positionMs + (positionMs % 1000 == 0 ? 0 : 1000);
-      setTextContent(timeLabel, `-${formatTime(remainingTimeMs)}`);
-    } else {
-      setTextContent(timeLabel, `${formatTime(positionMs)} / ${formatTime(durationMs)}`);
-    }
-  }
+  const remaining = Math.max(0, Math.floor(durationMs / 1000) - Math.floor(positionMs / 1000));
+  const speed = parseFloat(String(state.playbackSpeedLabel).replace(",", ".")) || 1;
+  const finish = timeMode === "finish" && durationMs > 0;
+  const time = finish
+    ? new Date(Date.now() + remaining * 1000 / speed).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+    : timeMode === "remaining" && durationMs > 0 ? "−" + formatTime(remaining * 1000) : formatTime(durationMs);
+  setTextContent(timeLabel, time);
 };
+
+// Draw between 100 ms native samples. Allow for a late sample, then stop
+// advancing until the playback clock reports a fresh position.
+const timelinePredictionLimitMs = 250;
+const timelineCorrectionMs = 200;
+let timelineSample = null;
+let timelineFrame = 0;
+
+function paintTimeline(positionMs, durationMs) {
+  const percent = durationMs > 0 ? Math.max(0, Math.min(100, positionMs / durationMs * 100)) : 0;
+  timeline.style.setProperty("--progress", `${percent}%`);
+}
+
+function canAnimateTimeline() {
+  return timelineSample && timelineSample.positionMs === state.positionMs &&
+    timelineSample.playing && state.isPlaying && !state.isLoading && !isScrubbing &&
+    state.durationMs > state.positionMs && state.controlsVisible &&
+    !root.classList.contains("chrome-hidden") && !root.classList.contains("info-open");
+}
+
+function estimateTimelinePosition(sample, now) {
+  const elapsed = Math.max(0, now - sample.at);
+  const correction = sample.correction * Math.max(0, 1 - elapsed / timelineCorrectionMs);
+  return sample.positionMs + Math.min(elapsed, timelinePredictionLimitMs) * sample.speed + correction;
+}
+
+function paintTimelineFrame(now) {
+  timelineFrame = 0;
+  if (!canAnimateTimeline()) return;
+  const positionMs = estimateTimelinePosition(timelineSample, now);
+  paintTimeline(positionMs, state.durationMs);
+  if (now - timelineSample.at < timelinePredictionLimitMs && positionMs < state.durationMs) {
+    timelineFrame = requestAnimationFrame(paintTimelineFrame);
+  }
+}
+
+function refreshTimelineAnimation() {
+  if (timelineFrame) cancelAnimationFrame(timelineFrame);
+  paintTimelineFrame(performance.now());
+}
 
 const setText = (element, text) => {
   setTextContent(element, text || "");
@@ -946,7 +983,7 @@ const setVisible = (element, visible) => {
 };
 
 const setActionButtonLabel = (command, label) => {
-  const button = document.querySelector(`.action[data-command="${command}"]`);
+  const button = document.querySelector(`button[data-command="${command}"]`);
   if (!button) return;
   const text = String(label || "").trim();
   if (!text) return;
@@ -2316,8 +2353,7 @@ const formatChapterClock = ms => {
   return hours > 0 ? `${hours}:${pad(minutes)}:${pad(seconds)}` : `${pad(minutes)}:${pad(seconds)}`;
 };
 
-const currentChapterIndex = chapters => {
-  const positionMs = Math.max(0, Number(state.positionMs) || 0);
+const currentChapterIndex = (chapters, positionMs = state.positionMs) => {
   let index = -1;
   chapters.forEach((chapter, i) => {
     if (chapter.startMs <= positionMs) index = i;
@@ -2469,29 +2505,169 @@ const renderChaptersModal = (modalOpened = false) => {
   }
 };
 
-let chapterMarksSignature = "";
+const timeline = document.getElementById("timeline");
+const preview = document.getElementById("seekPreview");
+const previewFrame = document.getElementById("previewFrame");
+const previewTime = document.getElementById("previewTime");
+const previewDelta = document.getElementById("previewDelta");
+const previewName = document.getElementById("previewName");
+const highlight = document.createElement("span");
+highlight.className = "timeline-highlight";
+highlight.hidden = true;
+let timelineSignature = "";
+let previewTimer = 0;
+let previewTarget = -1;
+let displayedTarget = -1;
+const frameCache = new Map();
+let drag = null;
 
-const renderChapterMarks = () => {
-  const chapters = Array.isArray(state.chapters) ? state.chapters : [];
-  const durationMs = Math.max(0, Number(state.durationMs) || 0);
-  const signature = `${durationMs}|${JSON.stringify(chapters.map(chapter => chapter.startMs))}`;
-  if (signature !== chapterMarksSignature) {
-    chapterMarksSignature = signature;
-    chapterMarks.textContent = "";
-    if (durationMs > 0) {
-      chapters.forEach(chapter => {
-        const fraction = chapter.startMs / durationMs;
-        if (fraction <= 0 || fraction >= 1) return;
-        const mark = document.createElement("span");
-        mark.className = "chapter-mark";
-        mark.style.left = `${fraction * 100}%`;
-        chapterMarks.appendChild(mark);
-      });
+const renderTimeline = (positionMs, durationMs) => {
+  const chapters = state.chapters || [];
+  const segments = state.timelineSegments || [];
+  const chapter = chapters[currentChapterIndex(chapters, positionMs)];
+  const label = chapter?.numberLabel && chapter.numberLabel !== chapter.title
+    ? chapter.numberLabel + " · " + chapter.title : chapter?.title;
+  setText(chapterTitle, state.chapterTitleEnabled !== false ? label : "");
+  if (drag) return;
+  const signature = JSON.stringify([durationMs, chapters, segments]);
+  if (signature === timelineSignature) return;
+  timelineSignature = signature;
+  hidePreview();
+  chapterMarks.replaceChildren(highlight);
+  chapterMarks.style.maskImage = "";
+  if (!(durationMs > 0)) return;
+  const gaps = chapters.filter(c => c.startMs > 0 && c.startMs < durationMs).map(c => {
+    const x = c.startMs / durationMs * 100;
+    return `black calc(${x}% - 1.5px), transparent calc(${x}% - 1.5px) calc(${x}% + 1.5px), black calc(${x}% + 1.5px)`;
+  });
+  if (gaps.length) chapterMarks.style.maskImage = "linear-gradient(to right, black, " + gaps.join(", ") + ", black)";
+  for (const segment of segments) {
+    const start = Math.max(0, segment.startMs);
+    const end = Math.min(durationMs, segment.endMs);
+    if (!(end > start)) continue;
+    const el = document.createElement("span");
+    el.className = "timeline-segment";
+    el.style.left = start / durationMs * 100 + "%";
+    el.style.width = (end - start) / durationMs * 100 + "%";
+    chapterMarks.appendChild(el);
+  }
+};
+
+function hidePreview() {
+  clearTimeout(previewTimer);
+  previewTimer = 0;
+  previewTarget = -1;
+  displayedTarget = -1;
+  preview.hidden = highlight.hidden = previewFrame.hidden = true;
+}
+
+function displayFrame(ms, frame) {
+  previewFrame.getContext("2d").putImageData(frame, 0, 0);
+  displayedTarget = ms;
+  previewFrame.hidden = false;
+}
+
+// Keep a small per-player cache for scrubbing back across recent positions.
+window.seekPreviewFrame = (ms, encoded) => {
+  if (preview.hidden) return;
+  const bytes = atob(encoded);
+  if (bytes.length !== previewFrame.width * previewFrame.height * 4) return;
+  const data = new Uint8ClampedArray(bytes.length);
+  for (let i = 0; i < bytes.length; i++) data[i] = bytes.charCodeAt(i);
+  const frame = new ImageData(data, previewFrame.width);
+  frameCache.set(ms, frame);
+  if (frameCache.size > 24) frameCache.delete(frameCache.keys().next().value);
+  if (ms === previewTarget) displayFrame(ms, frame);
+};
+
+const showPreview = ms => {
+  const duration = state.durationMs;
+  if (!(duration > 0) || !state.controlsVisible || activeModal || state.isInPip) return hidePreview();
+  const chapters = state.chapters || [];
+  const index = currentChapterIndex(chapters, ms);
+  const section = state.timelineSegments?.find(item => item.startMs <= ms && ms < item.endMs);
+  const delta = Math.floor(ms / 1000) - Math.floor((drag?.origin ?? state.positionMs) / 1000);
+  setTextContent(previewTime, formatTime(ms));
+  setTextContent(previewDelta, (delta < 0 ? "−" : "+") + formatTime(Math.abs(delta) * 1000));
+  setText(previewName, section?.label || (state.chapterTitleEnabled !== false && chapters[index]?.title) || "");
+  timeline.style.setProperty("--target", ms / duration * 100 + "%");
+  highlight.hidden = !chapters.length;
+  highlight.style.left = (chapters[index]?.startMs || 0) / duration * 100 + "%";
+  highlight.style.right = Math.max(0, 100 - (chapters[index + 1]?.startMs ?? duration) / duration * 100) + "%";
+  preview.hidden = false;
+  const target = Math.min(Math.floor(ms / 1000) * 1000, Math.max(0, duration - 250));
+  if (target === previewTarget) return;
+  previewTarget = target;
+  if (frameCache.has(target)) {
+    displayFrame(target, frameCache.get(target));
+    return;
+  }
+  if (Math.abs(target - displayedTarget) > 2000) previewFrame.hidden = true;
+  // Throttle instead of restarting a debounce on every pointer movement.
+  if (!previewTimer && window.innerHeight > 240) {
+    previewTimer = setTimeout(() => {
+      previewTimer = 0;
+      if (!preview.hidden && !frameCache.has(previewTarget)) send("seekPreview", previewTarget);
+    }, 120);
+  }
+};
+
+const pointerTime = event => {
+  const rect = seek.getBoundingClientRect();
+  let x = event.clientX - rect.left;
+  if (drag) {
+    const distance = Math.abs(event.clientY - drag.y);
+    const scale = distance > 120 ? .1 : distance > 56 ? .35 : 1;
+    drag.x = Math.min(rect.width, Math.max(0, drag.x + (event.clientX - drag.lastX) * scale));
+    drag.lastX = event.clientX;
+    x = drag.x;
+  }
+  let ms = Math.round(state.durationMs * Math.min(1, Math.max(0, x / rect.width)));
+  if (event.shiftKey) {
+    const radius = state.durationMs * 16 / rect.width;
+    let distance = radius;
+    const target = ms;
+    for (const chapter of state.chapters || []) {
+      const diff = Math.abs(chapter.startMs - target);
+      if (diff < distance && chapter.startMs <= state.durationMs) {
+        distance = diff;
+        ms = chapter.startMs;
+      }
     }
   }
-  const index = currentChapterIndex(chapters);
-  setText(chapterTitle, index >= 0 && state.chapterTitleEnabled !== false ? chapters[index].title : "");
+  return ms;
 };
+
+const dragTo = event => {
+  scrubPositionMs = pointerTime(event);
+  setProgress(scrubPositionMs, state.durationMs, state.bufferedPositionMs);
+  send("scrubChange", scrubPositionMs);
+  showPreview(scrubPositionMs);
+};
+
+seek.addEventListener("pointerdown", event => {
+  if (event.button !== 0 || !event.isPrimary || !(state.durationMs > 0)) return;
+  event.preventDefault();
+  seek.focus({ preventScroll: true });
+  seek.setPointerCapture(event.pointerId);
+  drag = { id: event.pointerId, origin: state.positionMs, x: event.clientX - seek.getBoundingClientRect().left,
+    lastX: event.clientX, y: event.clientY };
+  isScrubbing = true;
+  timeline.classList.add("dragging");
+  dragTo(event);
+});
+seek.addEventListener("pointermove", event => {
+  if (!drag) showPreview(pointerTime(event));
+  else if (drag.id === event.pointerId) dragTo(event);
+});
+seek.addEventListener("pointerleave", () => { if (!drag) hidePreview(); });
+seek.addEventListener("lostpointercapture", event => {
+  if (!drag || drag.id !== event.pointerId) return;
+  drag = null;
+  timeline.classList.remove("dragging");
+  hidePreview();
+  finishScrub(scrubPositionMs);
+});
 
 const renderActiveModal = (modalOpened = false) => {
   if (activeModal === "audio") renderAudioTrackList();
@@ -2567,7 +2743,6 @@ const renderOpeningOverlay = suppress => {
   openingOverlay.classList.toggle("has-progress", hasProgress);
   openingOverlay.setAttribute("aria-hidden", showOpening ? "false" : "true");
   openingBackButton.setAttribute("aria-label", state.closeLabel || "Close player");
-  syncFullscreenButtons();
 
   openingLogoSlot.hidden = !logoUrl;
   openingLogoFillClip.style.width = `${(progress || 0) * 100}%`;
@@ -2634,18 +2809,20 @@ const syncSkipPromptPlacement = showSkip => {
   const currentLift = Math.max(0, Number.parseFloat(
     skipPrompt.style.getPropertyValue("--skip-prompt-lift"),
   ) || 0);
-  let targetLift = 0;
-  if (showSkip && !state.isInPip && state.controlsVisible && (title.textContent || episode.textContent)) {
+  const aboveNext = showSkip && !state.isInPip && nextEpisodeCard.classList.contains("visible");
+  // Both prompts share the same bottom inset, even when playback controls fade out.
+  let targetLift = aboveNext ? nextEpisodeCard.offsetHeight + 12 : 0;
+  if (showSkip && !aboveNext && !state.isInPip && state.controlsVisible) {
     const rootTop = root.getBoundingClientRect().top;
-    const metadataTop = playbackMetadata.getBoundingClientRect().top - rootTop;
+    const metadataBottom = playbackMetadata.getBoundingClientRect().bottom - rootTop;
     const promptBottom = skipPrompt.offsetTop + skipPrompt.offsetHeight + currentLift;
-    const requiredLift = Math.max(0, Math.ceil(promptBottom - metadataTop + 14));
+    const requiredLift = Math.max(0, Math.ceil(promptBottom - metadataBottom + 14));
     const availableLift = Math.max(0, skipPrompt.offsetTop + currentLift - 12);
     targetLift = Math.min(requiredLift, availableLift);
   }
 
   window.clearTimeout(skipPromptLiftTimer);
-  const animateDown = showSkip && targetLift < currentLift;
+  const animateDown = showSkip && !aboveNext && targetLift < currentLift;
   skipPrompt.classList.toggle("lift-down", animateDown);
   skipPrompt.style.setProperty("--skip-prompt-lift", `${targetLift}px`);
   if (animateDown) {
@@ -2655,6 +2832,12 @@ const syncSkipPromptPlacement = showSkip => {
     }, 240);
   }
 };
+
+new ResizeObserver(() => {
+  if (nextEpisodeCard.classList.contains("visible") && skipPrompt.classList.contains("visible")) {
+    syncSkipPromptPlacement(true);
+  }
+}).observe(nextEpisodeCard);
 
 const renderNativePlaybackPrompts = () => {
   const nextSkipKey = [
@@ -2680,7 +2863,6 @@ const renderNativePlaybackPrompts = () => {
   skipPrompt.setAttribute("aria-hidden", showSkip ? "false" : "true");
   skipPrompt.classList.toggle("visible", showSkip);
   skipPrompt.classList.toggle("show-progress", showSkipProgress);
-  syncSkipPromptPlacement(showSkip);
   if (showSkipProgress) {
     startSkipPromptAutoHide();
   } else if (!showSkip || state.controlsVisible || state.skipPromptDismissed) {
@@ -2704,6 +2886,7 @@ const renderNativePlaybackPrompts = () => {
   nextEpisodeCard.classList.toggle("playable", Boolean(state.nextEpisodePlayable));
   nextEpisodeCard.classList.toggle("has-thumb", Boolean(nextThumbUrl));
   nextEpisodeCard.classList.toggle("blur-thumb", blurNextThumb);
+  syncSkipPromptPlacement(showSkip);
 };
 
 const isOpeningOverlayActive = () =>
@@ -2719,6 +2902,7 @@ const canAutoHideChrome = showOpening => Boolean(
   state.controlsVisible &&
   !state.isLoading &&
   !activeModal &&
+  morePanel.hidden &&
   !isScrubbing &&
   !isInteractingWithChrome() &&
   !playbackErrorText() &&
@@ -2814,9 +2998,10 @@ const renderChrome = () => {
   const bufferedPositionMs = Math.max(0, Number(state.bufferedPositionMs) || 0);
   const isPlaying = Boolean(state.isPlaying);
   const showError = renderPlaybackError();
-  const timeLabelAria = timeLabelShowRemaining
-    ? (state.showElapsedTimeLabel || "Show elapsed time")
+  const timeLabelAria = timeMode === "remaining" ? "Show total duration"
+    : timeMode === "duration" ? "Show estimated finish time"
     : (state.showRemainingTimeLabel || "Show remaining time");
+  if (!morePanel.hidden && (activeModal || !state.controlsVisible || showError || state.isInPip || (state.isLoading && state.showOpeningOverlay))) setMoreOpen(false);
   root.classList.toggle("pip-mode", Boolean(state.isInPip));
   if (!state.isInPip && isPipLocked) setPipLocked(false);
   root.classList.toggle("chrome-hidden", Boolean(showError || !state.controlsVisible));
@@ -2851,7 +3036,10 @@ const renderChrome = () => {
     const pipLabel = String(state.pipLabel || "").trim();
     setAttr(pipButton, "aria-label", pipLabel);
     setAttr(pipButton, "title", pipLabel);
-    pipButton.hidden = !pipLabel;
+    pipButton.hidden = !pipLabel || state.isInPip;
+    exitPipButton.hidden = !state.isInPip;
+    setAttr(exitPipButton, "aria-label", pipLabel || "Exit picture-in-picture");
+    setAttr(exitPipButton, "title", pipLabel || "Exit picture-in-picture");
   }
   syncPipLockLabels();
   const showBuffering = Boolean(!showError && state.isLoading && !activeModal && !showOpening);
@@ -2872,7 +3060,7 @@ const renderChrome = () => {
   setActionButtonLabel("chapters", state.chaptersLabel || "Chapters");
   setTextContent(streamInfoLabel, state.streamInfoLabel || "Stream info");
   setActionButtonLabel("streamInfo", state.streamInfoLabel || "Stream info");
-  renderChapterMarks();
+  if (!state.controlsVisible || showError || activeModal || state.isInPip || showOpening) hidePreview();
   if (!hasChapters && activeModal === "chapters") closePlayerModal(false);
   syncActionFocusState();
 
@@ -2893,11 +3081,12 @@ const renderChrome = () => {
     setAttr(nextEpisodeButton, "title", nextLabel);
     if (nextEpisodeButtonLabel) nextEpisodeButtonLabel.textContent = nextLabel;
   }
-  syncFullscreenButtons();
+  syncFullscreenButton();
   setAttr(backButton, "aria-label", state.closeLabel || "Close player");
   setAttr(submitIntroButton, "aria-label", state.submitIntroLabel || "Submit Intro");
   setAttr(videoSettingsButton, "aria-label", state.videoSettingsLabel || "Video settings");
   setProgress(positionMs, durationMs, bufferedPositionMs);
+  refreshTimelineAnimation();
   if (showError) {
     skipPrompt.classList.remove("visible", "show-progress");
     setAttr(skipPrompt, "aria-hidden", "true");
@@ -3245,6 +3434,34 @@ window.addEventListener("blur", () => {
   if (isHoldSpeedActive || isSpaceBoosting || isSpeedBoosting) {
     suppressNextRootClick = true;
     stopSpeedBoost();
+  }
+});
+
+function setMoreOpen(open) {
+  morePanel.hidden = !open;
+  moreButton.setAttribute("aria-expanded", String(open));
+  if (open) morePanel.querySelector("button:not([hidden])")?.focus({ preventScroll: true });
+  syncChromeAutoHideTimer(isOpeningOverlayActive());
+}
+
+moreButton.addEventListener("click", event => {
+  event.stopPropagation();
+  setMoreOpen(morePanel.hidden);
+});
+document.addEventListener("pointerdown", event => {
+  if (!morePanel.hidden && !morePanel.contains(event.target) && !moreButton.contains(event.target)) {
+    setMoreOpen(false);
+  }
+}, true);
+morePanel.addEventListener("click", event => {
+  if (event.target.closest("button")) {
+    setMoreOpen(false);
+    moreButton.focus({ preventScroll: true });
+  }
+}, true);
+document.addEventListener("focusin", event => {
+  if (!morePanel.hidden && !morePanel.contains(event.target) && event.target !== moreButton) {
+    setMoreOpen(false);
   }
 });
 
@@ -3674,6 +3891,7 @@ nextEpisodeCard.addEventListener("pointerup", checkNextEpisodeCardClickType);
 nextEpisodeCard.addEventListener("pointercancel", checkNextEpisodeCardClickType);
 
 seek.addEventListener("input", () => {
+  if (drag) return;
   noteChromeActivity();
   isScrubbing = true;
   scrubPositionMs = rangePositionMs();
@@ -3681,13 +3899,17 @@ seek.addEventListener("input", () => {
   send("scrubChange", scrubPositionMs);
 });
 
-seek.addEventListener("change", () => {
+function finishScrub(positionMs) {
   noteChromeActivity();
-  scrubPositionMs = rangePositionMs();
+  scrubPositionMs = positionMs;
   isScrubbing = false;
   send("scrubFinish", scrubPositionMs);
   state.positionMs = scrubPositionMs;
   render();
+}
+
+seek.addEventListener("change", () => {
+  if (!drag) finishScrub(rangePositionMs());
 });
 
 volumeSlider.addEventListener("input", event => {
@@ -3725,9 +3947,10 @@ volumeButton.addEventListener("click", () => {
   send("volumeChangeTemporary", state.volumeLevel);
 });
 
-timeLabel.addEventListener("click", () => {
+timeLabel.addEventListener("click", event => {
+  event.stopPropagation();
   noteChromeActivity();
-  timeLabelShowRemaining = !timeLabelShowRemaining;
+  timeMode = timeMode === "remaining" ? "duration" : timeMode === "duration" ? "finish" : "remaining";
   renderChrome();
 });
 
@@ -3739,10 +3962,12 @@ window.playerUpdate = update => {
   const volumeLevel = Number.isFinite(reportedVolumeLevel)
     ? clampVolumeLevel(reportedVolumeLevel)
     : state.volumeLevel;
-  const audioTracks = normalizeTracks(update.audioTracks);
-  const subtitleTracks = normalizeTracks(update.subtitleTracks);
-  const audioTracksChanged = trackListSignature(audioTracks) !== trackListSignature(state.audioTracks);
-  const subtitleTracksChanged = trackListSignature(subtitleTracks) !== trackListSignature(state.subtitleTracks);
+  const audioTracks = update.audioTracks === undefined ? state.audioTracks : normalizeTracks(update.audioTracks);
+  const subtitleTracks = update.subtitleTracks === undefined ? state.subtitleTracks : normalizeTracks(update.subtitleTracks);
+  const audioTracksChanged = audioTracks !== state.audioTracks &&
+    trackListSignature(audioTracks) !== trackListSignature(state.audioTracks);
+  const subtitleTracksChanged = subtitleTracks !== state.subtitleTracks &&
+    trackListSignature(subtitleTracks) !== trackListSignature(state.subtitleTracks);
   const nativeIsPlaying = !Boolean(update.paused);
   lastNativeIsPlaying = nativeIsPlaying;
   if (pendingIsPlaying !== null && nativeIsPlaying === pendingIsPlaying) {
@@ -3752,6 +3977,16 @@ window.playerUpdate = update => {
   }
   const nextIsPlaying = pendingIsPlaying === null ? nativeIsPlaying : pendingIsPlaying;
   const nextIsLoading = Boolean(update.loading || update.isLoading);
+  const speed = Number(update.speed) || parseFloat(String(state.playbackSpeedLabel).replace(",", ".")) || 1;
+  const now = performance.now();
+  const playing = nextIsPlaying && !nextIsLoading;
+  let correction = 0;
+  if (playing && canAnimateTimeline() && durationMs === state.durationMs && positionMs > timelineSample.positionMs) {
+    const drift = estimateTimelinePosition(timelineSample, now) - positionMs;
+    // Blend normal clock jitter. Larger jumps should show immediately.
+    if (Math.abs(drift) <= 100 * speed) correction = drift;
+  }
+  timelineSample = { positionMs, speed, playing, at: now, correction };
   const unchanged = state.durationMs === durationMs &&
     Math.floor(state.positionMs / 1000) === Math.floor(positionMs / 1000) &&
     Math.floor(state.bufferedPositionMs / 1000) === Math.floor(bufferedPositionMs / 1000) &&
@@ -3778,7 +4013,11 @@ window.playerUpdate = update => {
   if (typeof volumeLevel === "number" && volumeLevel > 0) {
     preMuteVolumeLevel = volumeLevel;
   }
-  if (unchanged) return;
+  if (unchanged) {
+    if (!isScrubbing) setProgress(positionMs, durationMs, bufferedPositionMs);
+    refreshTimelineAnimation();
+    return;
+  }
   renderChrome();
   if ((audioTracksChanged && activeModal === "audio") ||
       (nativeIsPlaying && activeModal === "chapters")) {
@@ -3859,7 +4098,7 @@ window.playerControls = nextState => {
 
 const isControlsSurfaceEvent = event => {
   if (activeModal) return true;
-  if (event.target.closest("button, input, textarea, select, a, .action-pill, .volume-control, .modal-layer, .skip-prompt, .next-episode-card")) {
+  if (event.target.closest("button, input, textarea, select, a, .action-pill, .more-panel, .time-row, .volume-control, .modal-layer, .skip-prompt, .next-episode-card")) {
     return true;
   }
 
@@ -4193,8 +4432,9 @@ root.addEventListener("dblclick", event => {
 });
 
 root.addEventListener("wheel", event => {
+  if (morePanel.contains(event.target)) return;
   if (playbackErrorText() || activeModal || isPipLocked || event.ctrlKey || event.metaKey) return;
-  const isProgressTarget = Boolean(event.target.closest("#seek, .time-row, .time-pill, .scrub"));
+  const isProgressTarget = Boolean(event.target.closest("#seek, .time-row, .scrub"));
   if (!isProgressTarget && !event.shiftKey && Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
   const delta = event.deltaY !== 0 ? Math.sign(event.deltaY) * -1 : Math.sign(event.deltaX);
   if (delta === 0) return;
@@ -4224,6 +4464,12 @@ document.addEventListener("keyup", event => {
 });
 
 document.addEventListener("keydown", event => {
+  if (event.key === "Escape" && !morePanel.hidden) {
+    event.preventDefault();
+    setMoreOpen(false);
+    moreButton.focus({ preventScroll: true });
+    return;
+  }
   if (event.key === "Escape" && isPartyConfirmOpen()) {
     event.preventDefault();
     closePartyConfirm();

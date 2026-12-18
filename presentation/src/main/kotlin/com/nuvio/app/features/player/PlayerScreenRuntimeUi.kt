@@ -298,13 +298,23 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
         )
     } else emptyList()
     val controlChapters = chapters.mapIndexed { index, chapter ->
+        val numberLabel = stringResource(Res.string.compose_player_chapter_number, index + 1)
         PlayerControlChapter(
             startMs = chapter.startMs,
-            title = chapter.title ?: stringResource(Res.string.compose_player_chapter_number, index + 1),
+            title = chapter.title ?: numberLabel,
+            numberLabel = numberLabel,
         )
     }
     val playerControlsState = PlayerControlsState(
         chapters = controlChapters,
+        timelineSegments = if (playerSettingsUiState.skipIntroEnabled) skipIntervals.map { interval ->
+            PlayerControlSegment(
+                startMs = (interval.startTime * 1000).toLong(),
+                endMs = (interval.endTime * 1000).toLong(),
+                label = if (interval.type == "post-credits") stringResource(Res.string.player_skip_to_post_credits)
+                    else skipPromptLabel(interval.type),
+            )
+        } else emptyList(),
         chapterTitleEnabled = playerSettingsUiState.chapterTitleEnabled,
         chaptersLabel = stringResource(Res.string.compose_player_chapters),
         chaptersPanelTitle = stringResource(Res.string.compose_player_panel_chapters, chapters.size),

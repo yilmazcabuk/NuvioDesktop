@@ -1943,8 +1943,16 @@ private fun PlayerControlsState.toControlsJson(webviewImages: WebviewImages, des
             append('}')
         }
         append(',')
+        appendJsonArrayField("timelineSegments", timelineSegments) {
+            append("{\"startMs\":").append(it.startMs)
+            append(",\"endMs\":").append(it.endMs)
+            append(",\"label\":").append(it.label.toJsonString())
+            append('}')
+        }
+        append(',')
         appendJsonArrayField("chapters", chapters) {
             append("{\"startMs\":").append(it.startMs)
+            append(",\"numberLabel\":").append(it.numberLabel.toJsonString())
             append(",\"title\":").append(it.title.toJsonString())
             append('}')
         }

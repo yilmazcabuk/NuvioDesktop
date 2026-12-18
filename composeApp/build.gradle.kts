@@ -225,6 +225,7 @@ val buildWindowsPlayerBridge = tasks.register<Exec>("buildWindowsPlayerBridge") 
     notCompatibleWithConfigurationCache("Builds a host-local player bridge against WebView2 and libmpv for Windows.")
     inputs.file(windowsPlayerBridgeSource)
     inputs.file("src/main/native/windows/extended_title_bar.h")
+    inputs.file("src/main/native/windows/seek_preview.h")
     if (windowsWebView2IncludeDir.exists()) {
         inputs.dir(windowsWebView2IncludeDir)
     }

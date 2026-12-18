@@ -3,6 +3,8 @@
 #endif
 #include <windows.h>
 #include <windowsx.h>
+#include <wincrypt.h>
+#pragma comment(lib, "Crypt32.lib")
 #include "extended_title_bar.h"
 #include <d3d11.h>
 #include <dwmapi.h>
@@ -45,6 +47,8 @@ typedef enum mpv_format {
     MPV_FORMAT_FLAG = 3,
     MPV_FORMAT_INT64 = 4,
     MPV_FORMAT_DOUBLE = 5,
+    MPV_FORMAT_NODE_MAP = 8,
+    MPV_FORMAT_BYTE_ARRAY = 9,
 } mpv_format;
 
 typedef enum mpv_event_id {
@@ -53,6 +57,7 @@ typedef enum mpv_event_id {
     MPV_EVENT_LOG_MESSAGE = 2,
     MPV_EVENT_END_FILE = 7,
     MPV_EVENT_VIDEO_RECONFIG = 17,
+    MPV_EVENT_PLAYBACK_RESTART = 21,
 } mpv_event_id;
 
 typedef enum mpv_end_file_reason {
@@ -84,6 +89,8 @@ namespace {
 HMODULE gModule = nullptr;
 constexpr UINT WM_NUVIO_TASK = WM_APP + 0x4E50;
 constexpr UINT_PTR NUVIO_TIMER_ID = 0x4E50;
+constexpr UINT kPlaybackSampleIntervalMs = 100;
+constexpr int kFullControlsSampleEvery = 5;
 constexpr int MPV_LOG_LEVEL_ERROR = 20;
 
 // Caps on waiting for the player's own UI thread during teardown. Exceeding these means that
@@ -650,6 +657,8 @@ MpvApi &mpvApi() {
     return api;
 }
 
+#include "seek_preview.h"
+
 class WindowsMpvWebPlayer;
 LRESULT CALLBACK messageWindowProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam);
 LRESULT CALLBACK containerWindowProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam);
@@ -988,6 +997,7 @@ public:
         });
 
         stopping.store(true);
+        previews.stop();
         {
             std::lock_guard<std::mutex> lock(mpvMutex);
             if (mpv && mpvApi().wakeup) {
@@ -996,6 +1006,7 @@ public:
         }
         // Bounded: if a thread will not finish we detach rather than block dispose forever.
         joinOrDetach(eventThread);
+        joinOrDetach(previews.thread());
         {
             std::lock_guard<std::mutex> lock(mpvMutex);
             if (mpv) {
@@ -1036,8 +1047,10 @@ public:
 
     void onTimer() {
         if (shuttingDown.load()) return;
-        layoutNativeSubviews();
-        syncControls();
+        const bool fullUpdate = controlsTimerTick == 0;
+        controlsTimerTick = (controlsTimerTick + 1) % kFullControlsSampleEvery;
+        if (fullUpdate) layoutNativeSubviews();
+        syncControls(fullUpdate);
     }
 
     void updateControlsJson(const std::string &controlsJson) {
@@ -1490,6 +1503,8 @@ private:
     std::mutex mpvMutex;
     mpv_handle *mpv = nullptr;
     std::thread eventThread;
+    int controlsTimerTick = 0;
+    SeekPreview previews;
     std::atomic_bool stopping = false;
     bool rtxSuperResolution = false;
     bool rtxHdr = false;
@@ -1627,7 +1642,7 @@ private:
         startWebView(controlsUrl);
         startMpv(sourceUrl, headerLines, playWhenReady, initialPositionMs, decoderPriority, nvidiaRtxSuperResolutionEnabled, nvidiaRtxHdrEnabled);
         layoutNativeSubviews();
-        if (!SetTimer(messageHwnd, NUVIO_TIMER_ID, 500, nullptr)) {
+        if (!SetTimer(messageHwnd, NUVIO_TIMER_ID, kPlaybackSampleIntervalMs, nullptr)) {
             throw std::runtime_error("Unable to start native player timer.");
         }
     }
@@ -1914,6 +1929,7 @@ private:
                     }
                 }
                 setMpvOptionStringLocked("http-header-fields", headers.c_str());
+                previews.headers = headers;
             }
             if (!lavfOptions.empty()) {
                 setMpvOptionStringLocked("demuxer-lavf-o", lavfOptions.c_str());
@@ -1925,6 +1941,7 @@ private:
             }
 
             audioErrorSeen = false;
+            if (lavfOptions.empty()) previews.source = sourceUrl;
             std::vector<const char *> loadCommand = {"loadfile", sourceUrl.c_str()};
             std::string loadOptions;
             if (initialPositionMs > 0 || initialProgressFraction > 0) {
@@ -2012,7 +2029,7 @@ private:
         webView->ExecuteScript(script.c_str(), nullptr);
     }
 
-    void syncControls() {
+    void syncControls(bool fullUpdate = true) {
         if (!webView) return;
         double duration = doubleProperty("duration", 0.0);
         double position = doubleProperty("time-pos", 0.0);
@@ -2020,20 +2037,21 @@ private:
         double volumeLevel = volume();
         bool paused = isPaused();
         bool loading = isLoading();
-        syncSubtitleTrackOverride();
-        std::string audioTracks = audioTracksJson();
-        std::string subtitleTracks = subtitleTracksJson();
 
         std::ostringstream script;
         script << "window.playerUpdate({duration:" << duration
                << ",position:" << position
+               << ",speed:" << doubleProperty("speed", 1.0)
                << ",bufferedPosition:" << bufferedPosition
                << ",volumeLevel:" << volumeLevel
                << ",paused:" << (paused ? "true" : "false")
-               << ",loading:" << (loading ? "true" : "false")
-               << ",audioTracks:" << audioTracks
-               << ",subtitleTracks:" << subtitleTracks
-               << "})";
+               << ",loading:" << (loading ? "true" : "false");
+        if (fullUpdate) {
+            syncSubtitleTrackOverride();
+            script << ",audioTracks:" << audioTracksJson()
+                   << ",subtitleTracks:" << subtitleTracksJson();
+        }
+        script << "})";
         std::wstring wideScript = toWide(script.str());
         webView->ExecuteScript(wideScript.c_str(), nullptr);
     }
@@ -2042,6 +2060,18 @@ private:
         std::string type = extractJsonString(messageJson, L"type");
         if (type.empty()) return;
         double value = extractJsonNumber(messageJson, L"value", 0.0);
+        if (type == "seekPreview") {
+            if (shuttingDown.load() || !std::isfinite(value) || value < 0 || value > 1e12) return;
+            previews.request(static_cast<int64_t>(value), [weak = weak_from_this()](std::wstring script) {
+                if (auto player = weak.lock()) {
+                    player->postUiTask([weak, script = std::move(script)] {
+                        if (auto owner = weak.lock(); owner && owner->webView)
+                            owner->webView->ExecuteScript(script.c_str(), nullptr);
+                    });
+                }
+            });
+            return;
+        }
 
         if (type == "controlsReady") {
             controlsWebReady.store(true);
