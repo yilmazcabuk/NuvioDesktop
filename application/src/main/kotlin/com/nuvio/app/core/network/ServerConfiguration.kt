@@ -18,12 +18,17 @@ data class ServerConfiguration(
     val isCustom: Boolean,
     val discoveryUrl: String? = null,
     val fallbackBackendUrl: String? = null,
+    val apiVersion: String? = null,
 ) {
     val isSecure: Boolean
         get() = backendUrl.startsWith("https://", ignoreCase = true)
 
     val isPublicHost: Boolean
         get() = isPublicServerHost(backendUrl)
+
+    /** True when connected to the native Rust/Axum `nuvio-api` v1 REST backend (discovery v2). */
+    val isNativeApi: Boolean
+        get() = apiVersion.equals("v1", ignoreCase = true)
 }
 
 class ServerConfigurationRepositoryWorkflow(

@@ -11,14 +11,17 @@ class WindowsServerConfigurationStore(storage: Storage) : ServerConfigurationSto
     private val tvLoginKey = "tv_login"
     private val watchPartyKey = "watch_party"
     private val discoveryUrlKey = "discovery_url"
+    private val apiVersionKey = "api_version"
 
     override fun loadCustom(): ServerConfiguration? {
         if (store.getBoolean(customEnabledKey) != true) return null
         val backendUrl = store.getString(backendUrlKey)?.trim().orEmpty()
         val key = store.getString(publishableKey)?.trim().orEmpty()
+        val apiVersion = store.getString(apiVersionKey)?.trim()?.takeIf { it.isNotBlank() }
         val emailPasswordAuth = store.getBoolean(emailPasswordAuthKey) ?: false
         val tvLogin = store.getBoolean(tvLoginKey) ?: false
-        if (backendUrl.isBlank() || key.isBlank() || !emailPasswordAuth) return null
+        val isNativeApi = apiVersion.equals("v1", ignoreCase = true)
+        if (backendUrl.isBlank() || (!isNativeApi && key.isBlank()) || !emailPasswordAuth) return null
         return ServerConfiguration(
             backendUrl = backendUrl,
             publishableKey = key,
@@ -29,6 +32,7 @@ class WindowsServerConfigurationStore(storage: Storage) : ServerConfigurationSto
             ),
             isCustom = true,
             discoveryUrl = store.getString(discoveryUrlKey),
+            apiVersion = apiVersion,
         )
     }
 
@@ -40,6 +44,7 @@ class WindowsServerConfigurationStore(storage: Storage) : ServerConfigurationSto
         store.putBoolean(tvLoginKey, configuration.capabilities.tvLogin)
         store.putBoolean(watchPartyKey, configuration.capabilities.watchParty)
         store.putString(discoveryUrlKey, configuration.discoveryUrl)
+        store.putString(apiVersionKey, configuration.apiVersion)
         return true
     }
 
@@ -53,6 +58,7 @@ class WindowsServerConfigurationStore(storage: Storage) : ServerConfigurationSto
                 tvLoginKey,
                 watchPartyKey,
                 discoveryUrlKey,
+                apiVersionKey,
             ),
         )
         return true

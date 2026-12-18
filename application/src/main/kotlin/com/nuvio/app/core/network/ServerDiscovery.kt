@@ -33,9 +33,10 @@ class ServerDiscoveryException(
 private data class DiscoveryDocument(
     val version: Int,
     val service: String,
+    @SerialName("api_version") val apiVersion: String? = null,
     @SerialName("self_hosted") val selfHosted: Boolean,
     @SerialName("backend_url") val backendUrl: String,
-    @SerialName("publishable_key") val publishableKey: String,
+    @SerialName("publishable_key") val publishableKey: String = "",
     val capabilities: DiscoveryCapabilities,
 )
 
@@ -69,7 +70,7 @@ object ServerDiscoveryPolicy {
             .getOrElse {
                 throw ServerDiscoveryException(ServerDiscoveryFailure.InvalidDocument, cause = it)
             }
-        if (payload.version != 1) {
+        if (payload.version != 1 && payload.version != 2) {
             throw ServerDiscoveryException(ServerDiscoveryFailure.UnsupportedVersion)
         }
         if (!payload.service.equals("nuvio", ignoreCase = true)) {
@@ -80,8 +81,12 @@ object ServerDiscoveryPolicy {
         }
         val backendUrl = normalizeBackendUrl(payload.backendUrl)
         val key = payload.publishableKey.trim()
-        if (key.isBlank()) {
+        val apiVersion = payload.apiVersion?.trim()?.takeIf { it.isNotBlank() }
+        if (payload.version == 1 && key.isBlank()) {
             throw ServerDiscoveryException(ServerDiscoveryFailure.MissingConfiguration)
+        }
+        if (payload.version == 2 && !apiVersion.equals("v1", ignoreCase = true)) {
+            throw ServerDiscoveryException(ServerDiscoveryFailure.UnsupportedVersion)
         }
         if (!payload.capabilities.emailPasswordAuth) {
             throw ServerDiscoveryException(ServerDiscoveryFailure.UnsupportedAuthentication)
@@ -96,6 +101,7 @@ object ServerDiscoveryPolicy {
             ),
             isCustom = true,
             discoveryUrl = discoveryUrl,
+            apiVersion = if (payload.version == 2) apiVersion else null,
         )
     }
 
